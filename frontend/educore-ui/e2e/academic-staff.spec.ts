@@ -26,8 +26,8 @@ test("HR links staff records; the lecturer's classes are listed", async ({ page 
   await signIn(page, "hr-manager");
   await page.getByRole("link", { name: "Academic staff", exact: true }).click();
   await tableRow(page, "Lecturer ACCF Keetmanshoop").getByRole("link", { name: "Lecturer ACCF Keetmanshoop" }).click();
-  await expect(record(page).getByRole("heading", { name: "Classes" })).toBeVisible();
-  await expect(record(page).getByText("ACC1511")).toBeVisible();
+  const classes = record(page).locator("section").filter({ has: page.getByRole("heading", { name: "Classes" }) });
+  await expect(classes.getByText("ACC1511")).toBeVisible();
   await page.getByRole("link", { name: "Academic staff" }).first().click();
   await page.getByRole("tab", { name: /^Incomplete/ }).click();
   await tableRow(page, "Lecturer MGMT Windhoek").getByRole("link", { name: "Lecturer MGMT Windhoek" }).click();

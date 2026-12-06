@@ -121,14 +121,25 @@ def validate_slot(doc, method=None):
 
 
 def current_semester(academic_year: str | None = None) -> tuple[str | None, str]:
-	"""The academic year and semester today falls in (else the first semester of the latest year)"""
+	"""The academic year and semester today falls in. Between semesters (a holiday): the next one once its timetable
+	is set, else the one just ended. Else the first semester of the year asked for."""
 	today = frappe.utils.nowdate()
+	year = {"academic_year": academic_year} if academic_year else {}
+	fields = ["academic_year", "term_name"]
 	term = frappe.db.get_value(
-		"Academic Term",
-		{"term_start_date": ("<=", today), "term_end_date": (">=", today), **({"academic_year": academic_year} if academic_year else {})},
-		["academic_year", "term_name"],
-		as_dict=True,
+		"Academic Term", {"term_start_date": ("<=", today), "term_end_date": (">=", today), **year}, fields, as_dict=True
 	)
+	if not term or term.term_name not in SEMESTERS:
+		upcoming = frappe.db.get_value(
+			"Academic Term", {"term_start_date": (">", today), "term_name": ("in", SEMESTERS), **year}, fields,
+			as_dict=True, order_by="term_start_date asc",
+		)
+		ended = frappe.db.get_value(
+			"Academic Term", {"term_end_date": ("<", today), "term_name": ("in", SEMESTERS), **year}, fields,
+			as_dict=True, order_by="term_end_date desc",
+		)
+		ready = upcoming and frappe.db.exists("Timetable Slot", {"academic_year": upcoming.academic_year, "semester": upcoming.term_name})
+		term = upcoming if ready or not ended else ended
 	if term and term.term_name in SEMESTERS:
 		return term.academic_year, term.term_name
 	return academic_year, SEMESTERS[0]

@@ -113,3 +113,25 @@ class TestTimetable(IntegrationTestCase):
 		groups = set(frappe.get_all("Student Group Student", filters={"student": student}, pluck="parent"))
 		self.assertTrue(all(s["student_group"] in groups for s in week["slots"]))
 		self.assertEqual(week["semester"], timetable.current_semester()[1])
+
+	def test_between_semesters_the_one_just_ended_or_the_next_once_set(self):
+		from unittest.mock import patch
+
+		terms = frappe.get_all("Academic Term", filters={"term_name": ("in", timetable.SEMESTERS)}, fields=["academic_year", "term_name", "term_start_date", "term_end_date"], order_by="term_start_date asc")
+		gaps = [(a, b) for a, b in zip(terms, terms[1:]) if frappe.utils.add_days(a.term_end_date, 1) < b.term_start_date]
+		if not gaps:
+			self.skipTest("no holiday between two semesters")
+		ended, upcoming = gaps[0]
+		holiday = str(frappe.utils.add_days(ended.term_end_date, 1))
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("between_semesters")
+		try:
+			with patch("frappe.utils.nowdate", return_value=holiday):
+				frappe.db.delete("Timetable Slot", {"academic_year": upcoming.academic_year, "semester": upcoming.term_name})
+				self.assertEqual(timetable.current_semester(), (ended.academic_year, ended.term_name))
+				slot = frappe.get_all("Timetable Slot", fields=["*"], limit=1)
+				if slot:
+					frappe.get_doc({**slot[0], "doctype": "Timetable Slot", "name": None, "academic_year": upcoming.academic_year, "semester": upcoming.term_name}).db_insert()
+					self.assertEqual(timetable.current_semester(), (upcoming.academic_year, upcoming.term_name))
+		finally:
+			frappe.db.rollback(save_point="between_semesters")
