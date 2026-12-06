@@ -7,6 +7,7 @@ import Message from "primevue/message";
 import { computed, onMounted, ref } from "vue";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
+import StatusTag from "@/core/ui/StatusTag.vue";
 import { type ProgrammeRow, listProgrammes } from "./api";
 
 /** The programmes whose curriculum this user may lay out; a row opens the programme's curriculum */
@@ -37,6 +38,7 @@ const columns: Column[] = [
   { key: "duration", label: "Years", align: "right", wide: true },
   { key: "courses", label: "Courses", align: "right" },
   { key: "credits", label: "Credits", align: "right", wide: true },
+  { key: "version", label: "Version" },
 ];
 </script>
 
@@ -65,6 +67,12 @@ const columns: Column[] = [
         <span class="who">{{ row(r).name }}</span>
         <span class="sub">{{ [row(r).code, row(r).qualification, row(r).nqf_level ? `NQF ${row(r).nqf_level}` : ""].filter(Boolean).join(" · ") }}</span>
       </template>
+      <template #cell-version="{ row: r }">
+        <span class="version">
+          {{ row(r).version ? `Version ${row(r).version}` : "None" }}
+          <StatusTag v-if="row(r).draft_status" kind="curriculum" :value="row(r).draft_status" />
+        </span>
+      </template>
       <template #cell-duration="{ row: r }">{{ row(r).duration ?? "" }}</template>
       <template #cell-courses="{ row: r }">
         {{ row(r).courses }}
@@ -83,6 +91,13 @@ const columns: Column[] = [
 .search {
   flex: 1;
   max-width: 22rem;
+}
+
+.version {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
 }
 
 .who {

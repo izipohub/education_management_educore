@@ -383,7 +383,7 @@ export const router = createRouter({
           path: "curriculum/:name",
           name: "curriculum-programme",
           component: () => import("@/modules/curriculum/CurriculumPage.vue"),
-          props: true,
+          props: (route) => ({ name: route.params.name, version: route.query.version ?? null }),
           meta: { title: "Curriculum", roles: CURRICULUM_ROLES },
         },
         {

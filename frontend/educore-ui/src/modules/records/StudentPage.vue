@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { semesterLabel } from "@/modules/curriculum/api";
+import { CURRICULUM_ROLES, type StudentVersion, getStudentVersion, moveStudent, semesterLabel } from "@/modules/curriculum/api";
 import { FileText } from "@lucide/vue";
+import Select from "primevue/select";
+import Textarea from "primevue/textarea";
 import { computed, ref, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useRoute } from "vue-router";
 import EcButton from "@/core/ui/EcButton.vue";
+import EcField from "@/core/ui/EcField.vue";
+import EcModal from "@/core/ui/EcModal.vue";
 import { useSession } from "@/core/auth/session";
 import { CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, proofOfRegistrationUrl } from "@/core/documents";
 import { DECIDE_ROLES, resumeStudies } from "./studiesRequests";
@@ -35,9 +39,36 @@ watch(
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
     }
+    version.value = await getStudentVersion(props.name).catch(() => null);
   },
   { immediate: true },
 );
+
+// the curriculum version the student follows; the Registrar may move them to a newer one
+const version = ref<StudentVersion | null>(null);
+const moving = ref(false);
+const moveTo = ref<string | null>(null);
+const moveReason = ref("");
+const savingMove = ref(false);
+function startMove() {
+  moveTo.value = version.value?.newer.at(-1)?.name ?? null;
+  moveReason.value = "";
+  moving.value = true;
+}
+async function move() {
+  if (!moveTo.value || !moveReason.value.trim()) return;
+  savingMove.value = true;
+  try {
+    version.value = await moveStudent(props.name, moveTo.value, moveReason.value);
+    record.value = await getStudent(props.name);
+    moving.value = false;
+    toast.add({ severity: "success", summary: "Curriculum version changed", life: 2500 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not changed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    savingMove.value = false;
+  }
+}
 
 // an interrupted student returning before the year they gave (the Registry)
 const toast = useToast();
@@ -189,6 +220,23 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
         </dl>
       </EcPanel>
 
+      <EcPanel v-if="version" title="Curriculum">
+        <dl class="ec-facts stacked">
+          <div>
+            <dt>Version</dt>
+            <dd>
+              <RouterLink v-if="session.hasRole(...CURRICULUM_ROLES)" class="link" :to="{ name: 'curriculum-programme', params: { name: version.programme }, query: { version: version.version } }">{{ version.label }}</RouterLink>
+              <template v-else>{{ version.label }}</template>
+            </dd>
+          </div>
+          <div v-if="version.intake"><dt>Intake</dt><dd>{{ version.intake }}</dd></div>
+          <div v-if="version.moved"><dt>Moved by the Registrar</dt><dd>{{ version.moved.reason }} · {{ formatDate(version.moved.on) }}</dd></div>
+        </dl>
+        <template v-if="version.newer.length" #footer>
+          <EcButton label="Move to a newer version" variant="ghost" size="sm" @click="startMove" />
+        </template>
+      </EcPanel>
+
       <EcPanel title="Contact">
         <dl class="ec-facts stacked">
           <div><dt>Email</dt><dd>{{ record.personal.email || "Not recorded" }}</dd></div>
@@ -244,6 +292,18 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
       </EcPanel>
     </template>
   </RecordPage>
+  <EcModal :open="moving" title="Move to a newer curriculum version" :description="version ? `Now on ${version.label}` : ''" @update:open="(v: boolean) => (moving = v)">
+    <EcField label="Version" for="move-to">
+      <Select v-model="moveTo" input-id="move-to" :options="version?.newer ?? []" option-label="label" option-value="name" fluid />
+    </EcField>
+    <EcField label="Reason" for="move-reason">
+      <Textarea id="move-reason" v-model="moveReason" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="moving = false" />
+      <EcButton label="Move" variant="primary" :disabled="!moveTo || !moveReason.trim()" :loading="savingMove" @click="move" />
+    </template>
+  </EcModal>
   <ReportMisconductModal v-if="record" v-model:open="reporting" :students="[{ student: record.name, student_name: record.student_name }]" />
 </template>
 

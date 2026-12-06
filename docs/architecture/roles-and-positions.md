@@ -92,7 +92,7 @@ what each person sees.
 | Award certificates and the graduation list (PDF; the original certificate is handed over once) | Registrar, Registry Officer | |
 | Timetable (each class's weekly times and rooms per semester) | Timetable Officer (own campus) | Head of Department, Dean, Faculty Officer, Registrar, Registry Officer, Facilities Manager, Campus Director, Examinations Officer, Executive Management; lecturers and students see their own week |
 | Rooms (name, type, seats, in use) | Timetable Officer, Facilities Manager (own campus) | Everyone who reads the timetable |
-| Curriculum (courses by year and semester) | Faculty Officer, Head of Department, Dean (own faculty) | Registrar (publishes it), Timetable Officer, Examinations Officer, Quality Assurance Officer, Registry Officer, Campus Director, Executive Management |
+| Curriculum (courses by year and semester, in versions by intake) | Faculty Officer, Head of Department, Dean (own faculty) prepare a version; the Dean approves it (not their own); the Registrar moves one student to a newer version | Registrar (publishes it), Timetable Officer, Examinations Officer, Quality Assurance Officer, Registry Officer, Campus Director, Executive Management |
 | Admission setup (rules, pathways, documents, funding routes and their documents, entry requirements, points) | Registrar | |
 | Registration setup (periods' dates, credit limit, faculty approval) | Registrar | |
 | Integrations (Moodle: address, token, sync) | ICT Administrator (System Manager) | The class page shows its Moodle course to the faculty |

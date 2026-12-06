@@ -62,7 +62,7 @@ def progress(student: str) -> dict:
 	if not program:
 		return {**out, "status": NOT_YET, "credits_passed": 0, "credits_needed": 0, "outstanding": []}
 	needed = frappe.get_cached_value("Program", program, "educore_credits") or 0
-	out.update(assess(rules.curriculum(program), rules.results_by_course(student), needed))
+	out.update(assess(rules.curriculum(program, student), rules.results_by_course(student), needed))
 	out["status"] = COMPLETED if doc.completed_on else ELIGIBLE if out.pop("meets") else NOT_YET
 	# financial clearance, which graduation needs where the university requires it (educore.finance.clearance)
 	if out["status"] == ELIGIBLE:

@@ -82,9 +82,10 @@ def _state(student: str) -> dict:
 
 def _with_states(student: str, program: str, year: int) -> list[dict]:
 	states = rules.course_states(student, program, year)
-	names = {c["course"]: c["course_name"] for c in rules.curriculum(program)}
+	courses = rules.curriculum(program, student)
+	names = {c["course"]: c["course_name"] for c in courses}
 	out = []
-	for c in rules.curriculum(program):
+	for c in courses:
 		state = states.get(c["course"], {"state": rules.OPEN, "missing": []})
 		out.append({**c, "state": state["state"], "missing": [names.get(m, m) for m in state["missing"]]})
 	return out
@@ -146,7 +147,7 @@ def save(courses: list | str) -> dict:
 	student = _student()
 	doc, _period = _draft(student)
 	chosen = list(dict.fromkeys(frappe.parse_json(courses) if isinstance(courses, str) else courses))
-	known = {c["course"]: c for c in rules.curriculum(doc.program)}
+	known = {c["course"]: c for c in rules.curriculum(doc.program, student)}
 	doc.set("courses", [])
 	for course in chosen:
 		if course not in known:
@@ -240,7 +241,7 @@ def queue(status: str = rules.SUBMITTED, academic_year: str | None = None) -> di
 def _queue_row(row, approved: bool) -> dict:
 	"""A registration with its courses, credits and the student's standing"""
 	doc = frappe.get_doc("Program Enrollment", row.name)
-	when = rules.semesters(doc.program)
+	when = rules.semesters(doc.program, row.student)
 	states = rules.course_states(row.student, doc.program, doc.get("educore_year_of_study") or 1)
 	row["courses"] = sorted(
 		(

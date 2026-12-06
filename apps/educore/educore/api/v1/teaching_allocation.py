@@ -53,8 +53,16 @@ def _campuses() -> set[str]:
 
 
 def _semester_of(course: str) -> str:
-	"""When a course runs, from the curriculum of the programmes that have it (the first one listing it)"""
+	"""When a course runs, from the curriculum of the programmes that have it (the first one listing it); a course
+	dropped from the newest version runs as it did in the approved version that still has it"""
 	period = frappe.db.get_value("Program Course", {"course": course, "parenttype": "Program"}, "educore_semester")
+	if not period:
+		period = frappe.db.get_value(
+			"Curriculum Version Course",
+			{"course": course, "parenttype": "Curriculum Version"},
+			"semester",
+			order_by="creation desc",
+		)
 	return period or "Year"
 
 

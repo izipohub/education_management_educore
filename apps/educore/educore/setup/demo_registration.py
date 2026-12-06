@@ -2,6 +2,8 @@
 
 - The curriculum: each programme course gets its year of study and semester from its code (CMP2511: year 2,
   semester 1; MBA courses are year 1).
+- Curriculum versions: each programme's curriculum is its version 1; a version 2 of the Bachelor of Computer Science,
+  from the 2027 intake, prepared by the faculty officer at Windhoek and waiting for the Dean (dean.fst).
 - The 2027 registration period: open now, closing 31 January 2027, late registration to 14 February (N$ 500).
 - Returning students, as a university would have them:
   * student1.whk (Ndapewa Amukoto) paid 2026 and her deposit: she can register (left for you to try);
@@ -45,6 +47,42 @@ def set_curriculum():
 			changed = True
 		if changed:
 			doc.save(ignore_permissions=True)
+	from educore.academics.curriculum_versions import ensure_versions
+
+	ensure_versions()
+
+
+#: the next version of a programme's curriculum, from an intake, as the faculty would prepare it
+NEW_VERSION = {
+	"programme": "Bachelor of Computer Science",
+	"first_intake": "2027",
+	"prepared_by": "faculty-officer.fst.whk",
+	"add": [("Introduction to Statistics", 1, "Semester 1", 1), ("Linear Algebra", 2, "Semester 1", 0)],
+	"changes": "Introduction to Statistics added in year 1, semester 1 (required). Linear Algebra added in year 2 as an elective.",
+}
+
+
+def new_curriculum_version():
+	"""Submitted for the Dean's approval (left for you to approve or return)"""
+	from educore.academics import curriculum_versions as versions
+
+	program = NEW_VERSION["programme"]
+	if not frappe.db.exists("Program", program) or frappe.db.exists("Curriculum Version", {"programme": program, "version_no": (">", 1)}):
+		return
+	if not all(frappe.db.exists("Course", c[0]) for c in NEW_VERSION["add"]):
+		return
+	if not frappe.db.exists("Academic Year", NEW_VERSION["first_intake"]) or versions.registered_from(program, NEW_VERSION["first_intake"]):
+		return
+	previous = frappe.session.user
+	frappe.set_user(f"{NEW_VERSION['prepared_by']}@{DOMAIN}")
+	try:
+		draft = versions.new_draft(program, NEW_VERSION["first_intake"], NEW_VERSION["changes"])
+		rows = versions.courses(draft)
+		rows += [{"course": c, "year": y, "semester": s, "required": r, "prerequisites": []} for c, y, s, r in NEW_VERSION["add"]]
+		versions.set_courses(draft, rows)
+		versions.submit(draft)
+	finally:
+		frappe.set_user(previous)
 
 
 def _bank():
@@ -137,4 +175,5 @@ def create():
 				registration.submit()
 			finally:
 				frappe.set_user("Administrator")
+	new_curriculum_version()
 	return flt(len(STUDENTS))

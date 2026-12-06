@@ -93,7 +93,7 @@ def mine() -> dict:
 	states = rules.course_states(student, registration.program, year)
 	current = {row.course for row in registration.courses}
 	courses = []
-	for c in rules.curriculum(registration.program):
+	for c in rules.curriculum(registration.program, student):
 		state = states.get(c["course"], {"state": rules.OPEN, "missing": []})
 		courses.append(
 			{
@@ -127,7 +127,7 @@ def request(add: list | str | None = None, drop: list | str | None = None, reaso
 	if frappe.db.exists("Course Change", {"student": student, "academic_year": period.academic_year, "status": SUBMITTED}):
 		frappe.throw(_("Your earlier request is still with the faculty"))
 	_check(registration, adds, drops)
-	names = {c["course"]: c["course_name"] for c in rules.curriculum(registration.program)}
+	names = {c["course"]: c["course_name"] for c in rules.curriculum(registration.program, student)}
 	doc = frappe.get_doc(
 		{
 			"doctype": "Course Change",

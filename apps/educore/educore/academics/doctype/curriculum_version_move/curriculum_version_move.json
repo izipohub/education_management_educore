@@ -1,0 +1,125 @@
+{
+ "creation": "2026-12-06 10:00:00.000000",
+ "modified": "2026-12-06 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Curriculum Version Move",
+ "autoname": "format:CVM-{YYYY}-{#####}",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "description": "A student put on a newer curriculum version of their programme by the Registrar, with the reason (educore.academics.curriculum_versions).",
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student Name",
+   "fetch_from": "student.student_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Program",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_version",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_version",
+   "fieldtype": "Link",
+   "label": "From Version",
+   "options": "Curriculum Version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "curriculum_version",
+   "fieldtype": "Link",
+   "label": "To Version",
+   "options": "Curriculum Version",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "moved_by",
+   "fieldtype": "Link",
+   "label": "Moved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "moved_on",
+   "fieldtype": "Datetime",
+   "label": "Moved On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registry Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "field_order": [
+  "student",
+  "student_name",
+  "programme",
+  "column_version",
+  "from_version",
+  "curriculum_version",
+  "moved_by",
+  "moved_on",
+  "reason_section",
+  "reason"
+ ]
+}

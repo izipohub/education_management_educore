@@ -1,0 +1,72 @@
+{
+ "creation": "2026-12-06 10:00:00.000000",
+ "modified": "2026-12-06 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Curriculum Version Course",
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": [],
+ "fields": [
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "course_name",
+   "fieldtype": "Data",
+   "label": "Course Name",
+   "fetch_from": "course.course_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "year",
+   "fieldtype": "Int",
+   "label": "Year of Study",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "semester",
+   "fieldtype": "Select",
+   "label": "Semester",
+   "options": "Year\nSemester 1\nSemester 2",
+   "default": "Year",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "required",
+   "fieldtype": "Check",
+   "label": "Required",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "prerequisites",
+   "fieldtype": "Small Text",
+   "label": "Courses to Pass First",
+   "description": "One course a line. Set on each course when the version is approved."
+  }
+ ],
+ "field_order": [
+  "course",
+  "course_name",
+  "year",
+  "semester",
+  "required",
+  "prerequisites"
+ ]
+}

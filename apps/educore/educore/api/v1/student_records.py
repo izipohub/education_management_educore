@@ -113,7 +113,7 @@ def student(name: str) -> dict:
 		],
 		order_by="academic_year desc, enrollment_date desc",
 	):
-		when = registration_rules.semesters(pe.program)
+		when = registration_rules.semesters(pe.program, name)
 		courses = sorted(
 			(
 				{"course": c.course, "course_name": c.course_name, "credits": registration_rules.credits(c.course), "semester": when.get(c.course, "Year")}

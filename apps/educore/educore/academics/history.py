@@ -2,7 +2,8 @@
 
 Read from the records that hold each event, so it cannot disagree with them: the admission, every approved
 registration, approved interruptions, cancellations and campus transfers (and an interruption lifted early), financial
-holds placed and lifted, disciplinary decisions and appeals, and the completion the Senate approved.
+holds placed and lifted, disciplinary decisions and appeals, a move to a newer curriculum version, and the completion
+the Senate approved.
 """
 
 import frappe
@@ -69,6 +70,10 @@ def of_student(student: str) -> list[dict]:
 			events.append(_event(c.decided_on, _("Disciplinary decision"), discipline.describe(frappe._dict(c)) if not c.appeal_outcome else None, kind))
 		if c.appeal_outcome:
 			events.append(_event(c.appeal_decided_on, _("Disciplinary appeal {0}").format(_(c.appeal_outcome).lower()), discipline.describe(frappe._dict(c)), "info"))
+	from educore.academics.curriculum_versions import label
+
+	for m in frappe.get_all("Curriculum Version Move", filters={"student": student}, fields=["curriculum_version", "programme", "reason", "moved_on"]):
+		events.append(_event(m.moved_on, _("Moved to curriculum {0}").format(label(m.curriculum_version)), f"{m.programme}. {m.reason}", "move"))
 	for h in frappe.get_all("Student Hold", filters={"student": student}, fields=["reason", "placed_on", "status", "lifted_on", "lift_note"]):
 		events.append(_event(h.placed_on, _("Financial hold placed"), h.reason, "hold"))
 		if h.status == "Lifted":

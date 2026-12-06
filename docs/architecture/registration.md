@@ -16,7 +16,7 @@ students and `/registrations` for faculty officers).
    late fee.
 2. A returning student (one with a submitted enrolment in an earlier year) opens Registration in the Vue app. Their
    year of study is the number of earlier years enrolled plus one. The year's courses come from the programme's
-   curriculum (each Program Course has a year of study and a semester); required courses are chosen and cannot be
+   curriculum, the version they follow (each course has a year of study and a semester); required courses are chosen and cannot be
    dropped; courses from other years can be added (repeats, catch-up), within the credit limit.
 3. What blocks them is listed in plain words: standing On hold or Excluded (with the faculty's note), fees owed
    from earlier years above the allowed balance, the deposit not yet paid (advance payments not yet set against an
@@ -40,7 +40,15 @@ students and `/registrations` for faculty officers).
 - **Curriculum**, laid out by the academic side (faculty officer, head of department, dean, each in their own
   faculty) and read by the Registrar's office, which publishes it: each programme's courses by year of study and
   when they run, Semester 1, Semester 2 or the full year, with credits per period. Registration, the approval page,
-  the student record and the proof of registration all read it. Later: changes approved by Senate before they apply.
+  the student record and the proof of registration all read it.
+- **Curriculum versions** (educore.academics.curriculum_versions): a change applies to new intakes, not to students
+  already on the programme. The faculty prepares the next version as a draft, copied from the current one, from an
+  intake onwards (an academic year in which no student of the programme has started yet), says what changed and
+  submits it; the Dean of the faculty approves it (never their own draft) or returns it with what should change.
+  Each student follows the version of their first year in the programme; the Registrar may move one student to a
+  newer version with the reason (Curriculum Version Move), shown in their status history. Approving writes the new
+  version to Education's Program Course table and sets the courses' prerequisites. The curricula kept before
+  versions became each programme's version 1, for every earlier intake.
 - **Registration setup** (Registrar): each academic year's period (opens, closes, late registration until, late
   fee, course changes until) and the rules (outstanding balance allowed, deposit, most credits per year, faculty approval).
 
@@ -57,7 +65,8 @@ students and `/registrations` for faculty officers).
 - **Academic standing** is set from published results (educore.academics.results): probation at the university's
   line of credits not passed, good standing otherwise; On hold and Excluded stay as set by hand.
 - **Prerequisites and repeats** (from published results, educore.registration.rules.course_states): the faculty sets
-  a course's prerequisites in the curriculum (on the course, so they hold wherever it is taught; no circles). At
+  a course's prerequisites in a curriculum version (set on the course when the version is approved, so they hold
+  wherever it is taught; no circles). At
   registration a course passed already is not offered; a course not passed earlier is a repeat, offered first and,
   if required, must be taken; a course whose prerequisite is not passed cannot be chosen, with the reason shown;
   the year's required courses must be taken unless a prerequisite blocks them. The approval page marks repeats.

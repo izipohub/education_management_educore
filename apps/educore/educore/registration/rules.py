@@ -113,8 +113,15 @@ def credits(course: str) -> int:
 	return frappe.get_cached_value("Course", course, "educore_credits") or 0
 
 
-def curriculum(program: str) -> list[dict]:
-	"""The programme's courses with their year of study and semester"""
+def curriculum(program: str, student: str | None = None) -> list[dict]:
+	"""The programme's courses with their year of study and semester: the version the student follows (the one of
+	their intake, or the one the Registrar moved them to), else the version for new intakes
+	(educore.academics.curriculum_versions)"""
+	from educore.academics import curriculum_versions
+
+	version = curriculum_versions.for_student(student, program) if student else curriculum_versions.current(program)
+	if version:
+		return curriculum_versions.courses(version)
 	doc = frappe.get_cached_doc("Program", program)
 	return [
 		{
@@ -163,7 +170,7 @@ def course_states(student: str, program: str, year: int) -> dict[str, dict]:
 	results = results_by_course(student)
 	passed = {c for c, r in results.items() if r == "Pass"}
 	states = {}
-	for c in curriculum(program):
+	for c in curriculum(program, student):
 		if c["course"] in passed:
 			states[c["course"]] = {"state": PASSED, "missing": []}
 			continue
@@ -182,9 +189,10 @@ SEMESTER_ORDER = {"Semester 1": 1, "Semester 2": 2, "Year": 3}
 SEMESTER_LABELS = {"Semester 1": "Semester 1", "Semester 2": "Semester 2", "Year": "Full year"}
 
 
-def semesters(program: str) -> dict[str, str]:
-	"""When each of the programme's courses runs, from its curriculum: course: Semester 1, Semester 2 or Year"""
-	return {c["course"]: c["semester"] for c in curriculum(program)} if program else {}
+def semesters(program: str, student: str | None = None) -> dict[str, str]:
+	"""When each of the programme's courses runs, from its curriculum (the student's version): course: Semester 1,
+	Semester 2 or Year"""
+	return {c["course"]: c["semester"] for c in curriculum(program, student)} if program else {}
 
 
 def customer(student: str) -> str | None:
@@ -310,7 +318,7 @@ def blockers(student: str, offering: str, period) -> list[str]:
 def check_courses(program: str, year: int, chosen: list[str], student: str | None = None):
 	"""Every course is on the programme and open to the student (not passed already, prerequisites passed); the
 	year's required courses and the required repeats are all chosen; within the credit limit"""
-	courses = {c["course"]: c for c in curriculum(program)}
+	courses = {c["course"]: c for c in curriculum(program, student)}
 	unknown = [c for c in chosen if c not in courses]
 	if unknown:
 		frappe.throw(_("{0} is not part of the programme").format(", ".join(unknown)))

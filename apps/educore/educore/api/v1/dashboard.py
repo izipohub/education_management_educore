@@ -232,6 +232,8 @@ def _work() -> list[dict]:
 		items += _safely(_registry_work)
 	if _has(("Faculty Officer", "Registrar")):
 		items += _safely(_faculty_office_work)
+	if _has(("Faculty Officer", "Head of Department", "Dean")):
+		items += _safely(_curriculum_work)
 	if _has(("Timetable Officer",)):
 		items += _safely(_timetable_work)
 	if _has(("Head of Department", "Dean")):
@@ -322,6 +324,15 @@ def _faculty_office_work() -> list:
 	from educore.api.v1 import course_changes
 
 	return [_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"})]
+
+
+def _curriculum_work() -> list:
+	from educore.api.v1 import curriculum
+
+	return [
+		_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum"),
+		_item(_("Curriculum versions returned"), len(curriculum.returned()), "/curriculum"),
+	]
 
 
 def _timetable_work() -> list:

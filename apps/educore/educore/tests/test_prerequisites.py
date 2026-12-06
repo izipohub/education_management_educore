@@ -1,9 +1,9 @@
-"""Prerequisites and repeats from published results (educore.registration.rules, educore.api.v1.curriculum)"""
+"""Prerequisites and repeats from published results (educore.registration.rules); prerequisites set in a
+curriculum version are tested in test_curriculum"""
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from educore.api.v1 import curriculum
 from educore.registration import rules
 
 PROGRAMME = "Bachelor of Computer Science"
@@ -42,13 +42,3 @@ class TestPrerequisites(IntegrationTestCase):
 		# the failed required course must be taken again
 		self.assertRaises(frappe.ValidationError, rules.check_courses, PROGRAMME, 2, ["Data Structures and Algorithms"], self.student)
 		rules.check_courses(PROGRAMME, 2, ["Data Structures and Algorithms", "Computer Systems"], self.student)
-
-	def test_the_faculty_sets_prerequisites_without_circles(self):
-		frappe.set_user("faculty-officer.fst.osh@educore.localhost")
-		data = curriculum.programme(PROGRAMME)
-		rows = [{**c, "prerequisites": ["Databases"] if c["course"] == "Computer Systems" else c["prerequisites"]} for c in data["courses"]]
-		self.assertRaises(frappe.ValidationError, curriculum.save, PROGRAMME, rows)  # Databases already needs Computer Systems
-		rows = [{**c, "prerequisites": ["Computer Systems"] if c["course"] == "Computer Systems" else c["prerequisites"]} for c in data["courses"]]
-		self.assertRaises(frappe.ValidationError, curriculum.save, PROGRAMME, rows)  # its own prerequisite
-		frappe.set_user("registrar@educore.localhost")
-		self.assertRaises(frappe.PermissionError, curriculum.save, PROGRAMME, data["courses"])

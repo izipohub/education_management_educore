@@ -360,7 +360,7 @@ def proof_of_registration(enrollment: str):
 	])
 
 	# the courses by when they run (the programme's curriculum), with the credits of each period
-	when = registration_rules.semesters(pe.program)
+	when = registration_rules.semesters(pe.program, pe.student)
 	courses = []
 	for c in pe.courses:
 		code, nqf = frappe.db.get_value("Course", c.course, ["educore_course_code", "educore_nqf_level"]) or (None, None)
