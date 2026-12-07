@@ -50,7 +50,6 @@ import {
   UsersRound,
   Users,
 } from "@lucide/vue";
-import Avatar from "primevue/avatar";
 import Button from "primevue/button";
 import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -58,6 +57,7 @@ import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { HR_ROLES } from "@/modules/hr/api";
 import InstallApp from "@/core/pwa/InstallApp.vue";
 import NotificationBell from "@/core/notifications/NotificationBell.vue";
+import ProfileMenu from "@/core/profile/ProfileMenu.vue";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
@@ -247,7 +247,7 @@ async function signOut() {
           <span class="name">{{ session.me?.full_name }}</span>
           <span class="positions">{{ session.me?.positions.join(", ") }}</span>
         </div>
-        <Avatar :label="initials" shape="circle" :image="session.me?.user_image || undefined" />
+        <ProfileMenu :initials="initials" @sign-out="confirmingSignOut = true" />
         <Button severity="secondary" text size="small" aria-label="Sign out" title="Sign out" @click="confirmingSignOut = true">
           <LogOut :size="18" aria-hidden="true" />
         </Button>

@@ -372,6 +372,12 @@ export const router = createRouter({
           meta: { title: "Marks", roles: ["Lecturer"] },
         },
         {
+          path: "profile",
+          name: "profile",
+          component: () => import("@/modules/profile/ProfileView.vue"),
+          meta: { title: "My profile" },
+        },
+        {
           path: "my-hr",
           name: "my-hr",
           component: () => import("@/modules/hr/MyHrView.vue"),

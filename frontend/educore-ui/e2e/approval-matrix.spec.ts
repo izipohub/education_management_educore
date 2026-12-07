@@ -7,9 +7,15 @@ test("the System Manager gives an approval to another position, and takes it bac
   await expect(page.getByRole("heading", { name: "Approval matrix" })).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: "Graduation" });
   await expect(row).toContainText("Registrar");
+  const modal = page.getByRole("dialog", { name: "Graduation" });
+  // an earlier run stopped half-way: start from the default
+  if (await row.getByText("Changed from the default").count()) {
+    await page.getByRole("button", { name: "Change who gives Graduation" }).click();
+    await modal.getByRole("button", { name: "Back to the default" }).click();
+    await expect(row).not.toContainText("Changed from the default");
+  }
 
   await page.getByRole("button", { name: "Change who gives Graduation" }).click();
-  const modal = page.getByRole("dialog", { name: "Graduation" });
   await modal.getByLabel("Student Affairs Officer").check();
   await modal.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("Registrar, Student Affairs Officer");
