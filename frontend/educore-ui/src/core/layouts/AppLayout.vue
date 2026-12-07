@@ -34,6 +34,7 @@ import {
   CalendarClock,
   ClipboardList,
   DoorOpen,
+  ChartColumn,
   CalendarPlus,
   Wrench,
   Gauge,
@@ -60,6 +61,7 @@ import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { ROOM_ROLES } from "@/modules/facilities/api";
+import { MANAGEMENT_ROLES } from "@/modules/management/api";
 import { HR_ROLES } from "@/modules/hr/api";
 import InstallApp from "@/core/pwa/InstallApp.vue";
 import NotificationBell from "@/core/notifications/NotificationBell.vue";
@@ -139,6 +141,7 @@ const STUDENT = ["Student"];
  * often has its own entry, rather than a tab of another screen. */
 const NAV: NavItem[] = [
   { label: "Home", icon: House, to: "/", roles: STAFF_HOME },
+  { label: "Management", icon: ChartColumn, to: "/management", roles: MANAGEMENT_ROLES },
   { label: "My application", icon: FileText, to: "/application", roles: ["Applicant"] },
   { label: "My HR", icon: IdCard, to: "/my-hr", roles: [], flag: "staff_record" },
   { label: "My studies", icon: BookOpen, to: "/my-studies", roles: STUDENT, section: "Studies" },

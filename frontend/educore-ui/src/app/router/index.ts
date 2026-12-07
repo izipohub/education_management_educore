@@ -4,6 +4,7 @@ import { signInFor } from "@/core/auth/signInFor";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { HR_ROLES } from "@/modules/hr/api";
 import { ROOM_ROLES } from "@/modules/facilities/api";
+import { MANAGEMENT_ROLES } from "@/modules/management/api";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
@@ -501,6 +502,12 @@ export const router = createRouter({
           name: "rooms",
           component: () => import("@/modules/facilities/RoomsView.vue"),
           meta: { title: "Rooms", roles: ROOM_ROLES },
+        },
+        {
+          path: "management",
+          name: "management",
+          component: () => import("@/modules/management/ManagementView.vue"),
+          meta: { title: "Management", roles: MANAGEMENT_ROLES },
         },
         {
           path: "bookings",

@@ -80,45 +80,48 @@ function open(row: T, event: MouseEvent) {
 
     <EcSkeleton v-if="loading && !rows.length" shape="list" :rows="6" :label="`Loading ${noun}`" class="loading" />
     <EmptyState v-else-if="!rows.length" :title="emptyTitle" :hint="emptyHint" />
-    <ul v-else-if="view === 'grid'" class="grid" :aria-busy="loading">
-      <li v-for="row in rows" :key="String(row[rowKey])" class="tile" :class="{ link: to }" @click="open(row, $event)">
-        <template v-for="(c, i) in columns" :key="c.key">
-          <div v-if="i === 0" class="tile-title">
-            <RouterLink v-if="to && to(row)" :to="to(row)!" class="primary">
-              <slot :name="`cell-${c.key}`" :row="row">{{ row[c.key] }}</slot>
-            </RouterLink>
-            <slot v-else :name="`cell-${c.key}`" :row="row">{{ row[c.key] }}</slot>
-          </div>
-        </template>
-        <dl class="tile-facts">
-          <div v-for="c in columns.slice(1)" :key="c.key">
-            <dt>{{ c.label }}</dt>
-            <dd><slot :name="`cell-${c.key}`" :row="row">{{ row[c.key] ?? "" }}</slot></dd>
-          </div>
-        </dl>
-      </li>
-    </ul>
-    <div v-else class="scroll">
-      <table :aria-busy="loading">
-        <thead>
-          <tr>
-            <th v-for="c in columns" :key="c.key" scope="col" :class="[c.align, { wide: c.wide }]" :style="c.width ? { width: c.width } : undefined">
-              {{ c.label }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in rows" :key="String(row[rowKey])" :class="{ link: to }" @click="open(row, $event)">
-            <td v-for="(c, i) in columns" :key="c.key" :class="[c.align, { wide: c.wide }]">
-              <RouterLink v-if="i === 0 && to && to(row)" :to="to(row)!" class="primary">
+    <template v-else>
+      <ul v-if="view === 'grid'" class="grid" :aria-busy="loading">
+        <li v-for="row in rows" :key="String(row[rowKey])" class="tile" :class="{ link: to }" @click="open(row, $event)">
+          <template v-for="(c, i) in columns" :key="c.key">
+            <div v-if="i === 0" class="tile-title">
+              <RouterLink v-if="to && to(row)" :to="to(row)!" class="primary">
                 <slot :name="`cell-${c.key}`" :row="row">{{ row[c.key] }}</slot>
               </RouterLink>
-              <slot v-else :name="`cell-${c.key}`" :row="row">{{ row[c.key] ?? "" }}</slot>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+              <slot v-else :name="`cell-${c.key}`" :row="row">{{ row[c.key] }}</slot>
+            </div>
+          </template>
+          <dl class="tile-facts">
+            <div v-for="c in columns.slice(1)" :key="c.key">
+              <dt>{{ c.label }}</dt>
+              <dd><slot :name="`cell-${c.key}`" :row="row">{{ row[c.key] ?? "" }}</slot></dd>
+            </div>
+          </dl>
+        </li>
+      </ul>
+      <!-- shown as cards, the table stays (hidden) for Export to Excel -->
+      <div class="scroll" :hidden="view === 'grid'" data-export-hidden>
+        <table :aria-busy="loading">
+          <thead>
+            <tr>
+              <th v-for="c in columns" :key="c.key" scope="col" :class="[c.align, { wide: c.wide }]" :style="c.width ? { width: c.width } : undefined">
+                {{ c.label }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="String(row[rowKey])" :class="{ link: to }" @click="open(row, $event)">
+              <td v-for="(c, i) in columns" :key="c.key" :class="[c.align, { wide: c.wide }]">
+                <RouterLink v-if="i === 0 && to && to(row)" :to="to(row)!" class="primary">
+                  <slot :name="`cell-${c.key}`" :row="row">{{ row[c.key] }}</slot>
+                </RouterLink>
+                <slot v-else :name="`cell-${c.key}`" :row="row">{{ row[c.key] ?? "" }}</slot>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
 
     <footer v-if="rows.length" class="foot ec-muted">{{ rows.length }} {{ rows.length === 1 ? noun.replace(/s$/, "") : noun }}</footer>
   </section>

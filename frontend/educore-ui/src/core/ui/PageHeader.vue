@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** Every screen's title row: title, one line of context, actions on the right; filters or tabs below */
+import ExportButton from "./ExportButton.vue";
+
+/** Every screen's title row: title, one line of context, actions on the right (Export to Excel first, when the
+ * screen shows a table); filters or tabs below */
 defineProps<{ title: string; subtitle?: string }>();
 </script>
 
@@ -9,7 +12,7 @@ defineProps<{ title: string; subtitle?: string }>();
       <h1>{{ title }}</h1>
       <p v-if="subtitle" class="ec-muted">{{ subtitle }}</p>
     </div>
-    <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
+    <div class="actions"><ExportButton :title="title" /><slot name="actions" /></div>
     <div v-if="$slots.default" class="below"><slot /></div>
   </header>
 </template>

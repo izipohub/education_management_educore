@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExportButton from "./ExportButton.vue";
 import { ChevronLeft } from "@lucide/vue";
 import Message from "primevue/message";
 import type { RouteLocationRaw } from "vue-router";
@@ -42,7 +43,7 @@ withDefaults(
           </div>
           <p v-if="subtitle" class="ec-muted">{{ subtitle }}</p>
         </div>
-        <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
+        <div class="actions"><ExportButton :title="title" /><slot name="actions" /></div>
       </header>
 
       <div class="layout" :class="{ 'has-aside': $slots.aside || outstanding.length }">
