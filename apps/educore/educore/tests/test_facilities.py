@@ -83,13 +83,13 @@ class TestFacilities(IntegrationTestCase):
 		booking = self._book(MANAGER, "Main Hall", _day(4), "16:00", "18:00", attendees=150)
 		self.assertEqual(booking.status, bookings.WAITING)
 		self.assertFalse(bookings.can_decide(booking, MANAGER))  # never one's own
-		booking = self._book(OFFICER, "Main Hall", _day(5), "16:00", "18:00", attendees=150)
+		booking = self._book(OFFICER, "Main Hall", _day(12), "16:00", "18:00", attendees=150)
 		self.assertTrue(bookings.can_decide(booking, MANAGER))
 		self.assertFalse(bookings.can_decide(booking, OTHER_MANAGER))  # another campus
 		frappe.set_user(OTHER_MANAGER)
 		self.assertRaises(frappe.PermissionError, bookings.decide, booking.name, True)
 
-		self.assertRaises(frappe.ValidationError, self._book, REGISTRAR, "Main Hall", _day(5), "17:00", "19:00")  # a waiting booking holds the hall
+		self.assertRaises(frappe.ValidationError, self._book, REGISTRAR, "Main Hall", _day(12), "17:00", "19:00")  # a waiting booking holds the hall
 		frappe.set_user(MANAGER)
 		bookings.decide(booking.name, True)
 		self.assertEqual(frappe.db.get_value("Facility Booking", booking.name, "status"), bookings.CONFIRMED)

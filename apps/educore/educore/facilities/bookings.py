@@ -208,7 +208,11 @@ def _invoice(doc, hours: float) -> str:
 			.insert(ignore_permissions=True)
 			.name
 		)
-	item = frappe.db.get_single_value("Facilities Settings", "hire_item") or HIRE_ITEM
+	from educore.facilities.maintenance import hire_item
+
+	item = frappe.db.get_single_value("Facilities Settings", "hire_item") or hire_item()
+	if not item:
+		frappe.throw(_("Finance has not set up the accounts yet: outside hire cannot be invoiced"))
 	invoice = frappe.get_doc(
 		{
 			"doctype": "Sales Invoice",

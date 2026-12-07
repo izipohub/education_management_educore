@@ -22,17 +22,30 @@ PRIORITIES = ("Urgent", "High", "Normal", "Low")
 OPEN = (REPORTED, ASSIGNED)
 
 
+def hire_item() -> str | None:
+	"""The service item outside hire is invoiced with, made once ERPNext is set up (its item groups and units exist)"""
+	if frappe.db.exists("Item", bookings.HIRE_ITEM):
+		return bookings.HIRE_ITEM
+	group = "Services" if frappe.db.exists("Item Group", "Services") else frappe.db.get_value("Item Group", {"is_group": 0})
+	uom = next((u for u in ("Hour", "Nos", "Unit") if frappe.db.exists("UOM", u)), None)
+	if not group or not uom:
+		return None  # a fresh site before ERPNext's setup: made when the first hire is invoiced
+	frappe.get_doc(
+		{"doctype": "Item", "item_code": bookings.HIRE_ITEM, "item_name": "Hire of university facilities", "item_group": group, "stock_uom": uom, "is_stock_item": 0}
+	).insert(ignore_permissions=True)
+	return bookings.HIRE_ITEM
+
+
 def ensure_defaults():
 	doc = frappe.get_single(SETTINGS)
-	if not doc.hire_item:
-		if not frappe.db.exists("Item", bookings.HIRE_ITEM):
-			frappe.get_doc(
-				{"doctype": "Item", "item_code": bookings.HIRE_ITEM, "item_name": "Hire of university facilities", "item_group": "Services", "stock_uom": "Hour" if frappe.db.exists("UOM", "Hour") else "Nos", "is_stock_item": 0}
-			).insert(ignore_permissions=True)
-		doc.hire_item = bookings.HIRE_ITEM
-		for field, value in (("urgent_hours", 4), ("high_hours", 24), ("normal_hours", 72), ("low_hours", 336), ("reopen_days", 7)):
-			if not cint(doc.get(field)):
-				doc.set(field, value)
+	changed = False
+	if not doc.hire_item and (item := hire_item()):
+		doc.hire_item, changed = item, True
+	for field, value in (("urgent_hours", 4), ("high_hours", 24), ("normal_hours", 72), ("low_hours", 336), ("reopen_days", 7)):
+		if not cint(doc.get(field)):
+			doc.set(field, value)
+			changed = True
+	if changed:
 		doc.flags.ignore_permissions = True
 		doc.save()
 
