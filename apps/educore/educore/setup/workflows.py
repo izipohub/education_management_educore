@@ -36,18 +36,19 @@ DOCUMENT_STATES = (
 	("Admitted", "Registrar"),
 )
 
-#: (from, action, to, roles, the creator may act on their own application)
+#: (from, action, to, roles, the creator may act on their own application). A string names an approval in
+#: the matrix (educore.access.approvals): its positions act.
 TRANSITIONS = (
 	# the applicant submits their own application: "self-approval" is the point here
 	("Draft", "Submit", "Applied", ("Applicant", "Admissions Officer", "Registrar"), True),
-	("Applied", "Approve", "Approved", ("Admissions Officer", "Registrar"), False),
-	("Applied", "Reject", "Rejected", ("Admissions Officer", "Registrar"), False),
-	("Approved", "Withdraw Offer", "Rejected", ("Admissions Officer", "Registrar"), False),
-	("Rejected", "Reconsider", "Applied", ("Registrar",), False),
+	("Applied", "Approve", "Approved", "admission_decision", False),
+	("Applied", "Reject", "Rejected", "admission_decision", False),
+	("Approved", "Withdraw Offer", "Rejected", "admission_decision", False),
+	("Rejected", "Reconsider", "Applied", "admission_reconsider", False),
 	# the applicant answers their own offer (educore.api.v1.apply.decline_offer)
 	("Approved", "Decline Offer", "Declined", ("Applicant",), True),
-	("Declined", "Reconsider", "Applied", ("Registrar",), False),
-	("Lapsed", "Reconsider", "Applied", ("Registrar",), False),
+	("Declined", "Reconsider", "Applied", "admission_reconsider", False),
+	("Lapsed", "Reconsider", "Applied", "admission_reconsider", False),
 )
 
 
@@ -77,7 +78,11 @@ def sync():
 	for state, role in DOCUMENT_STATES:
 		workflow.append("states", {"state": state, "doc_status": "0", "allow_edit": role})
 	workflow.transitions = []
+	from educore.access import approvals
+
 	for state, action, next_state, roles, self_approval in TRANSITIONS:
+		if isinstance(roles, str):
+			roles = approvals.holders(roles)
 		for role in roles:
 			workflow.append(
 				"transitions",

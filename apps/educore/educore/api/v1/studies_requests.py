@@ -17,10 +17,11 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime, nowdate
 
+from educore.access import approvals
 from educore.academics import notify
 from educore.api.v1.registration import _student
 
-DECIDE_ROLES = ("Registrar", "Registry Officer", "System Manager")
+#: who decides: the approval matrix's "studies_request" (educore.access.approvals; the Registry by default)
 SUBMITTED, APPROVED, DECLINED = "Submitted", "Approved", "Declined"
 INTERRUPTION, CANCELLATION, TRANSFER = "Interruption", "Cancellation", "Campus transfer"
 
@@ -168,8 +169,7 @@ def request(
 
 
 def _require():
-	if not set(frappe.get_roles()) & set(DECIDE_ROLES):
-		frappe.throw(_("Requests to interrupt or cancel studies are decided by the Registry"), frappe.PermissionError)
+	approvals.require("studies_request", _("You may not decide requests to interrupt, cancel or transfer studies"))
 
 
 def _in_scope(students: list[str]) -> set[str]:

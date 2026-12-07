@@ -12,6 +12,7 @@ from frappe import _
 from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import add_months, getdate, now_datetime, nowdate, validate_email_address
 
+from educore.access import approvals
 from educore.admissions import application as rules
 from educore.admissions import pathways
 from educore.admissions import fees, notify, offers
@@ -42,6 +43,11 @@ FIELDS = [
 
 #: who checks documents and waives fees
 REVIEW_ROLES = ("Admissions Officer", "Registrar", "System Manager")
+
+
+def _reviewers() -> tuple[str, ...]:
+	"""Admissions staff, and whoever the approval matrix lets decide applications"""
+	return (*REVIEW_ROLES, *approvals.holders_of("admission_decision", "admission_reconsider"))
 
 
 def _actions(doc) -> list[str]:
@@ -202,7 +208,7 @@ def _reviewable(name: str, write: bool = False):
 	"""The applicant, if this user may see it (campus scope); for changes, also the admissions roles"""
 	doc = frappe.get_doc("Student Applicant", name)
 	doc.check_permission("write" if write else "read")
-	if write and not set(frappe.get_roles()) & set(REVIEW_ROLES):
+	if write and not set(frappe.get_roles()) & set(_reviewers()):
 		frappe.throw(_("Only admissions staff check documents and fees"), frappe.PermissionError)
 	return doc
 
@@ -312,7 +318,7 @@ def review(name: str) -> dict:
 		"offer": _offer(doc),
 		"academic_year": doc.academic_year,
 		"places": _places(doc),
-		"can_review": bool(set(frappe.get_roles()) & set(REVIEW_ROLES)) and doc.has_permission("write"),
+		"can_review": bool(set(frappe.get_roles()) & set(_reviewers())) and doc.has_permission("write"),
 		"actions": _actions(doc),
 		**_completeness(doc),
 	}

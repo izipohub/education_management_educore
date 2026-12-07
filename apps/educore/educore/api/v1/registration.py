@@ -10,9 +10,11 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime, nowdate
 
+from educore.access import approvals
 from educore.registration import rules
 
-REVIEW_ROLES = ("Faculty Officer", "Registrar", "System Manager")
+#: who reviews registrations and course changes: the approval matrix's "registration"
+#: (educore.access.approvals; faculty officers and the Registrar by default)
 
 
 # --- the student ---------------------------------------------------------------------------------------
@@ -202,8 +204,7 @@ FIELDS = [
 
 
 def _require_reviewer():
-	if not set(frappe.get_roles()) & set(REVIEW_ROLES):
-		frappe.throw(_("Only faculty officers and the Registrar approve registrations"), frappe.PermissionError)
+	approvals.require("registration", _("You may not approve registrations"))
 
 
 def _reviewable(name: str):

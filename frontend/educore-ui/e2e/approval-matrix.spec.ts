@@ -1,0 +1,39 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./support";
+
+test("the System Manager gives an approval to another position, and takes it back", async ({ page, browser }) => {
+  await signIn(page, "ict-administrator");
+  await page.getByRole("link", { name: "Approval matrix" }).click();
+  await expect(page.getByRole("heading", { name: "Approval matrix" })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: "Graduation" });
+  await expect(row).toContainText("Registrar");
+
+  await page.getByRole("button", { name: "Change who gives Graduation" }).click();
+  const modal = page.getByRole("dialog", { name: "Graduation" });
+  await modal.getByLabel("Student Affairs Officer").check();
+  await modal.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("Registrar, Student Affairs Officer");
+  await expect(row).toContainText("Changed from the default");
+
+  try {
+    // Student Affairs, which has no Graduation screen of its own, now has it, with the confirm step
+    const other = await browser.newPage();
+    await signIn(other, "student-affairs-officer");
+    await other.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Graduation" }).click();
+    await expect(other.getByRole("heading", { name: "Graduation" })).toBeVisible();
+    await other.close();
+  } finally {
+    await page.getByRole("button", { name: "Change who gives Graduation" }).click();
+    await modal.getByRole("button", { name: "Back to the default" }).click();
+    await expect(row).not.toContainText("Changed from the default");
+  }
+  const after = await browser.newPage();
+  await signIn(after, "student-affairs-officer");
+  await expect(after.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Graduation" })).toHaveCount(0);
+  await after.close();
+});
+
+test("only the System Manager keeps the approval matrix", async ({ page }) => {
+  await signIn(page, "registrar");
+  await expect(page.getByRole("link", { name: "Approval matrix" })).toHaveCount(0);
+});

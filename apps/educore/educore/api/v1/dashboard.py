@@ -228,10 +228,11 @@ def _work() -> list[dict]:
 
 	if instructors_of(frappe.session.user):
 		items += _safely(_lecturer_work)
+	from educore.access import approvals
+
+	items += _approval_work(approvals.mine())
 	if _has(("Registrar", "Registry Officer", "System Manager")):
 		items += _safely(_registry_work)
-	if _has(("Faculty Officer", "Registrar")):
-		items += _safely(_faculty_office_work)
 	if _has(("Faculty Officer", "Head of Department", "Dean", "Registrar")):
 		items += _safely(_curriculum_work)
 	if _has(("Quality Assurance Officer",)):
@@ -242,13 +243,11 @@ def _work() -> list[dict]:
 		items += _safely(_timetable_work)
 	if _has(("Head of Department", "Dean")):
 		items += _safely(_department_work)
-	if _has(("Examinations Officer", "Registrar")):
-		items += _safely(_examinations_work)
 	if _has(("Bursar", "Finance Officer", "Student Fees Officer", "Cashier")):
 		items += _safely(_finance_work)
 	if _has(("HR Manager", "HR User")):
 		items += _safely(_hr_work)
-	if _has(("Student Affairs Officer", "Registrar")):
+	if _has(("Student Affairs Officer",)):
 		items += _safely(_discipline_work)
 	from educore.academics.service_requests import offices_of
 
@@ -318,16 +317,53 @@ def _lecturer_work() -> list:
 def _registry_work() -> list:
 	from educore.api.v1 import studies_requests, transcripts
 
-	return [
-		_item(_("Studies requests to decide"), studies_requests.queue()["counts"]["Submitted"], "/studies-requests"),
-		_item(_("Transcripts to issue"), transcripts.queue()["counts"]["Requested"], "/transcripts"),
-	]
+	return [_item(_("Transcripts to issue"), transcripts.queue()["counts"]["Requested"], "/transcripts")]
 
 
-def _faculty_office_work() -> list:
-	from educore.api.v1 import course_changes
+def _approval_work(mine: list[str]) -> list:
+	"""What waits for the approvals this user holds (the approval matrix, educore.access.approvals). Each queue
+	on its own: one this person may not read adds nothing, the others still show."""
+	from educore.academics import curriculum_versions as versions
+	from educore.api.v1 import course_changes, curriculum, discipline, examinations, studies_requests, waivers
 
-	return [_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"})]
+	def sheets():
+		return examinations.sheets()["rows"]
+
+	def count(rows, test):
+		return sum(1 for r in rows if test(r))
+
+	builders = {
+		"studies_request": lambda: [_item(_("Studies requests to decide"), studies_requests.queue()["counts"]["Submitted"], "/studies-requests")],
+		"registration": lambda: [
+			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"})
+		],
+		"curriculum_version": lambda: [_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum")],
+		"curriculum_senate": lambda: [
+			_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum")
+		],
+		"assessment_plan": lambda: [
+			_item(_("Assessment plans to approve"), count(sheets(), lambda r: r["status"] == "Draft" and r["plan_status"] == "Proposed"), "/approvals")
+		],
+		"moderation": lambda: [_item(_("Marks to moderate"), count(sheets(), lambda r: r["status"] == "Submitted"), "/approvals")],
+		"marks": lambda: [
+			_item(_("Marks to approve"), count(sheets(), lambda r: r["status"] == "Moderated"), "/examinations", {"tab": "Moderated"})
+		],
+		"results": lambda: [
+			_item(_("Results to publish"), count(rows := sheets(), lambda r: r["status"] == "Approved"), "/examinations", {"tab": "Approved"}),
+			_item(_("Supplementary results to publish"), count(rows, lambda r: r["supp_status"] == "Submitted"), "/examinations", {"tab": "supplementary"}),
+		],
+		"fee_waiver": lambda: [
+			_item(_("Fee waivers to decide"), count(waivers.waivers_list()["rows"], lambda w: w.get("status") == "Requested"), "/waivers")
+		],
+		"discipline_appeal": lambda: [
+			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
+		],
+	}
+	items = []
+	for key in mine:
+		if key in builders:
+			items += _safely(builders[key])
+	return items
 
 
 def _accreditation_work() -> list:
@@ -352,14 +388,9 @@ def _policy_work() -> list:
 
 
 def _curriculum_work() -> list:
-	from educore.academics import curriculum_versions as versions
 	from educore.api.v1 import curriculum
 
-	return [
-		_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum"),
-		_item(_("Curriculum versions returned"), len(curriculum.returned()), "/curriculum"),
-		_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum"),
-	]
+	return [_item(_("Curriculum versions returned"), len(curriculum.returned()), "/curriculum")]
 
 
 def _timetable_work() -> list:
@@ -373,41 +404,21 @@ def _timetable_work() -> list:
 
 def _department_work() -> list:
 	from educore.academics import workload
-	from educore.api.v1 import academic_staff, examinations, teaching_allocation
+	from educore.api.v1 import academic_staff, teaching_allocation
 
-	sheets = examinations.sheets()["rows"]
-	plans = sum(1 for r in sheets if r["status"] == "Draft" and r["plan_status"] == "Proposed")
-	moderate = sum(1 for r in sheets if r["status"] == "Submitted")
 	no_lecturer = sum(1 for r in teaching_allocation.classes()["rows"] if r["state"] == "no-lecturer")
 	load = academic_staff.workload()
 	over = sum(1 for r in load["rows"] if r.get("status") == workload.OVER)
 	return [
-		_item(_("Assessment plans to approve"), plans, "/approvals"),
-		_item(_("Marks to moderate"), moderate, "/approvals"),
 		_item(_("Classes without a lecturer"), no_lecturer, "/teaching"),
 		_item(_("Lecturers over the workload"), over, "/workload"),
 	]
 
 
-def _examinations_work() -> list:
-	from educore.api.v1 import examinations
-
-	rows = examinations.sheets()["rows"]
-	return [
-		_item(_("Marks to approve"), sum(1 for r in rows if r["status"] == "Moderated"), "/examinations", {"tab": "Moderated"}),
-		_item(_("Results to publish"), sum(1 for r in rows if r["status"] == "Approved"), "/examinations", {"tab": "Approved"}),
-		_item(_("Supplementary results to publish"), sum(1 for r in rows if r["supp_status"] == "Submitted"), "/examinations", {"tab": "supplementary"}),
-	]
-
-
 def _finance_work() -> list:
-	from educore.api.v1 import student_payments, waivers
+	from educore.api.v1 import student_payments
 
-	items = [_item(_("Payments to assign"), len(student_payments._waiting()), "/student-payments")]
-	if _has(("Bursar",)):
-		waiting = sum(1 for w in waivers.waivers_list()["rows"] if w.get("status") == "Requested")
-		items.append(_item(_("Fee waivers to decide"), waiting, "/waivers"))
-	return items
+	return [_item(_("Payments to assign"), len(student_payments._waiting()), "/student-payments")]
 
 
 def _hr_work() -> list:
@@ -450,6 +461,4 @@ def _discipline_work() -> list:
 			_item(_("Misconduct reports to look into"), sum(1 for r in rows if r["status"] == "Reported"), "/discipline"),
 			_item(_("Disciplinary hearings this week"), sum(1 for r in rows if r["status"] == "Hearing" and r["hearing_on"] and r["hearing_on"][:10] <= week_end), "/discipline", {"tab": "Hearing"}),
 		]
-	if _has(("Registrar",)):
-		items.append(_item(_("Disciplinary appeals to decide"), sum(1 for r in rows if r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"}))
 	return items

@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from educore.access import approvals
 from educore.academics import curriculum_versions as versions
 from educore.registration import rules
 
@@ -34,17 +35,16 @@ CURRICULUM_ROLES = (
 )
 #: who lays it out: the academic side, each in their own faculty (the Registrar reads it, does not change it)
 EDIT_ROLES = ("Faculty Officer", "Head of Department", "Dean", "System Manager")
-#: who approves a new version: the Dean of the faculty (never their own draft)
-APPROVE_ROLES = ("Dean", "System Manager")
-#: who puts one student on a newer version, records the approving body's (Senate's) resolution and sets how a
-#: version is approved: the Registrar, secretary of the Senate
+#: who approves a new version (never their own draft) and who records the approving body's (Senate's)
+#: resolution: the approval matrix's "curriculum_version" and "curriculum_senate" (educore.access.approvals;
+#: the Dean of the faculty and the Registrar by default)
+#: who puts one student on a newer version and sets how a version is approved: the Registrar
 MOVE_ROLES = ("Registrar", "System Manager")
-SENATE_ROLES = MOVE_ROLES
 SEMESTERS = ("Semester 1", "Semester 2", "Year")
 
 
 def _require_role():
-	if not set(frappe.get_roles()) & set(CURRICULUM_ROLES):
+	if not set(frappe.get_roles()) & set((*CURRICULUM_ROLES, *approvals.holders_of("curriculum_version", "curriculum_senate"))):
 		frappe.throw(_("The curriculum is set by the faculty and the Registrar"), frappe.PermissionError)
 
 
@@ -53,7 +53,11 @@ def can_edit() -> bool:
 
 
 def can_approve() -> bool:
-	return bool(set(frappe.get_roles()) & set(APPROVE_ROLES))
+	return approvals.can("curriculum_version")
+
+
+def can_record_senate() -> bool:
+	return approvals.can("curriculum_senate")
 
 
 def _faculty(department: str | None) -> str:
@@ -161,7 +165,7 @@ def programme(name: str, version: str | None = None) -> dict:
 		"can_approve": bool(selected and selected.status == versions.SUBMITTED and can_approve() and selected.prepared_by != frappe.session.user),
 		"can_submit": bool(draft) and can_edit(),
 		# the approving body's resolution, recorded by the Registrar once the Dean recommended the version
-		"can_record_senate": bool(selected and selected.status == versions.RECOMMENDED and set(frappe.get_roles()) & set(SENATE_ROLES)),
+		"can_record_senate": bool(selected and selected.status == versions.RECOMMENDED and can_record_senate()),
 		"approving_body": versions.approving_body(),
 		"needs_senate": versions.needs_senate(),
 	}
@@ -209,7 +213,7 @@ def submit(version: str) -> dict:
 
 def _require_approve():
 	if not can_approve():
-		frappe.throw(_("A new version of the curriculum is approved by the Dean"), frappe.PermissionError)
+		frappe.throw(_("You may not approve curriculum versions"), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -221,8 +225,13 @@ def approve(version: str) -> dict:
 
 
 def _require_senate():
-	if not set(frappe.get_roles()) & set(SENATE_ROLES):
-		frappe.throw(_("The {0}'s resolution is recorded by the Registrar").format(versions.approving_body()), frappe.PermissionError)
+	if not can_record_senate():
+		frappe.throw(_("You may not record the {0}'s resolution").format(versions.approving_body()), frappe.PermissionError)
+
+
+def _require_rules():
+	if not set(frappe.get_roles()) & set(MOVE_ROLES):
+		frappe.throw(_("How a curriculum version is approved is set by the Registrar"), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -275,7 +284,7 @@ def to_approve() -> list[dict]:
 @frappe.whitelist(methods=["GET"])
 def for_senate() -> list[dict]:
 	"""Versions the Deans recommended, waiting for the approving body's resolution (the Registrar)"""
-	if not set(frappe.get_roles()) & set(SENATE_ROLES):
+	if not can_record_senate():
 		return []
 	return [
 		{"name": v.name, "programme": v.programme, "number": v.version_no, "first_intake": v.first_intake}
@@ -289,14 +298,14 @@ def get_settings() -> dict:
 	return {
 		"needs_senate_approval": versions.needs_senate(),
 		"approving_body": versions.approving_body(),
-		"can_edit": bool(set(frappe.get_roles()) & set(SENATE_ROLES)),
+		"can_edit": bool(set(frappe.get_roles()) & set(MOVE_ROLES)),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(needs_senate_approval: bool | int | str, approving_body: str) -> dict:
 	"""How a new version is approved (the Registrar)"""
-	_require_senate()
+	_require_rules()
 	if not (approving_body or "").strip():
 		frappe.throw(_("Name the approving body, e.g. Senate or Academic Board"))
 	if not frappe.db.exists("Committee", approving_body.strip()):

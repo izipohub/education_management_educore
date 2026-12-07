@@ -12,7 +12,8 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, now_datetime, nowdate
 
-from educore.api.v1.registration import REVIEW_ROLES, _student
+from educore.access import approvals
+from educore.api.v1.registration import _student
 from educore.academics import notify
 from educore.registration import rules
 
@@ -152,8 +153,7 @@ def request(add: list | str | None = None, drop: list | str | None = None, reaso
 
 
 def _require_reviewer():
-	if not set(frappe.get_roles()) & set(REVIEW_ROLES):
-		frappe.throw(_("Only faculty officers and the Registrar approve course changes"), frappe.PermissionError)
+	approvals.require("registration", _("You may not approve course changes"))
 
 
 def _in_scope(names: list[str]) -> set[str]:

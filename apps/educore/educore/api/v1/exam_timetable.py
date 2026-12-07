@@ -8,11 +8,12 @@ from frappe.utils import cint, getdate
 
 from educore.academics import exam_timetable as et
 from educore.academics.timetable import SEMESTERS
+from educore.access import approvals
 from educore.access.scope import campuses
 
 EDIT_ROLES = ("Examinations Officer", "System Manager")
-PUBLISH_ROLES = ("Registrar", "System Manager")
-READ_ROLES = (*EDIT_ROLES, *PUBLISH_ROLES, "Registry Officer", "Head of Department", "Dean", "Faculty Officer", "Campus Director", "Timetable Officer")
+#: who publishes a session: the approval matrix's "exam_timetable" (educore.access.approvals; the Registrar by default)
+READ_ROLES = (*EDIT_ROLES, "Registrar", "System Manager", "Registry Officer", "Head of Department", "Dean", "Faculty Officer", "Campus Director", "Timetable Officer")
 
 
 def _has(roles) -> bool:
@@ -87,7 +88,7 @@ def _invigilators(campus: str) -> list[dict]:
 
 @frappe.whitelist(methods=["GET"])
 def page(academic_year: str | None = None, session: str | None = None, campus: str | None = None) -> dict:
-	_require(READ_ROLES)
+	_require((*READ_ROLES, *approvals.holders("exam_timetable")))
 	from educore.api.v1.teaching_allocation import _years
 
 	years = _years()
@@ -117,7 +118,7 @@ def page(academic_year: str | None = None, session: str | None = None, campus: s
 		"semesters": SEMESTERS,
 		"kinds": (et.MAIN, et.SECOND),
 		"can_edit": _has(EDIT_ROLES),
-		"can_publish": _has(PUBLISH_ROLES),
+		"can_publish": approvals.can("exam_timetable"),
 	}
 
 
@@ -168,7 +169,7 @@ def delete_paper(name: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def publish(session: str, campus: str | None = None) -> dict:
 	"""The Registrar publishes the session: students see their papers, invigilators their duties"""
-	_require(PUBLISH_ROLES, _("The Registrar publishes the examination timetable"))
+	_require(approvals.holders("exam_timetable"), _("You may not publish the examination timetable"))
 	et.publish(session)
 	return page(None, session, campus)
 

@@ -14,6 +14,7 @@ import {
   GraduationCap,
   HandCoins,
   House,
+  KeyRound,
   Landmark,
   LibraryBig,
   LogOut,
@@ -50,6 +51,7 @@ import Avatar from "primevue/avatar";
 import Button from "primevue/button";
 import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
 import EcButton from "@/core/ui/EcButton.vue";
@@ -104,6 +106,8 @@ interface NavItem {
   to: string;
   /** shown to users with any of these roles; omitted: everyone */
   roles?: string[];
+  /** …and to those holding any of these approvals (the approval matrix) */
+  approvals?: string[];
   /** the menu's sections: headed when a person sees more than one */
   section?: Section;
   /** a record opened from this item's list keeps it marked (the record's address carries ?from=) */
@@ -135,30 +139,30 @@ const NAV: NavItem[] = [
   { label: "Gradebook", icon: NotebookPen, to: "/gradebook", roles: LECTURER, section: "Teaching", from: "my-gradebook" },
   { label: "Marks", icon: PenLine, to: "/marks", roles: LECTURER, section: "Teaching", from: "my-marks" },
   { label: "My timetable", icon: CalendarClock, to: "/my-timetable", roles: LECTURER, section: "Teaching" },
-  { label: "Admissions", icon: UserPlus, to: "/admissions", roles: ["Admissions Officer", "Registrar"], section: "Academic" },
-  { label: "Registration", icon: UserCheck, to: "/registrations", roles: REGISTRATION_ROLES, section: "Academic" },
+  { label: "Admissions", icon: UserPlus, to: "/admissions", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION, section: "Academic" },
+  { label: "Registration", icon: UserCheck, to: "/registrations", roles: REGISTRATION_ROLES, approvals: ["registration"], section: "Academic" },
   { label: "Students", icon: Users, to: "/students", roles: RECORD_ROLES, section: "Academic" },
-  { label: "Studies requests", icon: Inbox, to: "/studies-requests", roles: DECIDE_ROLES, section: "Academic" },
+  { label: "Studies requests", icon: Inbox, to: "/studies-requests", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Service requests", icon: MessagesSquare, to: "/service-requests", roles: SERVICE_ROLES, section: "Academic" },
-  { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, section: "Academic" },
-  { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, section: "Academic" },
+  { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },
   { label: "Timetable", icon: CalendarDays, to: "/timetable", roles: TIMETABLE_ROLES, section: "Academic" },
   { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ["Timetable Officer", "Facilities Manager", "System Manager"], section: "Academic" },
   { label: "Academic staff", icon: Contact, to: "/academic-staff", roles: STAFF_ROLES, section: "Academic" },
   { label: "Workload", icon: Gauge, to: "/workload", roles: ["Head of Department", "Dean", "System Manager"], section: "Academic", from: "workload" },
-  { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, section: "Examinations", from: "approvals" },
-  { label: "Examinations", icon: FileCheck, to: "/examinations", roles: EXAMINATION_ROLES, section: "Examinations" },
-  { label: "Examination timetable", icon: CalendarClock, to: "/examination-timetable", roles: EXAMINATION_ROLES, section: "Examinations" },
+  { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"], section: "Examinations", from: "approvals" },
+  { label: "Examinations", icon: FileCheck, to: "/examinations", roles: EXAMINATION_ROLES, approvals: EXAMS, section: "Examinations" },
+  { label: "Examination timetable", icon: CalendarClock, to: "/examination-timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"], section: "Examinations" },
   { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer", "System Manager"], section: "Examinations" },
   { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer", "System Manager"], section: "Examinations" },
-  { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, section: "Examinations" },
+  { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, approvals: ["graduation"], section: "Examinations" },
   { label: "Student payments", icon: Landmark, to: "/student-payments", roles: PAYMENT_ROLES, section: "Finance" },
   { label: "Sponsors", icon: HandCoins, to: "/sponsors", roles: SPONSOR_ROLES, section: "Finance" },
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
-  { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, section: "Finance" },
+  { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },
@@ -167,10 +171,11 @@ const NAV: NavItem[] = [
   { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar", "System Manager"], section: "Setup" },
   { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar", "System Manager"], section: "Setup" },
   { label: "Service request categories", icon: ListTree, to: "/service-request-categories", roles: CATEGORY_ROLES, section: "Setup" },
+  { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["System Manager"], section: "Setup" },
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
 ];
 
-const nav = computed(() => NAV.filter((item) => !item.roles || session.hasRole(...item.roles)));
+const nav = computed(() => NAV.filter((item) => !item.roles || session.hasRole(...item.roles) || session.holds(...(item.approvals ?? []))));
 /** headings only when the menu holds more than one section */
 const headed = computed(() => new Set(nav.value.map((i) => i.section).filter(Boolean)).size > 1);
 const startsSection = (i: number) => headed.value && nav.value[i]!.section && nav.value[i]!.section !== nav.value[i - 1]?.section;

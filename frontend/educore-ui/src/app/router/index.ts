@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
+import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
@@ -51,7 +52,7 @@ export const router = createRouter({
           path: "admissions",
           name: "admissions",
           component: () => import("@/modules/admissions/AdmissionsView.vue"),
-          meta: { title: "Admissions", roles: ["Admissions Officer", "Registrar"] },
+          meta: { title: "Admissions", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION },
         },
         {
           path: "admissions/new",
@@ -64,7 +65,7 @@ export const router = createRouter({
           name: "application-record",
           component: () => import("@/modules/admissions/ApplicationPage.vue"),
           props: true,
-          meta: { title: "Application", roles: ["Admissions Officer", "Registrar"] },
+          meta: { title: "Application", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION },
         },
         {
           path: "application",
@@ -183,7 +184,7 @@ export const router = createRouter({
           path: "registrations",
           name: "registrations",
           component: () => import("@/modules/registration/RegistrationOfficeView.vue"),
-          meta: { title: "Registration", roles: REGISTRATION_ROLES },
+          meta: { title: "Registration", roles: REGISTRATION_ROLES, approvals: ["registration"] },
         },
         {
           path: "registrations/first-year/:name",
@@ -197,7 +198,7 @@ export const router = createRouter({
           name: "registration-record",
           component: () => import("@/modules/registration/RegistrationPage.vue"),
           props: true,
-          meta: { title: "Registration", roles: ["Faculty Officer", "Registrar"] },
+          meta: { title: "Registration", roles: ["Faculty Officer", "Registrar"], approvals: ["registration"] },
         },
         {
           path: "students",
@@ -209,7 +210,7 @@ export const router = createRouter({
           path: "studies-requests",
           name: "studies-requests",
           component: () => import("@/modules/records/StudiesRequestsView.vue"),
-          meta: { title: "Studies requests", roles: DECIDE_ROLES },
+          meta: { title: "Studies requests", roles: DECIDE_ROLES, approvals: ["studies_request"] },
         },
         {
           path: "transcripts",
@@ -240,14 +241,14 @@ export const router = createRouter({
           path: "discipline",
           name: "discipline",
           component: () => import("@/modules/records/DisciplineView.vue"),
-          meta: { title: "Discipline", roles: DISCIPLINE_ROLES },
+          meta: { title: "Discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"] },
         },
         {
           path: "discipline/:name",
           name: "disciplinary-case",
           component: () => import("@/modules/records/DisciplinaryCasePage.vue"),
           props: true,
-          meta: { title: "Disciplinary case", roles: DISCIPLINE_ROLES },
+          meta: { title: "Disciplinary case", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"] },
         },
         {
           path: "students/:name",
@@ -306,14 +307,14 @@ export const router = createRouter({
           path: "examinations",
           name: "examinations",
           component: () => import("@/modules/examinations/ExaminationsView.vue"),
-          meta: { title: "Examinations", roles: EXAMINATION_ROLES },
+          meta: { title: "Examinations", roles: EXAMINATION_ROLES, approvals: EXAMS },
         },
         {
           path: "examination-timetable",
           name: "examination-timetable",
           component: () => import("@/modules/examinations/ExaminationsView.vue"),
           props: { view: "timetable" },
-          meta: { title: "Examination timetable", roles: EXAMINATION_ROLES },
+          meta: { title: "Examination timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"] },
         },
         {
           path: "examination-rules",
@@ -326,7 +327,7 @@ export const router = createRouter({
           path: "approvals",
           name: "approvals",
           component: () => import("@/modules/examinations/ApprovalsView.vue"),
-          meta: { title: "Approvals", roles: APPROVAL_ROLES },
+          meta: { title: "Approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"] },
         },
         {
           path: "assessment-types",
@@ -339,13 +340,13 @@ export const router = createRouter({
           name: "mark-sheet",
           component: () => import("@/modules/examinations/SheetPage.vue"),
           props: true,
-          meta: { title: "Marks", roles: EXAMINATION_ROLES },
+          meta: { title: "Marks", roles: EXAMINATION_ROLES, approvals: EXAMS },
         },
         {
           path: "graduation",
           name: "graduation",
           component: () => import("@/modules/graduation/GraduationView.vue"),
-          meta: { title: "Graduation", roles: GRADUATION_ROLES },
+          meta: { title: "Graduation", roles: GRADUATION_ROLES, approvals: ["graduation"] },
         },
         {
           path: "my-modules/:group/attendance",
@@ -369,6 +370,12 @@ export const router = createRouter({
           meta: { title: "Marks", roles: ["Lecturer"] },
         },
         {
+          path: "approval-matrix",
+          name: "approval-matrix",
+          component: () => import("@/modules/setup/ApprovalMatrixView.vue"),
+          meta: { title: "Approval matrix", roles: ["System Manager"] },
+        },
+        {
           path: "integrations",
           name: "integrations",
           component: () => import("@/modules/integrations/IntegrationsView.vue"),
@@ -378,14 +385,14 @@ export const router = createRouter({
           path: "curriculum",
           name: "curriculum",
           component: () => import("@/modules/curriculum/CurriculumView.vue"),
-          meta: { title: "Curriculum", roles: CURRICULUM_ROLES },
+          meta: { title: "Curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM },
         },
         {
           path: "curriculum/:name",
           name: "curriculum-programme",
           component: () => import("@/modules/curriculum/CurriculumPage.vue"),
           props: (route) => ({ name: route.params.name, version: route.query.version ?? null }),
-          meta: { title: "Curriculum", roles: CURRICULUM_ROLES },
+          meta: { title: "Curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM },
         },
         {
           path: "accreditation",
@@ -481,7 +488,7 @@ export const router = createRouter({
           path: "waivers",
           name: "waivers",
           component: () => import("@/modules/finance/WaiversView.vue"),
-          meta: { title: "Fee waivers", roles: WAIVER_ROLES },
+          meta: { title: "Fee waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"] },
         },
         {
           path: "fee-settings",
@@ -521,7 +528,7 @@ router.beforeEach(async (to) => {
     return { name: "login", query: to.fullPath !== "/" ? { redirect: to.fullPath } : {} };
   }
   // a screen for other roles: home instead (the server refuses its data anyway)
-  if (to.meta.roles && !session.hasRole(...to.meta.roles)) {
+  if (to.meta.roles && !session.hasRole(...to.meta.roles) && !session.holds(...(to.meta.approvals ?? []))) {
     return { name: "home" };
   }
   // a student's home is their own studies; an applicant's, their application
@@ -544,6 +551,8 @@ declare module "vue-router" {
     title?: string;
     /** shown to users with any of these roles */
     roles?: string[];
+    /** …or holding any of these approvals (the approval matrix, educore.access.approvals) */
+    approvals?: string[];
     /** a split view: fills the window, list and record side by side (core/ui/SplitView; setup lists) */
     fill?: boolean;
   }

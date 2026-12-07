@@ -31,7 +31,7 @@ const me = computed(() => session.me);
 const lecturer = computed(() => session.hasRole("Lecturer"));
 /** the registrations list is read for those who approve them */
 const seesStudents = computed(() => session.hasRole(...RECORD_ROLES));
-const approvesRegistrations = computed(() => session.hasRole("Faculty Officer", "Registrar"));
+const approvesRegistrations = computed(() => session.holds("registration"));
 
 /** "All campuses" in the picker; no campus in the address */
 const ALL = "all";
@@ -54,8 +54,8 @@ async function load() {
     const [s, a, r] = await Promise.all([
       getStats(chosen.value || undefined),
       // the work lists are read once; the campus filter narrows them here
-      workRead || !session.hasRole("Admissions Officer", "Registrar") ? null : listApplications({ status: "Applied" }).catch(() => null),
-      workRead || !session.hasRole("Faculty Officer", "Registrar") ? null : getQueue("Submitted").catch(() => null),
+      workRead || !session.hasRole("Admissions Officer", "Registrar") && !session.holds("admission_decision") ? null : listApplications({ status: "Applied" }).catch(() => null),
+      workRead || !session.holds("registration") ? null : getQueue("Submitted").catch(() => null),
     ]);
     stats.value = s;
     if (a) applications.value = byDate(a.rows, (x) => x.application_date);

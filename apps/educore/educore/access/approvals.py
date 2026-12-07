@@ -1,0 +1,173 @@
+"""The approval matrix: which positions may give each approval.
+
+The System Manager chooses the positions for each approval (Approval Matrix, the Approvals screen in
+Setup). An approval nobody has configured uses its default below: the choices the university made when
+each process was built. The System Manager always holds every approval.
+
+What the matrix does not change (fixed in each process, whoever holds the approval):
+- nobody approves their own request: a waiver they asked for, a curriculum version they prepared, an
+  application they captured, the assessment plan of a class they teach;
+- campus and faculty scope: an approver only sees and decides the records of their campus or faculty.
+"""
+
+import frappe
+from frappe import _
+
+from educore.access.roles import ROLES, all_positions
+
+ALWAYS = "System Manager"
+
+#: key: (area, label, what it covers, default positions). The order is the order on screen.
+APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
+	"admission_decision": (
+		"Admissions", "Admission decisions", "Approve or reject an application, or withdraw an offer",
+		("Admissions Officer", "Registrar"),
+	),
+	"admission_reconsider": (
+		"Admissions", "Reconsider an application", "Reopen a rejected, declined or lapsed application",
+		("Registrar",),
+	),
+	"registration": (
+		"Registration", "Course registration", "Approve a student's registration or a change of courses",
+		("Faculty Officer", "Registrar"),
+	),
+	"studies_request": (
+		"Registration", "Studies requests", "Approve interrupting or cancelling studies, or moving campus",
+		("Registrar", "Registry Officer"),
+	),
+	"curriculum_version": (
+		"Curriculum", "Curriculum versions", "Approve a curriculum version for the Senate",
+		("Dean",),
+	),
+	"curriculum_senate": (
+		"Curriculum", "Senate approval", "Record the Senate's approval of a curriculum version",
+		("Registrar",),
+	),
+	"assessment_plan": (
+		"Examinations", "Assessment plans", "Approve or return a class's assessment plan",
+		("Head of Department", "Dean"),
+	),
+	"moderation": (
+		"Examinations", "Moderation", "Moderate submitted marks",
+		("Head of Department", "Dean"),
+	),
+	"marks": (
+		"Examinations", "Marks approval", "Approve moderated marks on the examination board's decision",
+		("Examinations Officer",),
+	),
+	"results": (
+		"Examinations", "Results", "Publish approved and supplementary results to students",
+		("Examinations Officer",),
+	),
+	"exam_timetable": (
+		"Examinations", "Examination timetable", "Publish an examination session's timetable",
+		("Registrar",),
+	),
+	"graduation": (
+		"Examinations", "Graduation", "Confirm that students have completed their programme",
+		("Registrar",),
+	),
+	"discipline_appeal": (
+		"Student affairs", "Disciplinary appeals", "Record the appeal body's decision on an appeal",
+		("Registrar",),
+	),
+	"fee_waiver": (
+		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",
+		("Bursar",),
+	),
+}
+
+#: positions the matrix offers: EduCore's staff roles, not the building blocks every employee has
+POSITIONS = tuple(role for role, desk in ROLES.items() if desk and role not in ("University Staff", "Desk Access"))
+POSITION_LABELS = {"Executive Management": "Executive Management (Vice-Chancellor, Pro-Vice-Chancellors)"}
+
+#: approvals that act on a record through Frappe's own permissions: only positions whose job carries
+#: that upstream role can open the record at all (an admission decision saves the Student Applicant)
+NEEDS = {"admission_decision": "Academics User", "admission_reconsider": "Academics User"}
+
+
+def positions_for(key: str) -> tuple[str, ...]:
+	"""The positions that can be given this approval"""
+	_check(key)
+	needed = NEEDS.get(key)
+	if not needed:
+		return POSITIONS
+	jobs = all_positions()
+	return tuple(p for p in POSITIONS if needed in jobs.get(p, ()))
+
+
+def _check(key: str):
+	if key not in APPROVALS:
+		frappe.throw(_("Unknown approval {0}").format(key))
+
+
+def _configured() -> dict[str, list[str]]:
+	doc = frappe.get_cached_doc("Approval Matrix")
+	rights: dict[str, list[str]] = {}
+	for row in doc.rights:
+		rights.setdefault(row.approval, []).append(row.role)
+	return rights
+
+
+def holders(key: str) -> tuple[str, ...]:
+	"""The roles that may give this approval, the System Manager included"""
+	_check(key)
+	roles = _configured().get(key) or list(APPROVALS[key][3])
+	return (*roles, ALWAYS)
+
+
+def holders_of(*keys: str) -> tuple[str, ...]:
+	return tuple(dict.fromkeys(role for key in keys for role in holders(key)))
+
+
+def can(key: str, user: str | None = None) -> bool:
+	return bool(set(frappe.get_roles(user)) & set(holders(key)))
+
+
+def require(key: str, message: str | None = None):
+	if not can(key):
+		frappe.throw(message or _("You may not give this approval: {0}").format(_(APPROVALS[key][1])), frappe.PermissionError)
+
+
+def mine(user: str | None = None) -> list[str]:
+	"""The approvals this user holds"""
+	roles = set(frappe.get_roles(user))
+	return [key for key in APPROVALS if roles & set(holders(key))]
+
+
+def is_default(key: str) -> bool:
+	return not _configured().get(key)
+
+
+def validate_matrix(doc):
+	seen = set()
+	for row in doc.rights:
+		_check(row.approval)
+		if row.role not in positions_for(row.approval):
+			frappe.throw(_("{0} cannot be given this approval: {1}").format(row.role, _(APPROVALS[row.approval][1])))
+		if (row.approval, row.role) in seen:
+			frappe.throw(_("{0} is listed twice for {1}").format(row.role, _(APPROVALS[row.approval][1])))
+		seen.add((row.approval, row.role))
+
+
+def set_holders(key: str, roles: list[str]):
+	"""Replaces the positions for one approval. An empty list goes back to the default."""
+	_check(key)
+	doc = frappe.get_doc("Approval Matrix")
+	kept = [row for row in doc.rights if row.approval != key]
+	doc.rights = []
+	for row in kept:
+		doc.append("rights", {"approval": row.approval, "role": row.role})
+	for role in dict.fromkeys(roles):
+		if role != ALWAYS:
+			doc.append("rights", {"approval": key, "role": role})
+	doc.save(ignore_permissions=True)
+
+
+def after_save():
+	# the cached matrix is otherwise refreshed only once the request commits
+	frappe.clear_document_cache("Approval Matrix", "Approval Matrix")
+	# the admission decisions run through a Frappe Workflow: its transitions follow the matrix
+	from educore.setup import workflows
+
+	workflows.sync()

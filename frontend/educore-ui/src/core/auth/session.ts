@@ -19,6 +19,11 @@ export const useSession = defineStore("session", () => {
     return roles.some((role) => me.value?.roles.includes(role));
   }
 
+  /** Holds any of these approvals of the approval matrix */
+  function holds(...approvals: string[]) {
+    return approvals.some((key) => me.value?.approvals?.includes(key));
+  }
+
   async function load() {
     try {
       const data = await get<Me>("educore.api.v1.session.me");
@@ -57,5 +62,5 @@ export const useSession = defineStore("session", () => {
     }
   }
 
-  return { me, loaded, isSignedIn, isStudent, hasRole, load, login, logout };
+  return { me, loaded, isSignedIn, isStudent, hasRole, holds, load, login, logout };
 });

@@ -2,7 +2,7 @@ import { get, post } from "@/core/api/client";
 
 const API = "educore.api.v1.studies_requests";
 
-/** who decides requests to interrupt or cancel studies (educore.api.v1.studies_requests.DECIDE_ROLES) */
+/** who decides requests to interrupt or cancel studies by default; the approval matrix ("studies_request") may add others */
 export const DECIDE_ROLES = ["Registrar", "Registry Officer", "System Manager"];
 
 export type RequestType = "Interruption" | "Cancellation" | "Campus transfer";

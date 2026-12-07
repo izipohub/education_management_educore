@@ -1055,6 +1055,15 @@ clear.
     curriculum draft, accreditation entered in error, superseded or
     withdrawn policy), drops out of pickers and stays readable. Deleting
     is kept only for drafts nothing points to.
+-   Approval matrix (Confirmed 2026-12-07): who gives an approval is
+    never hard-coded in a process. Check it with
+    `educore.access.approvals` (`can`, `require`, `holders`); the System
+    Manager sets the positions on the Approval matrix screen, and an
+    approval nobody has set uses its default (the original choice). The
+    integrity rules stay in each process and are not configurable:
+    nobody approves their own request, and campus and faculty scope
+    apply. A new approval is added to `APPROVALS` with its default, and
+    its screen gets the approval key in its route and menu entry.
 
 ------------------------------------------------------------------------
 

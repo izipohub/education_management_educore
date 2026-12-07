@@ -10,10 +10,11 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
+from educore.access import approvals
 from educore.academics import graduation
 
-CONFIRM_ROLES = ("Registrar", "System Manager")
-READ_ROLES = (*CONFIRM_ROLES, "Registry Officer", "Examinations Officer", "Faculty Officer", "Dean", "Head of Department", "Campus Director", "Executive Management")
+#: who confirms completions: the approval matrix's "graduation" (educore.access.approvals; the Registrar by default)
+READ_ROLES = ("Registrar", "System Manager", "Registry Officer", "Examinations Officer", "Faculty Officer", "Dean", "Head of Department", "Campus Director", "Executive Management")
 
 
 def _has(roles) -> bool:
@@ -28,7 +29,7 @@ def _require(roles):
 @frappe.whitelist(methods=["GET"])
 def candidates(program: str | None = None, campus: str | None = None) -> dict:
 	"""Every student this user may see, with their progress towards completing their programme"""
-	_require(READ_ROLES)
+	_require((*READ_ROLES, *approvals.holders("graduation")))
 	filters = {"enabled": 1}
 	if campus:
 		filters["campus"] = campus
@@ -40,14 +41,14 @@ def candidates(program: str | None = None, campus: str | None = None) -> dict:
 		"rows": rows,
 		"programmes": sorted({r["program"] for r in rows if r["program"]}),
 		"campuses": frappe.get_list("Campus", pluck="name", order_by="name asc", limit=0),
-		"can_confirm": _has(CONFIRM_ROLES),
+		"can_confirm": approvals.can("graduation"),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
 def confirm(students: list[str] | str, reference: str, completed_on: str | None = None) -> dict:
 	"""Record the completions the Senate approved: every student must be eligible and not held back"""
-	_require(CONFIRM_ROLES)
+	_require(approvals.holders("graduation"))
 	students = frappe.parse_json(students) if isinstance(students, str) else students
 	reference = (reference or "").strip()
 	if not reference:

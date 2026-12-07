@@ -1,0 +1,21 @@
+{
+ "creation": "2026-12-07 10:00:00.000000",
+ "modified": "2026-12-07 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "name": "Approval Right",
+ "description": "A position that may give one approval (educore.access.approvals)",
+ "istable": 1,
+ "editable_grid": 1,
+ "actions": [],
+ "links": [],
+ "states": [],
+ "fields": [
+  {"fieldname": "approval", "fieldtype": "Data", "label": "Approval", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "role", "fieldtype": "Link", "options": "Role", "label": "Position", "reqd": 1, "in_list_view": 1}
+ ],
+ "permissions": []
+}

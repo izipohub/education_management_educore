@@ -3,6 +3,8 @@
 import frappe
 from frappe.sessions import get_csrf_token
 
+from educore.access import approvals
+
 
 @frappe.whitelist(methods=["GET"])
 def me() -> dict:
@@ -29,5 +31,7 @@ def me() -> dict:
 		"campuses": sorted(p.for_value for p in permissions if p.allow == "Campus"),
 		"units": sorted(p.for_value for p in permissions if p.allow == "Department"),
 		"student": frappe.db.get_value("Student", {"user": user.name}),
+		# the approvals this user holds (educore.access.approvals): screens follow them as well as roles
+		"approvals": approvals.mine(user.name),
 		"csrf_token": get_csrf_token(),
 	}

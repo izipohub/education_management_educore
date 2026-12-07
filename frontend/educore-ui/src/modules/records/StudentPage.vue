@@ -11,7 +11,7 @@ import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { useSession } from "@/core/auth/session";
 import { CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, proofOfRegistrationUrl } from "@/core/documents";
-import { DECIDE_ROLES, resumeStudies } from "./studiesRequests";
+import { resumeStudies } from "./studiesRequests";
 import { formatDate, formatMoney } from "@/core/format";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
@@ -278,7 +278,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
         <p class="none">
           Last day attending {{ formatDate(record.studies.left_on) }}<template v-if="record.studies.interrupted_until"> · registers again for {{ record.studies.interrupted_until }}</template><template v-if="record.studies.note"> · {{ record.studies.note }}</template>
         </p>
-        <template v-if="record.studies.interrupted_until && session.hasRole(...DECIDE_ROLES)" #footer>
+        <template v-if="record.studies.interrupted_until && session.holds('studies_request')" #footer>
           <EcButton label="Returning early" size="sm" :loading="resuming" @click="resume" />
         </template>
       </EcPanel>

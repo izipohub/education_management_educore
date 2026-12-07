@@ -23,6 +23,7 @@ const officer: Me = {
   campuses: ["Oshakati Campus"],
   units: [],
   student: null,
+  approvals: ["studies_request"],
   csrf_token: "token-123",
 };
 

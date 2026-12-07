@@ -5,10 +5,11 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_fullname
 
+from educore.access import approvals
 from educore.api.v1.clearance import _in_scope
 from educore.finance import waivers
 
-#: who requests fee waivers (the Bursar also decides: waivers.APPROVER_ROLES)
+#: who requests fee waivers (the approval matrix's "fee_waiver" decides them, the Bursar by default)
 WAIVER_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "System Manager")
 KINDS = (waivers.PERCENT, waivers.AMOUNT, waivers.LATE)
 FIELDS = [
@@ -18,7 +19,7 @@ FIELDS = [
 
 
 def _require():
-	if not set(frappe.get_roles()) & set(WAIVER_ROLES):
+	if not set(frappe.get_roles()) & set((*WAIVER_ROLES, *approvals.holders("fee_waiver"))):
 		frappe.throw(_("Fee waivers are Finance's"), frappe.PermissionError)
 
 
@@ -35,7 +36,7 @@ def _row(w) -> dict:
 
 
 def _can_decide() -> bool:
-	return bool(set(frappe.get_roles()) & set(waivers.APPROVER_ROLES))
+	return approvals.can("fee_waiver")
 
 
 def of_student(student: str) -> list[dict]:

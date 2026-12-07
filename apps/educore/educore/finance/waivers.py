@@ -18,8 +18,7 @@ from frappe.utils import flt, nowdate
 PERCENT, AMOUNT, LATE = "Percent of fees", "Amount", "Late registration fee"
 REQUESTED, APPROVED, REJECTED, WITHDRAWN = "Requested", "Approved", "Rejected", "Withdrawn"
 LATE_FEE_ITEM = "Late Registration Fee"
-#: who decides on waivers
-APPROVER_ROLES = ("Bursar", "System Manager")
+#: who decides on waivers: the approval matrix's "fee_waiver" (educore.access.approvals; the Bursar by default)
 
 
 def validate_waiver(doc, method=None):
@@ -57,8 +56,9 @@ def request(student: str, academic_year: str, waive: str, value: float, reason: 
 
 
 def _decide(name: str) -> "frappe.model.document.Document":
-	if not set(frappe.get_roles()) & set(APPROVER_ROLES):
-		frappe.throw(_("Only the Bursar decides on fee waivers"), frappe.PermissionError)
+	from educore.access import approvals
+
+	approvals.require("fee_waiver", _("You may not decide on fee waivers"))
 	doc = frappe.get_doc("Fee Waiver", name)
 	if doc.status != REQUESTED:
 		frappe.throw(_("This waiver is {0} already").format(doc.status.lower()))
@@ -90,8 +90,10 @@ def withdraw(name: str, note: str):
 	doc = frappe.get_doc("Fee Waiver", name)
 	if doc.status not in (REQUESTED, APPROVED):
 		frappe.throw(_("This waiver is {0} already").format(doc.status.lower()))
-	if doc.status == APPROVED and not set(frappe.get_roles()) & set(APPROVER_ROLES):
-		frappe.throw(_("Only the Bursar withdraws an approved waiver"), frappe.PermissionError)
+	from educore.access import approvals
+
+	if doc.status == APPROVED and not approvals.can("fee_waiver"):
+		frappe.throw(_("Only an approver of fee waivers withdraws an approved waiver"), frappe.PermissionError)
 	if doc.credit_note and frappe.db.get_value("Sales Invoice", doc.credit_note, "docstatus") == 1:
 		with _as_system():
 			frappe.get_doc("Sales Invoice", doc.credit_note).cancel()

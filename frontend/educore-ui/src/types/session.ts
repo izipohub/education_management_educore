@@ -13,6 +13,8 @@ export interface Me {
   units: string[];
   /** The user's Student record, if they are a student */
   student: string | null;
+  /** The approvals this user may give (the approval matrix, educore.access.approvals) */
+  approvals: string[];
   csrf_token: string;
 }
 

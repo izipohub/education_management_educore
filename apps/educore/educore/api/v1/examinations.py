@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 
+from educore.access import approvals
 from educore.academics import gradebook, notify, results
 from educore.api.v1.teaching import _instructors
 from educore.api.v1.teaching_allocation import _courses
@@ -23,6 +24,14 @@ EXAM_ROLES = ("Examinations Officer", "System Manager")
 RULES_ROLES = ("Registrar", "System Manager")
 #: Campus Director, Quality Assurance and Executive Management follow results; they decide nothing here
 READ_ROLES = (*MODERATE_ROLES, *EXAM_ROLES, "Registrar", "Faculty Officer", "Campus Director", "Quality Assurance Officer", "Executive Management")
+#: the steps of the approval matrix (educore.access.approvals): who approves an assessment plan, moderates,
+#: approves marks and publishes results. By default the head of department or dean for the first two, the
+#: examinations officer for the rest.
+PLAN, MODERATION, MARKS, RESULTS = "assessment_plan", "moderation", "marks", "results"
+
+
+def _readers() -> tuple[str, ...]:
+	return (*READ_ROLES, *approvals.holders_of(PLAN, MODERATION, MARKS, RESULTS))
 RULE_FIELDS = (
 	"ca_weight", "exam_admission_ca", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share", "grading_scale",
 	"students_see_scores",
@@ -289,7 +298,7 @@ def submit_supplementary(group: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def publish_supplementary(group: str, board_reference: str) -> dict:
 	"""The supplementary results, approved by the examination board, to the students; standing follows"""
-	_require(EXAM_ROLES)
+	_require(approvals.holders(RESULTS))
 	if not _in_scope(group):
 		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
 	doc = _sheet(group)
@@ -342,7 +351,7 @@ def grant_special(group: str, student: str, reason: str) -> dict:
 @frappe.whitelist(methods=["GET"])
 def sheets(academic_year: str | None = None) -> dict:
 	"""Every class of the year this person may see, with where its marks stand"""
-	_require(READ_ROLES)
+	_require(_readers())
 	years = sorted(set(frappe.get_all("Student Group", filters={"group_based_on": "Course"}, pluck="academic_year")), reverse=True)
 	academic_year = academic_year or (years[0] if years else None)
 	courses = _courses()
@@ -383,27 +392,27 @@ def sheets(academic_year: str | None = None) -> dict:
 		"academic_year": academic_year,
 		"academic_years": years,
 		"rows": rows,
-		"can_publish": _has(EXAM_ROLES),
+		"can_publish": approvals.can(RESULTS),
 		"can_set_rules": _has(RULES_ROLES),
 	}
 
 
 @frappe.whitelist(methods=["GET"])
 def sheet(group: str) -> dict:
-	_require(READ_ROLES)
+	_require(_readers())
 	if not _in_scope(group):
 		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
 	doc = _sheet(group)
 	status = doc.status if doc else None
 	return {
 		**_out(doc, group),
-		"can_moderate": _has(MODERATE_ROLES) and status == "Submitted",
+		"can_moderate": approvals.can(MODERATION) and status == "Submitted",
 		# the assessment plan: approved or returned by the department while the marks are with the lecturer
-		"can_approve_plan": _has(MODERATE_ROLES) and status == "Draft" and doc.plan_status == gradebook.PROPOSED and not _teaches(group),
-		"can_return_plan": _has(MODERATE_ROLES) and status == "Draft" and bool(doc.plan_status),
-		"can_approve": _has(EXAM_ROLES) and status == "Moderated",
-		"can_publish": _has(EXAM_ROLES) and status == "Approved",
-		"can_publish_supp": _has(EXAM_ROLES) and status == "Published" and bool(doc and doc.supp_status == "Submitted"),
+		"can_approve_plan": approvals.can(PLAN) and status == "Draft" and doc.plan_status == gradebook.PROPOSED and not _teaches(group),
+		"can_return_plan": approvals.can(PLAN) and status == "Draft" and bool(doc.plan_status),
+		"can_approve": approvals.can(MARKS) and status == "Moderated",
+		"can_publish": approvals.can(RESULTS) and status == "Approved",
+		"can_publish_supp": approvals.can(RESULTS) and status == "Published" and bool(doc and doc.supp_status == "Submitted"),
 		"can_grant_special": _has(EXAM_ROLES) and status == "Published" and bool(doc) and doc.supp_status not in ("Submitted", "Published"),
 	}
 
@@ -422,7 +431,7 @@ def _staff_sheet(group: str, roles, status: str):
 
 
 def _plan_sheet(group: str):
-	_require(MODERATE_ROLES)
+	_require(approvals.holders(PLAN))
 	if not _in_scope(group):
 		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
 	doc = _sheet(group)
@@ -456,7 +465,7 @@ def return_plan(group: str, note: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def moderate(group: str, entries: list | str | None = None, note: str | None = None) -> dict:
 	"""The department's moderation: marks adjusted (with the reason), then moderated"""
-	doc = _staff_sheet(group, MODERATE_ROLES, "Submitted")
+	doc = _staff_sheet(group, approvals.holders(MODERATION), "Submitted")
 	if entries:
 		if not (note or "").strip():
 			frappe.throw(_("Give the reason for changing marks"))
@@ -473,11 +482,11 @@ def return_sheet(group: str, note: str) -> dict:
 	if not (note or "").strip():
 		frappe.throw(_("Say what needs changing"))
 	doc = _sheet(group)
-	if doc and doc.status == "Submitted" and _has(MODERATE_ROLES):
-		doc = _staff_sheet(group, MODERATE_ROLES, "Submitted")
+	if doc and doc.status == "Submitted" and approvals.can(MODERATION):
+		doc = _staff_sheet(group, approvals.holders(MODERATION), "Submitted")
 		doc.status = "Draft"
-	elif doc and doc.status == "Moderated" and _has(EXAM_ROLES):
-		doc = _staff_sheet(group, EXAM_ROLES, "Moderated")
+	elif doc and doc.status == "Moderated" and approvals.can(MARKS):
+		doc = _staff_sheet(group, approvals.holders(MARKS), "Moderated")
 		doc.status = "Submitted"
 	else:
 		frappe.throw(_("The marks cannot be returned from here"), frappe.PermissionError)
@@ -490,7 +499,7 @@ def return_sheet(group: str, note: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def approve(group: str, board_reference: str) -> dict:
 	"""The examination board's approval, recorded by the examinations officer"""
-	doc = _staff_sheet(group, EXAM_ROLES, "Moderated")
+	doc = _staff_sheet(group, approvals.holders(MARKS), "Moderated")
 	if not (board_reference or "").strip():
 		frappe.throw(_("Give the examination board meeting that approved the results"))
 	doc.update({"status": "Approved", "approved_by": frappe.session.user, "approved_on": now_datetime(), "board_reference": board_reference.strip()})
@@ -502,12 +511,12 @@ def approve(group: str, board_reference: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def publish(groups: list | str) -> dict:
 	"""Approved results to the students; academic standing follows"""
-	_require(EXAM_ROLES)
+	_require(approvals.holders(RESULTS))
 	published, students, years = 0, [], set()
 	#: student: (their courses published now, a sheet to reference)
 	told: dict[str, tuple[list[str], object]] = {}
 	for group in frappe.parse_json(groups) or []:
-		doc = _staff_sheet(group, EXAM_ROLES, "Approved")
+		doc = _staff_sheet(group, approvals.holders(RESULTS), "Approved")
 		doc.update({"status": "Published", "published_on": now_datetime()})
 		doc.save(ignore_permissions=True)
 		doc.add_comment("Workflow", _("Results published"))
@@ -529,7 +538,7 @@ def publish(groups: list | str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def rules() -> dict:
-	_require(READ_ROLES)
+	_require(_readers())
 	return {**_rules(), "grading_scales": frappe.get_all("Grading Scale", filters={"docstatus": 1}, pluck="name"), "can_edit": _has(RULES_ROLES)}
 
 

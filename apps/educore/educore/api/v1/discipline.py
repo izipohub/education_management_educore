@@ -10,11 +10,18 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from educore.access import approvals
 from educore.academics import discipline as d
 
 HANDLE_ROLES = ("Student Affairs Officer", "System Manager")
-APPEAL_ROLES = ("Registrar", "System Manager")
-READ_ROLES = (*HANDLE_ROLES, *APPEAL_ROLES)
+#: the Registrar sets the appeal rules and sees every campus's cases (appeals go to a university body)
+RULES_ROLES = ("Registrar", "System Manager")
+#: who records the appeal body's decision: the approval matrix's "discipline_appeal" (the Registrar by default)
+APPEAL = "discipline_appeal"
+
+
+def _readers() -> tuple[str, ...]:
+	return (*HANDLE_ROLES, *RULES_ROLES, *approvals.holders(APPEAL))
 
 
 def _has(roles) -> bool:
@@ -55,14 +62,14 @@ def report(student: str, incident_date: str, incident: str) -> dict:
 # --- Student Affairs and the Registrar ----------------------------------------------------------------
 
 
-def _require(roles=READ_ROLES):
-	if not _has(roles):
+def _require(roles=None):
+	if not _has(roles or _readers()):
 		frappe.throw(_("Disciplinary cases are Student Affairs'"), frappe.PermissionError)
 
 
 def _in_scope(rows: list) -> list:
-	"""Student Affairs: its campuses; the Registrar: every campus"""
-	if _has(APPEAL_ROLES):
+	"""Student Affairs (and any other appeal approver): its campuses; the Registrar: every campus"""
+	if _has(RULES_ROLES):
 		return rows
 	from educore.access.scope import campuses
 
@@ -70,7 +77,7 @@ def _in_scope(rows: list) -> list:
 	return [r for r in rows if r.campus in mine]
 
 
-def _case(name: str, roles=READ_ROLES):
+def _case(name: str, roles=None):
 	_require(roles)
 	rows = _in_scope(frappe.get_all("Disciplinary Case", filters={"name": name}, fields=["name", "campus"]))
 	if not rows:
@@ -125,7 +132,7 @@ def _serialise(doc, for_student: bool = False) -> dict:
 		"appeal_decided_by": frappe.utils.get_fullname(doc.appeal_decided_by) if doc.appeal_decided_by else None,
 		"earlier": frappe.db.count("Disciplinary Case", {"student": doc.student, "name": ("!=", doc.name), "finding": d.RESPONSIBLE}),
 		"can_handle": _has(HANDLE_ROLES),
-		"can_decide_appeal": _has(APPEAL_ROLES) and doc.status == d.APPEALED,
+		"can_decide_appeal": approvals.can(APPEAL) and doc.status == d.APPEALED,
 		# who decides appeals, as the university set it: the Registrar records their decision
 		"appeals_decided_by": d.appeal_body(),
 	}
@@ -145,7 +152,7 @@ def cases() -> dict:
 	for r in rows:
 		for k in ("incident_date", "reported_on", "hearing_on", "appealed_on"):
 			r[k] = str(r[k]) if r[k] else None
-	return {"rows": rows, "appeal_days": d.appeal_days(), "appeal_body": d.appeal_body(), "can_set_rules": _has(APPEAL_ROLES), "can_handle": _has(HANDLE_ROLES)}
+	return {"rows": rows, "appeal_days": d.appeal_days(), "appeal_body": d.appeal_body(), "can_set_rules": _has(RULES_ROLES), "can_handle": _has(HANDLE_ROLES)}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -190,14 +197,14 @@ def decide_appeal(
 	suspended_from: str | None = None, suspended_until: str | None = None, body: str | None = None, reference: str | None = None,
 ) -> dict:
 	"""The Registrar records the decision of the committee or office that heard the appeal, with its reference"""
-	doc = _case(name, APPEAL_ROLES)
+	doc = _case(name, approvals.holders(APPEAL))
 	d.decide_appeal(doc, outcome, note, sanction, flt(fine), suspended_from, suspended_until, body, reference)
 	return _serialise(doc)
 
 
 @frappe.whitelist(methods=["POST"])
 def save_rules(appeal_days: int | str, appeal_body: str | None = None) -> dict:
-	_require(APPEAL_ROLES)
+	_require(RULES_ROLES)
 	days = frappe.utils.cint(appeal_days)
 	if not 1 <= days <= 60:
 		frappe.throw(_("Between 1 and 60 days"))
