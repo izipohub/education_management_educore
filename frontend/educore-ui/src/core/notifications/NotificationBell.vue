@@ -35,7 +35,9 @@ async function open(n: Notice) {
     unread.value = inbox.unread;
   }
   panel.value?.hide();
-  if (n.link) await router.push(n.link);
+  // a back-office record opens in the Desk, everything else in the app
+  if (n.link?.startsWith("/app/")) window.location.assign(n.link);
+  else if (n.link) await router.push(n.link);
 }
 async function readAll() {
   const inbox = await markRead();

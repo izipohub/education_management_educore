@@ -100,6 +100,17 @@ export interface MyHr {
   payslips?: Payslip[];
   changes?: DetailChange[];
   levels?: string[];
+  /** the assets in their custody (educore.procurement.assets) */
+  assets?: CustodyAsset[];
+}
+export interface CustodyAsset {
+  name: string;
+  asset_name: string;
+  category: string;
+  campus: string;
+  room: string | null;
+  since: string | null;
+  acknowledged_on: string | null;
 }
 export interface TeamLeave {
   rows: LeaveApplication[];
@@ -118,6 +129,7 @@ export const leaveDays = (leave_type: string, from_date: string, to_date: string
 export const applyLeave = (leave_type: string, from_date: string, to_date: string, reason: string, half_day: boolean) =>
   post<MyHr>(`${MINE}.apply_leave`, { leave_type, from_date, to_date, reason, half_day: half_day ? 1 : 0 });
 export const withdrawLeave = (name: string) => post<MyHr>(`${MINE}.withdraw_leave`, { name });
+export const acknowledgeAsset = (asset: string) => post<MyHr>(`${MINE}.acknowledge_asset`, { asset });
 export const saveContact = (values: Partial<Contact>) => post<MyHr>(`${MINE}.save_contact`, { values });
 export const withdrawChange = (name: string) => post<MyHr>(`${MINE}.withdraw_change`, { name });
 export const payslipUrl = (name: string) => `/api/method/${MINE}.payslip?name=${encodeURIComponent(name)}`;

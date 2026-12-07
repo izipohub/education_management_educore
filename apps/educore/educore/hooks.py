@@ -61,7 +61,8 @@ doc_events = {
 	},
 	"User Permission": {"after_insert": "educore.academics.lecturers.on_user_permission_change"},
 	"Employee": {
-		"validate": "educore.staff.leave.no_self_permission",
+		# assets are handed over before a member of staff is marked as having left (educore.procurement.assets)
+		"validate": ["educore.staff.leave.no_self_permission", "educore.procurement.assets.check_leaving"],
 		"on_update": "educore.academics.lecturers.on_employee_update",
 	},
 	# Faculties, schools and departments live in ERPNext's Department tree
@@ -87,4 +88,24 @@ doc_events = {
 		"before_submit": "educore.finance.student_fees.before_submit_fee_structure",
 	},
 	"Payment Entry": {"validate": "educore.finance.student_fees.validate_payment"},
+	# each campus's asset location and stores
+	"Campus": {"on_update": "educore.procurement.assets.ensure_campus"},
+	# buying from an approved purchase request with its quotations (educore.procurement.orders)
+	"Purchase Order": {
+		"before_submit": "educore.procurement.orders.check_order",
+		"on_submit": "educore.procurement.orders.order_changed",
+		"on_cancel": "educore.procurement.orders.order_changed",
+		"on_update_after_submit": "educore.procurement.orders.order_changed",
+	},
+	"Purchase Receipt": {"on_submit": "educore.procurement.orders.receipt_changed", "on_cancel": "educore.procurement.orders.receipt_changed"},
+	"Purchase Invoice": {"on_submit": "educore.procurement.orders.receipt_changed", "on_cancel": "educore.procurement.orders.receipt_changed"},
+	# assets: room on the campus, custody, moves, sales only once approved (educore.procurement.assets)
+	"Asset": {"validate": "educore.procurement.assets.validate_asset"},
+	"Asset Movement": {"validate": "educore.procurement.assets.movement_validate", "on_submit": "educore.procurement.assets.movement_submitted"},
+	"Sales Invoice": {"before_submit": "educore.procurement.assets.check_sale", "on_submit": "educore.procurement.assets.sale_submitted"},
+}
+
+# writing off or donating an asset only once its disposal is approved
+override_whitelisted_methods = {
+	"erpnext.assets.doctype.asset.depreciation.scrap_asset": "educore.procurement.assets.scrap_asset",
 }

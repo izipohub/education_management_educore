@@ -30,6 +30,18 @@ ALLOWED_PARENTS = {
 	"Support Unit": ("", "Administrative Division"),
 }
 
+def _purchase_request(after: str) -> dict:
+	return {
+		"fieldname": "educore_purchase_request",
+		"label": "Purchase Request",
+		"fieldtype": "Link",
+		"options": "Purchase Request",
+		"insert_after": after,
+		"in_standard_filter": 1,
+		"description": "The approved request this buys for.",
+	}
+
+
 CUSTOM_FIELDS = {
 	"Department": [
 		{
@@ -959,6 +971,41 @@ CUSTOM_FIELDS = {
 			"insert_after": "educore_carry_agreement",
 			"read_only": 1,
 		},
+	],
+	# purchasing from an approved purchase request (educore.procurement.requests)
+	"Request for Quotation": [_purchase_request("vendor")],
+	"Supplier Quotation": [_purchase_request("supplier_name")],
+	"Purchase Order": [_purchase_request("supplier_name")],
+	# assets: their room, and their custodian's acknowledgement (educore.procurement.assets)
+	"Asset": [
+		{
+			"fieldname": "educore_room",
+			"label": "Room",
+			"fieldtype": "Link",
+			"options": "Room",
+			"insert_after": "location",
+			"allow_on_submit": 1,
+			"description": "A room of the location's campus.",
+		},
+		{"fieldname": "educore_custodian_since", "label": "Custodian Since", "fieldtype": "Date", "insert_after": "custodian", "read_only": 1, "allow_on_submit": 1},
+		{
+			"fieldname": "educore_acknowledged_on",
+			"label": "Custodian Acknowledged On",
+			"fieldtype": "Datetime",
+			"insert_after": "educore_custodian_since",
+			"read_only": 1,
+			"allow_on_submit": 1,
+		},
+		{"fieldname": "educore_last_verified", "label": "Last Verified", "fieldtype": "Date", "insert_after": "educore_acknowledged_on", "read_only": 1, "allow_on_submit": 1},
+	],
+	"Asset Movement": [
+		{"fieldname": "educore_approved_by", "label": "Approved By", "fieldtype": "Link", "options": "User", "insert_after": "reference_name", "read_only": 1, "allow_on_submit": 1},
+	],
+	"Asset Movement Item": [
+		{"fieldname": "educore_target_room", "label": "To Room", "fieldtype": "Link", "options": "Room", "insert_after": "target_location", "in_list_view": 1},
+	],
+	"Location": [
+		{"fieldname": "educore_campus", "label": "Campus", "fieldtype": "Link", "options": "Campus", "insert_after": "location_name", "read_only": 1},
 	],
 	# staff check-in on campus, or away with a reason (educore.staff.attendance)
 	"Employee Checkin": [

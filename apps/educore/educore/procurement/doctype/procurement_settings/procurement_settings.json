@@ -1,0 +1,98 @@
+{
+ "creation": "2026-12-07 20:00:00.000000",
+ "modified": "2026-12-07 20:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Procurement",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Procurement Settings",
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "Purchasing limits: the quotations each purchase needs and when the Bursar approves (educore.procurement.requests)",
+ "fields": [
+  {
+   "fieldname": "one_quote_limit",
+   "fieldtype": "Currency",
+   "label": "One Quotation Up To",
+   "default": "5000",
+   "reqd": 1,
+   "options": "NAD"
+  },
+  {
+   "fieldname": "three_quote_limit",
+   "fieldtype": "Currency",
+   "label": "Three Quotations Up To",
+   "default": "100000",
+   "reqd": 1,
+   "options": "NAD",
+   "description": "Above this, the bid committee's resolution."
+  },
+  {
+   "fieldname": "bursar_over",
+   "fieldtype": "Currency",
+   "label": "Bursar Approves Over",
+   "default": "50000",
+   "reqd": 1,
+   "options": "NAD",
+   "description": "And every request over its unit's budget."
+  },
+  {
+   "fieldname": "order_tolerance",
+   "fieldtype": "Percent",
+   "label": "Orders May Exceed the Approved Amount By",
+   "default": "10"
+  },
+  {
+   "fieldname": "bid_committee",
+   "fieldtype": "Link",
+   "label": "Bid Committee",
+   "options": "Committee",
+   "reqd": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Purchase User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ]
+}

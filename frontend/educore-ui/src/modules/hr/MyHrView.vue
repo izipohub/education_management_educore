@@ -8,6 +8,7 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { formatDate, formatMoney, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
@@ -23,6 +24,7 @@ import {
   type Contact,
   FIELD_LABELS,
   type MyHr,
+  acknowledgeAsset,
   applyLeave,
   getMyHr,
   leaveDays,
@@ -37,11 +39,16 @@ import {
  * My HR, for every member of staff: leave (balances, applying, withdrawing), payslips, their details (contact at
  * once; bank account and ID through HR) and their qualifications and appointment.
  */
-type Tab = "leave" | "payslips" | "details" | "appointment";
+type Tab = "leave" | "payslips" | "details" | "appointment" | "assets";
 const toast = useToast();
+const route = useRoute();
 const data = ref<MyHr | null>(null);
 const error = ref("");
-const tab = ref<Tab>("leave");
+const tab = ref<Tab>((route.query.tab as Tab) || "leave");
+watch(
+  () => route.query.tab,
+  (t) => t && (tab.value = t as Tab),
+);
 const busy = ref(false);
 
 async function load() {
@@ -72,7 +79,11 @@ const tabs = computed(() => [
   { value: "payslips" as Tab, label: "Payslips" },
   { value: "details" as Tab, label: "My details" },
   { value: "appointment" as Tab, label: "Qualifications and appointment" },
+  ...(data.value?.assets?.length ? [{ value: "assets" as Tab, label: "Assets", count: unacknowledged.value }] : []),
 ]);
+// --- assets in their custody ----------------------------------------------------------------------------
+const unacknowledged = computed(() => (data.value?.assets ?? []).filter((a) => !a.acknowledged_on).length);
+const acknowledge = (asset: string) => run(() => acknowledgeAsset(asset), "Acknowledged");
 const waiting = computed(() => (data.value?.changes ?? []).filter((c) => c.status === "Requested"));
 const cycle = (b: { from: string; to: string }) => `${formatDate(b.from)} to ${formatDate(b.to)}`;
 const days = (n: number | null | undefined) => (n == null ? "" : `${Number(n.toFixed(1))} ${n === 1 ? "day" : "days"}`);
@@ -305,6 +316,26 @@ const describe = (values: Record<string, string | null>) =>
           </table>
         </EcPanel>
       </template>
+
+      <!-- assets -->
+      <EcPanel v-else-if="tab === 'assets'" title="Assets in your custody" note="Check you have each one, then acknowledge it; hand them over before you leave" flush>
+        <table class="ec-table">
+          <thead>
+            <tr><th>Asset</th><th>Where</th><th>Since</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in data.assets" :key="a.name">
+              <td>{{ a.asset_name }}<span class="sub">{{ a.name }} · {{ a.category }}</span></td>
+              <td>{{ a.campus }}<span v-if="a.room" class="sub">{{ a.room }}</span></td>
+              <td>{{ a.since ? formatDate(a.since) : "" }}</td>
+              <td class="act">
+                <span v-if="a.acknowledged_on" class="ec-muted">Acknowledged {{ formatDate(a.acknowledged_on.slice(0, 10)) }}</span>
+                <EcButton v-else label="Acknowledge" variant="primary" size="sm" :loading="busy" @click="acknowledge(a.name)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </EcPanel>
 
       <!-- qualifications and appointment -->
       <template v-else>

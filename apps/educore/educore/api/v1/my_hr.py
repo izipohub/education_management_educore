@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_fullname
 
+from educore.procurement import assets
 from educore.staff import details, leave, payroll
 
 LEAVE_FIELDS = [
@@ -104,7 +105,15 @@ def overview() -> dict:
 			for c in changes
 		],
 		"levels": list(details.LEVELS),
+		# the assets in their custody (educore.procurement.assets)
+		"assets": assets.custody(employee),
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def acknowledge_asset(asset: str) -> dict:
+	assets.acknowledge(_employee(), asset)
+	return overview()
 
 
 @frappe.whitelist(methods=["GET"])

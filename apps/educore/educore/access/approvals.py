@@ -79,6 +79,14 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Finance", "Payroll", "Approve a month's payroll before payslips are released and staff are paid",
 		("Bursar",),
 	),
+	"purchase": (
+		"Finance", "Purchases", "Approve a purchase request over the Bursar's limit or over its unit's budget",
+		("Bursar",),
+	),
+	"asset_disposal": (
+		"Finance", "Asset disposals", "Approve writing off, selling or donating an asset",
+		("Bursar",),
+	),
 }
 
 #: positions the matrix offers: EduCore's staff roles, not the building blocks every employee has
@@ -126,6 +134,15 @@ def holders_of(*keys: str) -> tuple[str, ...]:
 
 def can(key: str, user: str | None = None) -> bool:
 	return bool(set(frappe.get_roles(user)) & set(holders(key)))
+
+
+def users_holding(key: str) -> list[str]:
+	"""The enabled logins holding this approval through a position (not merely as System Manager)"""
+	roles = [r for r in holders(key) if r != ALWAYS]
+	if not roles:
+		return []
+	users = frappe.get_all("Has Role", filters={"role": ("in", roles), "parenttype": "User"}, pluck="parent", distinct=True)
+	return [u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
 
 
 def require(key: str, message: str | None = None):

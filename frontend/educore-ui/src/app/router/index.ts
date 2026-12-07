@@ -390,6 +390,12 @@ export const router = createRouter({
           meta: { title: "Staff leave", roles: HR_ROLES, flag: "manages_staff" },
         },
         {
+          path: "purchase-requests",
+          name: "purchase-requests",
+          component: () => import("@/modules/procurement/PurchaseRequestsView.vue"),
+          meta: { title: "Purchase requests", roles: ["University Staff", "System Manager"] },
+        },
+        {
           path: "check-in",
           name: "check-in",
           component: () => import("@/modules/hr/CheckInView.vue"),

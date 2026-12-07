@@ -1,0 +1,256 @@
+{
+ "creation": "2026-12-07 20:00:00.000000",
+ "modified": "2026-12-07 20:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Procurement",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Purchase Request",
+ "track_changes": 1,
+ "autoname": "PREQ-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "description": "A staff member's request to buy, approved by the budget holder (and the Bursar over the limit or the budget) before Procurement buys (educore.procurement.requests)",
+ "title_field": "purpose",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "search_fields": "employee_name,department,purpose",
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "With budget holder\nWith Bursar\nApproved\nOrdered\nReceived\nReturned\nNot approved\nWithdrawn\nClosed",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "Department",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Requested By",
+   "options": "Employee",
+   "read_only": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "requester",
+   "fieldtype": "Link",
+   "label": "Login",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "needed_by",
+   "fieldtype": "Date",
+   "label": "Needed By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "what_section",
+   "fieldtype": "Section Break",
+   "label": "What"
+  },
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Small Text",
+   "label": "Purpose",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "Purchase Request Item",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Estimated Total",
+   "options": "NAD",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "quotes_needed",
+   "fieldtype": "Select",
+   "label": "Quotations Needed",
+   "options": "\nOne quotation\nThree quotations\nBid committee",
+   "read_only": 1
+  },
+  {
+   "fieldname": "budget_section",
+   "fieldtype": "Section Break",
+   "label": "Budget"
+  },
+  {
+   "fieldname": "budget_year",
+   "fieldtype": "Int",
+   "label": "Budget Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "budget",
+   "fieldtype": "Currency",
+   "label": "Unit's Budget",
+   "options": "NAD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_budget",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budget_left",
+   "fieldtype": "Currency",
+   "label": "Left Before This Request",
+   "options": "NAD",
+   "read_only": 1
+  },
+  {
+   "fieldname": "over_budget",
+   "fieldtype": "Check",
+   "label": "Over Budget",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decisions_section",
+   "fieldtype": "Section Break",
+   "label": "Decisions"
+  },
+  {
+   "fieldname": "sent_on",
+   "fieldtype": "Datetime",
+   "label": "Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "budget_holder",
+   "fieldtype": "Link",
+   "label": "Budget Holder",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "budget_holder_on",
+   "fieldtype": "Datetime",
+   "label": "Budget Holder Decided On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "budget_holder_note",
+   "fieldtype": "Small Text",
+   "label": "Budget Holder's Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_decisions",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bursar",
+   "fieldtype": "Link",
+   "label": "Bursar",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bursar_on",
+   "fieldtype": "Datetime",
+   "label": "Bursar Decided On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bursar_note",
+   "fieldtype": "Small Text",
+   "label": "Bursar's Note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "closed_note",
+   "fieldtype": "Small Text",
+   "label": "Why Closed",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Purchase Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Purchase User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ]
+}

@@ -256,6 +256,7 @@ def _work() -> list[dict]:
 	if staff_leave.is_hr() or staff_leave.manages():
 		items += _safely(_staff_leave_work)
 		items += _safely(_attendance_work)
+	items += _safely(_purchase_work)
 	from educore.academics.service_requests import offices_of
 
 	if offices_of():
@@ -438,6 +439,21 @@ def _staff_leave_work() -> list:
 		_item(_("Leave applications to decide"), data["to_decide"], "/staff-leave"),
 		_item(_("Staff detail changes to verify"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
 	]
+
+
+def _purchase_work() -> list:
+	"""Purchase requests and asset disposals to decide; assets to acknowledge"""
+	from educore.access import approvals
+	from educore.procurement import assets, requests
+	from educore.staff import leave as staff_leave
+
+	items = [_item(_("Purchase requests to approve"), len(requests.queue()), "/purchase-requests", {"tab": "decide"})]
+	if approvals.can(assets.APPROVAL):
+		items.append(_item(_("Asset disposals to approve"), len(assets.disposals_waiting()), "/purchase-requests", {"tab": "disposals"}))
+	employee = staff_leave.employee_of()
+	if employee:
+		items.append(_item(_("Assets to acknowledge"), assets.unacknowledged(employee), "/my-hr", {"tab": "assets"}))
+	return items
 
 
 def _attendance_work() -> list:

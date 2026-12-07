@@ -236,6 +236,9 @@ def create():
 	from educore.setup import demo_staff
 
 	print(f"{demo_staff.create()} staff records, with their line managers and leave")
+	from educore.setup import demo_procurement
+
+	print(demo_procurement.create())
 	from educore import notifications
 
 	# the morning summary of what waits, so each inbox has something in it
