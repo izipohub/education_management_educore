@@ -65,3 +65,21 @@ test("a student has no My HR", async ({ page }) => {
   await signIn(page, "student1.whk");
   await expect(page.getByRole("link", { name: "My HR" })).toHaveCount(0);
 });
+
+test("a staff member sees when their carried leave must be taken", async ({ page }) => {
+  await signIn(page, "registry-officer.whk");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" }).click();
+  await expect(page.getByText(/13 days of your annual leave are carried from your last leave cycle\. Take them by \d\d-\d\d-\d{4}/)).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: "e2e/results/my-hr-carried.png", fullPage: true });
+});
+
+test("HR sees the carried leave, warned, to extend on agreement", async ({ page }) => {
+  await signIn(page, "hr-manager");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff leave" }).click();
+  await page.getByRole("tab", { name: /^Carried leave/ }).click();
+  const row = page.getByRole("row").filter({ hasText: "Registry Officer Windhoek" });
+  await expect(row).toContainText("Warned");
+  await expect(row.getByRole("button", { name: "Extend to six months" })).toBeVisible();
+  await page.screenshot({ path: "e2e/results/staff-leave-carried.png", fullPage: true });
+});

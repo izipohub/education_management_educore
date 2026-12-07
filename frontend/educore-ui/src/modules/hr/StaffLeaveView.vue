@@ -17,15 +17,19 @@ import PageHeader from "@/core/ui/PageHeader.vue";
 import SettingRow from "@/core/ui/SettingRow.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  type CarriedLeave,
   type DetailChange,
   type Entitlements,
   FIELD_LABELS,
   HR_ROLES,
   type LeaveApplication,
   type TeamLeave,
+  carryAgreementUrl,
   changeDocumentUrl,
   decideChange,
   decideLeave,
+  extendCarry,
+  getCarried,
   getChanges,
   getEntitlements,
   getTeamLeave,
@@ -37,7 +41,7 @@ import {
  * staff without a manager, every application of its campuses, the changes of staff details to verify and the
  * leave entitlements (at least the Labour Act's).
  */
-type Tab = "decide" | "all" | "changes" | "entitlements";
+type Tab = "decide" | "all" | "changes" | "carried" | "entitlements";
 const toast = useToast();
 const route = useRoute();
 const session = useSession();
@@ -46,6 +50,7 @@ const tab = ref<Tab>((route.query.tab as Tab) || "decide");
 const team = ref<TeamLeave | null>(null);
 const changes = ref<DetailChange[] | null>(null);
 const entitlements = ref<Entitlements | null>(null);
+const carried = ref<CarriedLeave[] | null>(null);
 const error = ref("");
 const busy = ref(false);
 
@@ -54,6 +59,7 @@ async function load() {
     team.value = await getTeamLeave();
     if (isHr.value) {
       changes.value = (await getChanges()).rows;
+      carried.value = (await getCarried()).rows;
       entitlements.value = await getEntitlements();
       Object.assign(days, Object.fromEntries(entitlements.value.types.map((t) => [t.setting, t.days])));
     }
@@ -75,6 +81,7 @@ const tabs = computed(() => [
     ? [
         { value: "all" as Tab, label: "All leave" },
         { value: "changes" as Tab, label: "Detail changes", count: waitingChanges.value.length },
+        { value: "carried" as Tab, label: "Carried leave", count: (carried.value ?? []).filter((c) => c.left).length },
         { value: "entitlements" as Tab, label: "Entitlements" },
       ]
     : [{ value: "all" as Tab, label: "My staff's leave" }]),
@@ -107,6 +114,26 @@ async function confirm() {
     }
     toast.add({ severity: "success", summary: d.approve ? (d.kind === "leave" ? "Leave approved" : "Change made") : "Decision recorded", life: 3000 });
     deciding.value = null;
+  } catch (e) {
+    toast.add({ severity: "error", summary: e instanceof Error ? e.message : String(e), life: 6000 });
+  } finally {
+    busy.value = false;
+  }
+}
+
+// --- carried annual leave: six months on the staff member's signed agreement ---------------------------
+const extending = ref<CarriedLeave | null>(null);
+const agreement = ref<File | null>(null);
+function pick(event: Event) {
+  agreement.value = (event.target as HTMLInputElement).files?.[0] ?? null;
+}
+async function extend() {
+  if (!extending.value || !agreement.value) return;
+  busy.value = true;
+  try {
+    carried.value = (await extendCarry(extending.value.name, agreement.value)).rows;
+    toast.add({ severity: "success", summary: "Extended to six months", life: 3000 });
+    extending.value = null;
   } catch (e) {
     toast.add({ severity: "error", summary: e instanceof Error ? e.message : String(e), life: 6000 });
   } finally {
@@ -194,6 +221,38 @@ async function saveDays() {
         </table>
       </EcPanel>
 
+      <EcPanel
+        v-else-if="tab === 'carried'"
+        title="Annual leave carried over"
+        note="To be taken within four months of the cycle's end, six with the staff member's written agreement; a month's written warning before it lapses"
+        flush
+      >
+        <p v-if="!carried?.length" class="empty ec-muted">No carried leave to take.</p>
+        <table v-else class="ec-table">
+          <thead>
+            <tr><th>Staff member</th><th class="num">Carried</th><th class="num">Still to take</th><th>Take by</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in carried" :key="c.name">
+              <td>{{ c.employee_name }}</td>
+              <td class="num">{{ c.carried }}</td>
+              <td class="num">{{ c.left }}</td>
+              <td>
+                {{ formatDate(c.until) }}
+                <span class="sub">
+                  <template v-if="c.extended">Extended by agreement · <a :href="carryAgreementUrl(c.name)" target="_blank" rel="noopener">Agreement</a></template>
+                  <template v-if="c.extended && c.warned_on"> · </template>
+                  <template v-if="c.warned_on">Warned {{ formatDate(c.warned_on) }}</template>
+                </span>
+              </td>
+              <td class="act">
+                <EcButton v-if="c.can_extend" label="Extend to six months" variant="ghost" size="sm" @click="(extending = c), (agreement = null)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </EcPanel>
+
       <EcPanel v-else-if="entitlements" title="Leave entitlements" note="At least the Labour Act's; a new number applies from each staff member's next leave year">
         <SettingRow
           v-for="t in entitlements.types"
@@ -229,6 +288,21 @@ async function saveDays() {
         :loading="busy"
         @click="confirm"
       />
+    </template>
+  </EcModal>
+
+  <EcModal
+    :open="extending !== null"
+    :title="`Extend: ${extending?.employee_name ?? ''}`"
+    description="Six months from the end of the cycle instead of four. Attach the staff member's signed agreement, given before the four months are up."
+    @update:open="(v: boolean) => !v && (extending = null)"
+  >
+    <EcField label="Signed agreement" for="carry-file" hint="PDF, JPG or PNG">
+      <input id="carry-file" type="file" accept=".pdf,.jpg,.jpeg,.png" @change="pick" />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="extending = null" />
+      <EcButton label="Extend" variant="primary" :disabled="!agreement" :loading="busy" @click="extend" />
     </template>
   </EcModal>
 </template>

@@ -76,7 +76,7 @@ def request(employee: str, kind: str, values: dict, upload: tuple[bytes, str] | 
 	return doc
 
 
-def _file(upload: tuple[bytes, str], name: str) -> str:
+def _file(upload: tuple[bytes, str], name: str, doctype: str = "Staff Detail Change") -> str:
 	import os
 
 	content, filename = upload
@@ -84,7 +84,7 @@ def _file(upload: tuple[bytes, str], name: str) -> str:
 		{
 			"doctype": "File",
 			"file_name": f"{name}-{frappe.generate_hash(length=6)}{os.path.splitext(filename or '')[1].lower()}",
-			"attached_to_doctype": "Staff Detail Change",
+			"attached_to_doctype": doctype,
 			"attached_to_name": name,
 			"is_private": 1,
 			"content": content,

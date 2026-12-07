@@ -149,3 +149,53 @@ def save_settings(values: dict | str) -> dict:
 			doc.set(setting, values[setting])
 	doc.save(ignore_permissions=True)
 	return settings()
+
+
+# --- HR: annual leave carried over (Labour Act s23(5)) --------------------------------------------------
+
+
+def _carried_row(a) -> dict:
+	return {
+		"name": a.name,
+		"employee": a.employee,
+		"employee_name": a.employee_name,
+		"carried": a.unused_leaves,
+		"left": leave.carried_left(a),
+		"until": str(a.educore_carry_until),
+		"extended": bool(a.educore_carry_extended),
+		"agreement": bool(a.educore_carry_agreement),
+		"warned_on": str(a.educore_carry_warned_on) if a.educore_carry_warned_on else None,
+		"can_extend": not a.educore_carry_extended
+		and frappe.db.get_value("Employee", a.employee, "user_id") != frappe.session.user,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def carried() -> dict:
+	"""Staff with annual leave carried from their last cycle, still to be taken"""
+	_require_hr()
+	scope = set(_scope())
+	return {"rows": [_carried_row(a) for a in leave.carried() if a.employee in scope]}
+
+
+@frappe.whitelist(methods=["POST"])
+def extend_carry(name: str) -> dict:
+	"""Six months instead of four, on the staff member's signed agreement (multipart, as "file")"""
+	_require_hr()
+	if frappe.db.get_value("Leave Allocation", name, "employee") not in _scope():
+		frappe.throw(_("Not in your scope"), frappe.PermissionError)
+	upload = frappe.request.files.get("file") if frappe.request and frappe.request.files else None
+	leave.extend_carry(name, (upload.stream.read(), upload.filename) if upload and upload.filename else None)
+	return carried()
+
+
+@frappe.whitelist(methods=["GET"])
+def carry_agreement(name: str):
+	_require_hr()
+	doc = frappe.get_doc("Leave Allocation", name)
+	if doc.employee not in _scope() or not doc.educore_carry_agreement:
+		frappe.throw(_("No document"), frappe.DoesNotExistError)
+	file = frappe.get_doc("File", {"file_url": doc.educore_carry_agreement})
+	frappe.local.response.filename = file.file_name
+	frappe.local.response.filecontent = file.get_content()
+	frappe.local.response.type = "download"

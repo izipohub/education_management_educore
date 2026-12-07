@@ -20,6 +20,9 @@ export interface Balance {
   taken: number;
   pending: number;
   left: number | null;
+  /** annual leave carried from the last cycle, still to take, and by when (Labour Act s23(5)) */
+  carried: number | null;
+  carried_until: string | null;
 }
 export interface LeaveApplication {
   name: string;
@@ -138,6 +141,31 @@ export const getChanges = () => get<{ rows: DetailChange[] }>(`${TEAM}.changes`)
 export const decideChange = (name: string, approve: boolean, note?: string) =>
   post<{ rows: DetailChange[] }>(`${TEAM}.decide_change`, { name, approve: approve ? 1 : 0, note });
 export const changeDocumentUrl = (name: string) => `/api/method/${TEAM}.change_document?name=${encodeURIComponent(name)}`;
+export interface CarriedLeave {
+  name: string;
+  employee: string;
+  employee_name: string;
+  carried: number;
+  left: number;
+  until: string;
+  extended: boolean;
+  agreement: boolean;
+  warned_on: string | null;
+  can_extend: boolean;
+}
+export const getCarried = () => get<{ rows: CarriedLeave[] }>(`${TEAM}.carried`);
+export const carryAgreementUrl = (name: string) => `/api/method/${TEAM}.carry_agreement?name=${encodeURIComponent(name)}`;
+/** six months instead of four, on the staff member's signed agreement */
+export async function extendCarry(name: string, file: File): Promise<{ rows: CarriedLeave[] }> {
+  const form = new FormData();
+  form.append("name", name);
+  form.append("file", file);
+  try {
+    return (await http.post<{ message: { rows: CarriedLeave[] } }>(`/api/method/${TEAM}.extend_carry`, form)).data.message;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
 export const getEntitlements = () => get<Entitlements>(`${TEAM}.settings`);
 export const saveEntitlements = (values: Record<string, number>) => post<Entitlements>(`${TEAM}.save_settings`, { values });
 

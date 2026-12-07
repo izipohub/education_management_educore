@@ -205,6 +205,9 @@ const describe = (values: Record<string, string | null>) =>
             :hint="`left of ${days(b.allocated)} · ${b.pending ? days(b.pending) + ' waiting · ' : ''}${cycle(b)}`"
           />
         </div>
+        <Message v-for="b in data.balances?.filter((x) => x.carried)" :key="`carried-${b.leave_type}`" severity="warn" :closable="false">
+          {{ days(b.carried) }} of your annual leave are carried from your last leave cycle. Take them by {{ formatDate(b.carried_until) }}, or they lapse.
+        </Message>
         <EcPanel title="Applications" flush>
           <template #note>
             <span class="head-note">

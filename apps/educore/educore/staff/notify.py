@@ -98,3 +98,24 @@ def payroll_decided(doc):
 	if doc.decision_note:
 		lines.append(doc.decision_note)
 	_deliver(doc.prepared_by, subject, _body(_first(doc.prepared_by), lines, "payroll"), doc)
+
+
+def carried_leave_warning(employee: str, days: float, until):
+	"""The written warning before carried annual leave lapses: to the staff member and their line manager"""
+	from educore.staff.leave import approver
+
+	doc = frappe.get_doc("Employee", employee)
+	when = formatdate(until, "d MMMM yyyy")
+	if doc.user_id:
+		lines = [
+			_("You have {0} days of annual leave carried from your last leave cycle. Take them by {1}, or they lapse.").format(frappe.utils.flt(days), when),
+			_("Agree a date with your line manager and apply on My HR."),
+		]
+		_deliver(doc.user_id, _("Your carried leave lapses on {0}").format(when), _body(_first(doc.user_id), lines, "my-hr"), doc)
+	manager = approver(employee)
+	if manager:
+		lines = [
+			_("{0} has {1} days of annual leave carried from their last leave cycle, to be taken by {2}. Days not taken by then lapse.").format(doc.employee_name, frappe.utils.flt(days), when),
+			_("Please agree with them when they take it."),
+		]
+		_deliver(manager, _("Carried leave to schedule: {0}").format(doc.employee_name), _body(_first(manager), lines, "staff-leave"), doc)

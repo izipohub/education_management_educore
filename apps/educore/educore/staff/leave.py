@@ -4,7 +4,14 @@
   working days in each three-year cycle from the date of joining, compassionate leave of 5 working days a year,
   maternity leave of twelve weeks (84 calendar days), and unpaid leave. HR may raise the days, never below the Act
   (Staff Leave Settings).
-- Each staff member's allocation for the year (or the sick-leave cycle) is made when it is first needed.
+- Annual and sick leave run in cycles from the date of joining (the Act's "annual leave cycle": 12 months from
+  joining, then from the end of each cycle); compassionate and maternity leave by calendar year. Each staff
+  member's allocation for a cycle is made when it is first needed.
+- Annual leave not taken in its cycle is carried into the next, to be taken within four months of the cycle's end,
+  or six if the staff member agrees in writing before the four months are up (s23(5)); it is never paid out
+  while they are employed (s23(10)). A month before the deadline the staff member and their line manager are
+  warned in writing; carried leave lapses at the deadline only if that warning went at least a month before
+  it, otherwise the deadline moves to a month after the warning (the university's choice; the Act is silent).
 - Working days: weekends and the university calendar's holidays are not counted (the staff holiday list, rebuilt
   whenever a holiday changes).
 - The staff member's line manager (Employee "reports to") decides; with no manager, HR does. Nobody decides their
@@ -13,7 +20,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_years, cint, flt, getdate, nowdate
+from frappe.utils import add_days, add_months, add_years, cint, date_diff, flt, getdate, nowdate
 
 ANNUAL, SICK, COMPASSIONATE, MATERNITY, UNPAID = "Annual Leave", "Sick Leave", "Compassionate Leave", "Maternity Leave", "Unpaid Leave"
 #: leave type: (Labour Act minimum, setting, years in a cycle, counts every calendar day, unpaid, only for)
@@ -27,6 +34,12 @@ TYPES = {
 HOLIDAY_LIST = "EduCore Staff"
 HOLIDAYS_FROM = "2025-01-01"
 HR_ROLES = ("HR Manager", "HR User", "System Manager")
+#: cycles from the date of joining (others: the calendar year)
+FROM_JOINING = (ANNUAL, SICK)
+#: months after the cycle's end to take carried annual leave: by law, and with the staff member's written agreement
+CARRY_MONTHS, CARRY_MONTHS_AGREED = 4, 6
+#: the written warning comes this many days before carried leave lapses
+WARN_DAYS = 30
 OPEN, APPROVED, REJECTED, CANCELLED = "Open", "Approved", "Rejected", "Cancelled"
 
 
@@ -39,7 +52,10 @@ def ensure_defaults():
 		doc.leave_type_name = name
 		doc.include_holiday = every_day
 		doc.is_lwp = unpaid
-		doc.is_carry_forward = 0
+		doc.is_carry_forward = 1 if name == ANNUAL else 0
+		# EduCore sets each staff member's deadline itself (carry_until)
+		doc.expire_carry_forwarded_leaves_after_days = 0
+		doc.maximum_carry_forwarded_leaves = 0
 		doc.save(ignore_permissions=True)
 	# HRMS's own notices need templates the university has not set; EduCore emails staff itself (educore.staff.notify)
 	frappe.db.set_single_value("HR Settings", "send_leave_notification", 0)
@@ -173,7 +189,7 @@ def can_decide(doc, user: str | None = None) -> bool:
 def cycle(employee: str, leave_type: str, on) -> tuple:
 	on = getdate(on)
 	years = TYPES[leave_type][2]
-	if years == 1:
+	if leave_type not in FROM_JOINING:
 		return getdate(f"{on.year}-01-01"), getdate(f"{on.year}-12-31")
 	start = getdate(frappe.db.get_value("Employee", employee, "date_of_joining") or "2020-01-01")
 	while add_years(start, years) <= on:
@@ -198,25 +214,194 @@ def ensure_allocation(employee: str, leave_type: str, on) -> str | None:
 		{"employee": employee, "leave_type": leave_type, "docstatus": 1, "from_date": ("<=", getdate(on)), "to_date": (">=", getdate(on))},
 	)
 	if existing:
+		if leave_type == ANNUAL:
+			carry_into(existing)  # the daily job may not have run since the cycle began
 		return existing
 	joined = frappe.db.get_value("Employee", employee, "date_of_joining")
 	if joined and getdate(joined) > end:
 		return None
+	begin = max(start, getdate(joined)) if joined else start
+	days = entitlement(leave_type)
+	# an allocation made under earlier rules may still cover the start of this cycle: this one starts after it,
+	# with the share of the cycle left
+	earlier = frappe.db.get_value(
+		"Leave Allocation",
+		{"employee": employee, "leave_type": leave_type, "docstatus": 1, "to_date": (">=", begin), "from_date": ("<=", end)},
+		"to_date",
+		order_by="to_date desc",
+	)
+	if earlier:
+		clipped = add_days(getdate(earlier), 1)
+		if clipped > getdate(on):
+			return None
+		days = round(days * (date_diff(end, clipped) + 1) / (date_diff(end, start) + 1) * 2) / 2
+		begin = clipped
 	doc = frappe.get_doc(
 		{
 			"doctype": "Leave Allocation",
 			"employee": employee,
 			"leave_type": leave_type,
-			"from_date": max(start, getdate(joined)) if joined else start,
+			"from_date": begin,
 			"to_date": end,
-			"new_leaves_allocated": entitlement(leave_type),
+			"new_leaves_allocated": days,
 			"description": _("{0} under the university's leave rules").format(_(leave_type)),
 		}
 	)
 	doc.flags.ignore_permissions = True
 	doc.insert()
 	doc.submit()
+	if leave_type == ANNUAL:
+		carry_into(doc.name)
 	return doc.name
+
+
+def _previous(employee: str, leave_type: str, before):
+	from hrms.hr.doctype.leave_allocation.leave_allocation import get_previous_allocation
+
+	return get_previous_allocation(getdate(before), leave_type, employee)
+
+
+# --- carried annual leave (Labour Act s23(5)) -------------------------------------------------------------
+
+
+def _set_carry_deadline(allocation: str, until):
+	"""The carried days' ledger entry runs to the deadline: HRMS lapses them the day after (its daily job)"""
+	until = getdate(until)
+	frappe.db.set_value("Leave Allocation", allocation, "educore_carry_until", until)
+	for entry in frappe.get_all(
+		"Leave Ledger Entry",
+		filters={"transaction_type": "Leave Allocation", "transaction_name": allocation, "is_carry_forward": 1, "is_expired": 0, "docstatus": 1},
+		pluck="name",
+	):
+		frappe.db.set_value("Leave Ledger Entry", entry, "to_date", until)
+
+
+def carry_into(allocation: str):
+	"""Bring the last cycle's unused annual leave into this cycle, once the last cycle has ended and nothing in it
+	is still waiting for a decision (until then the last cycle's leave is still its own). Done once: the
+	allocation is then marked as carrying forward (with 0 days if none were left)."""
+	from hrms.hr.doctype.leave_allocation.leave_allocation import get_unused_leaves
+	from hrms.hr.doctype.leave_ledger_entry.leave_ledger_entry import create_leave_ledger_entry, get_remaining_leaves
+
+	doc = frappe.get_doc("Leave Allocation", allocation)
+	if doc.carry_forward or doc.docstatus != 1 or doc.leave_type != ANNUAL:
+		return
+	previous = _previous(doc.employee, ANNUAL, doc.from_date)
+	today = getdate(nowdate())
+	if not previous or getdate(previous.to_date) >= today:
+		return
+	if frappe.db.exists(
+		"Leave Application",
+		{"employee": doc.employee, "leave_type": ANNUAL, "status": OPEN, "docstatus": 0, "from_date": ("<=", previous.to_date), "to_date": (">=", previous.from_date)},
+	):
+		return
+	unused = max(flt(get_unused_leaves(doc.employee, ANNUAL, previous.from_date, previous.to_date)), 0)
+	until = min(add_months(getdate(previous.to_date), CARRY_MONTHS), getdate(doc.to_date))
+	if unused:
+		create_leave_ledger_entry(doc, {"leaves": unused, "from_date": doc.from_date, "to_date": until, "is_carry_forward": 1})
+		# the days have moved: the last cycle's allocation no longer holds them (as HRMS does on carrying forward)
+		prev = frappe.get_doc("Leave Allocation", previous.name)
+		remaining = flt(get_remaining_leaves(prev))
+		if remaining > 0:
+			create_leave_ledger_entry(
+				prev,
+				{"leaves": -remaining, "from_date": prev.to_date, "to_date": prev.to_date, "is_carry_forward": 0, "is_expired": 1},
+			)
+		frappe.db.set_value("Leave Allocation", prev.name, {"expired": 1, "carry_forwarded_leaves_count": unused})
+	frappe.db.set_value(
+		"Leave Allocation",
+		doc.name,
+		{
+			"carry_forward": 1,
+			"unused_leaves": unused,
+			"total_leaves_allocated": flt(doc.new_leaves_allocated) + unused,
+			"educore_carry_until": until if unused else None,
+		},
+	)
+	if unused:
+		# the deadline may already be near (an allocation made late): a month's warning all the same
+		_warn(frappe.get_doc("Leave Allocation", doc.name))
+
+
+def carried_left(allocation) -> float:
+	"""Carried days not yet used: leave taken in the cycle uses the carried days first"""
+	from hrms.hr.doctype.leave_application.leave_application import get_leaves_for_period
+
+	if not flt(allocation.unused_leaves):
+		return 0
+	taken = -flt(get_leaves_for_period(allocation.employee, allocation.leave_type, allocation.from_date, allocation.educore_carry_until))
+	return max(flt(allocation.unused_leaves) - taken, 0)
+
+
+def carried(employee: str | None = None) -> list:
+	"""Allocations with carried annual leave whose deadline has not passed"""
+	filters = {"leave_type": ANNUAL, "docstatus": 1, "unused_leaves": (">", 0), "educore_carry_until": (">=", nowdate())}
+	if employee:
+		filters["employee"] = employee
+	return frappe.get_all(
+		"Leave Allocation",
+		filters=filters,
+		fields=["name", "employee", "employee_name", "leave_type", "from_date", "to_date", "unused_leaves", "educore_carry_until",
+			"educore_carry_extended", "educore_carry_agreement", "educore_carry_warned_on"],
+		order_by="educore_carry_until",
+	)
+
+
+def extend_carry(allocation: str, upload: tuple[bytes, str] | None):
+	"""Six months instead of four, on the staff member's written agreement given before the four months are up"""
+	from educore.academics.service_requests import _check_file
+	from educore.staff.details import _file
+
+	if not is_hr():
+		frappe.throw(_("HR records the agreement to extend"), frappe.PermissionError)
+	doc = frappe.get_doc("Leave Allocation", allocation)
+	if doc.leave_type != ANNUAL or not flt(doc.unused_leaves) or doc.docstatus != 1:
+		frappe.throw(_("No carried annual leave to extend"))
+	if doc.educore_carry_extended:
+		frappe.throw(_("Already extended to six months"))
+	if frappe.db.get_value("Employee", doc.employee, "user_id") == frappe.session.user:
+		frappe.throw(_("Another member of HR records your own extension"), frappe.PermissionError)
+	previous_end = getdate(_previous(doc.employee, ANNUAL, doc.from_date).to_date)
+	if getdate(nowdate()) > add_months(previous_end, CARRY_MONTHS):
+		frappe.throw(_("The staff member must agree before the four months are up: {0}").format(frappe.utils.formatdate(add_months(previous_end, CARRY_MONTHS))))
+	if not upload:
+		frappe.throw(_("Attach the staff member's signed agreement"))
+	_check_file(upload)
+	doc.db_set({"educore_carry_extended": 1, "educore_carry_agreement": _file(upload, doc.name, "Leave Allocation")})
+	until = max(getdate(doc.educore_carry_until), min(add_months(previous_end, CARRY_MONTHS_AGREED), getdate(doc.to_date)))
+	_set_carry_deadline(doc.name, until)
+	return frappe.get_doc("Leave Allocation", allocation)
+
+
+def warn_carried_leave():
+	"""Daily: carry each started cycle's leave in (educore.staff.leave.carry_into), then a written warning to the
+	staff member and their line manager a month before carried leave lapses. Leave never lapses without a
+	month's warning: a late warning moves the deadline to a month after it."""
+	for name in frappe.get_all(
+		"Leave Allocation",
+		filters={"leave_type": ANNUAL, "docstatus": 1, "carry_forward": 0, "from_date": ("<=", nowdate())},
+		pluck="name",
+	):
+		carry_into(name)
+	for a in carried():
+		_warn(a)
+
+
+def _warn(a):
+	from educore.staff import notify
+
+	today = getdate(nowdate())
+	if a.educore_carry_warned_on or getdate(a.educore_carry_until) > add_days(today, WARN_DAYS):
+		return
+	left = carried_left(a)
+	if not left:
+		return
+	until = getdate(a.educore_carry_until)
+	if until < add_days(today, WARN_DAYS):
+		until = min(add_days(today, WARN_DAYS), getdate(a.to_date))
+		_set_carry_deadline(a.name, until)
+	frappe.db.set_value("Leave Allocation", a.name, "educore_carry_warned_on", today)
+	notify.carried_leave_warning(a.employee, left, until)
 
 
 def ensure_allocations(employee: str, on=None):
@@ -225,7 +410,8 @@ def ensure_allocations(employee: str, on=None):
 
 
 def balances(employee: str, on=None) -> list[dict]:
-	"""Each leave type the staff member has: allocated for the cycle, taken or approved, waiting, left"""
+	"""Each leave type the staff member has: allocated for the cycle (with any carried annual leave and when it
+	must be taken by), taken or approved, waiting, left"""
 	from hrms.hr.doctype.leave_application.leave_application import get_leave_balance_on, get_leaves_pending_approval_for_period
 
 	on = getdate(on or nowdate())
@@ -244,18 +430,28 @@ def balances(employee: str, on=None) -> list[dict]:
 					pluck="total_leave_days",
 				)
 			)
-			out.append({"leave_type": leave_type, "unpaid": True, "from": str(start), "to": str(end), "allocated": None, "taken": taken, "pending": 0, "left": None})
+			out.append({"leave_type": leave_type, "unpaid": True, "from": str(start), "to": str(end), "allocated": None, "taken": taken, "pending": 0, "left": None, "carried": None, "carried_until": None})
 			continue
-		allocated = flt(frappe.db.get_value(
+		allocation = frappe.db.get_value(
 			"Leave Allocation",
 			{"employee": employee, "leave_type": leave_type, "docstatus": 1, "from_date": ("<=", on), "to_date": (">=", on)},
-			"total_leaves_allocated",
-		))
+			["name", "employee", "leave_type", "from_date", "to_date", "total_leaves_allocated", "unused_leaves", "educore_carry_until"],
+			as_dict=True,
+		)
+		allocated = flt(allocation.total_leaves_allocated) if allocation else 0
+		carry = carry_until = None
+		if allocation and flt(allocation.unused_leaves):
+			if allocation.educore_carry_until and getdate(allocation.educore_carry_until) >= on:
+				carry, carry_until = carried_left(allocation), str(allocation.educore_carry_until)
+			else:
+				# the carried days have lapsed: no longer part of what the cycle gives
+				allocated = flt(allocated - flt(allocation.unused_leaves))
 		left = flt(get_leave_balance_on(employee, leave_type, on, consider_all_leaves_in_the_allocation_period=True))
 		pending = flt(get_leaves_pending_approval_for_period(employee, leave_type, start, end))
 		out.append({
 			"leave_type": leave_type, "unpaid": False, "from": str(start), "to": str(end),
 			"allocated": allocated, "taken": flt(allocated - left), "pending": pending, "left": flt(left - pending),
+			"carried": carry, "carried_until": carry_until,
 		})
 	return out
 

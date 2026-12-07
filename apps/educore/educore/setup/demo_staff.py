@@ -192,11 +192,19 @@ def _leave(made: dict):
 		return made.get(login + D, (None,))[0]
 
 	lecturer, registry = employee("lecturer.comp.whk"), employee("registry-officer.whk")
+	if registry and not frappe.db.exists("Leave Allocation", {"employee": registry, "leave_type": leave.ANNUAL}):
+		# last cycle (February 2025 to January 2026): 5 of 20 days taken, so 15 carried into this one, with the
+		# written warning before they lapse
+		doc = leave.apply(registry, leave.ANNUAL, "2025-06-02", "2025-06-06", "Family wedding")
+		if doc.leave_approver:
+			frappe.set_user(doc.leave_approver)
+			leave.decide(doc.name, True)
+			frappe.set_user("Administrator")
 	if lecturer and not frappe.db.exists("Leave Application", {"employee": lecturer}):
 		# waiting for the head of department
 		start = getdate("2027-01-11")
 		leave.apply(lecturer, leave.ANNUAL, start, add_days(start, 2), "Family visit in Rundu")
-	if registry and not frappe.db.exists("Leave Application", {"employee": registry}):
+	if registry and not frappe.db.exists("Leave Application", {"employee": registry, "from_date": "2026-11-16"}):
 		doc = leave.apply(registry, leave.ANNUAL, "2026-11-16", "2026-11-17", "Moving house")
 		manager = doc.leave_approver
 		if manager:

@@ -928,6 +928,38 @@ CUSTOM_FIELDS = {
 			"description": "Why the application was rejected, or a note with the approval.",
 		},
 	],
+	# annual leave carried into the next cycle (Labour Act s23(5); educore.staff.leave)
+	"Leave Allocation": [
+		{
+			"fieldname": "educore_carry_until",
+			"label": "Carried Leave to Be Taken By",
+			"fieldtype": "Date",
+			"insert_after": "unused_leaves",
+			"read_only": 1,
+			"description": "Four months after the previous cycle ended, six with the staff member's written agreement; later if the warning was late.",
+		},
+		{
+			"fieldname": "educore_carry_extended",
+			"label": "Extended to Six Months",
+			"fieldtype": "Check",
+			"insert_after": "educore_carry_until",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "educore_carry_agreement",
+			"label": "Written Agreement to the Extension",
+			"fieldtype": "Attach",
+			"insert_after": "educore_carry_extended",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "educore_carry_warned_on",
+			"label": "Warned Before It Lapses On",
+			"fieldtype": "Date",
+			"insert_after": "educore_carry_agreement",
+			"read_only": 1,
+		},
+	],
 }
 
 

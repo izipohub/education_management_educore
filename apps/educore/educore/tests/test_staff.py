@@ -1,6 +1,8 @@
 """Staff self-service (educore.staff; educore.api.v1.my_hr and staff_leave): leave under the Labour Act decided by
 the line manager (HR without one, never one's own), contact details changed at once, bank and ID through HR"""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils.pdf import get_pdf
@@ -54,12 +56,15 @@ class TestStaff(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Leave Application", app["name"], ["status", "docstatus"]), (leave.APPROVED, 1))
 
 		frappe.set_user(LECTURER)
+		# the leave cycle runs from joining (15 January): March 2027 is in the cycle from 15 January 2027
 		annual = next(b for b in leave.balances(self._employee(LECTURER), "2027-03-01") if b["leave_type"] == leave.ANNUAL)
-		self.assertEqual(annual["allocated"], 20)
+		self.assertEqual((annual["from"], annual["to"]), ("2027-01-15", "2028-01-14"))
+		self.assertEqual(annual["allocated"], 20)  # nothing carried in until this cycle has ended
 		self.assertEqual(annual["taken"], 2)
-		# the demo's application in January is still waiting
-		self.assertEqual(annual["pending"], 3)
-		self.assertEqual(annual["left"], 15)
+		self.assertEqual(annual["left"], 18)
+		# the demo's application for 11 to 13 January, still waiting, is in this cycle
+		now = next(b for b in leave.balances(self._employee(LECTURER), "2026-12-07") if b["leave_type"] == leave.ANNUAL)
+		self.assertEqual((now["from"], now["pending"]), ("2026-01-15", 3))
 
 	def test_without_a_manager_hr_decides_never_their_own(self):
 		frappe.set_user(VC)
@@ -95,7 +100,51 @@ class TestStaff(IntegrationTestCase):
 			self.assertFalse(leave.applies_to(men[0], leave.MATERNITY))
 			self.assertRaises(frappe.ValidationError, leave.apply, men[0], leave.MATERNITY, "2027-03-01", "2027-03-05", "")
 		frappe.set_user(LECTURER)
-		self.assertRaises(frappe.ValidationError, my_hr.apply_leave, leave.ANNUAL, "2027-12-30", "2028-01-04", "")  # two leave years
+		self.assertRaises(frappe.ValidationError, my_hr.apply_leave, leave.ANNUAL, "2028-01-13", "2028-01-17", "")  # two leave cycles
+
+	def test_unused_annual_leave_is_carried_for_four_months(self):
+		lecturer = self._employee(LECTURER)
+		at = lambda day: patch.object(leave, "nowdate", return_value=day)
+		with at("2027-01-20"):
+			new = leave.ensure_allocation(lecturer, leave.ANNUAL, "2027-01-20")
+			# the last cycle (to 14 January) has an application still waiting: its leave stays its own until decided
+			self.assertFalse(frappe.db.get_value("Leave Allocation", new, "carry_forward"))
+			waiting = frappe.db.get_value("Leave Application", {"employee": lecturer, "from_date": "2027-01-11", "status": leave.OPEN})
+			frappe.set_user(HOD)
+			leave.decide(waiting, True)
+			frappe.set_user("Administrator")
+			leave.warn_carried_leave()
+			a = frappe.get_doc("Leave Allocation", new)
+			self.assertEqual((a.unused_leaves, str(a.educore_carry_until)), (17, "2027-05-14"))  # 20 less the 3 taken
+			balance = next(b for b in leave.balances(lecturer, "2027-01-20") if b["leave_type"] == leave.ANNUAL)
+			self.assertEqual((balance["carried"], balance["left"]), (17, 37))
+			self.assertFalse(a.educore_carry_warned_on)  # not yet: a month before
+
+			# six months, on the lecturer's written agreement before the four months are up; never their own
+			frappe.set_user(LECTURER)
+			self.assertRaises(frappe.PermissionError, staff_leave.extend_carry, new)
+			frappe.set_user(HR)
+			self.assertRaises(frappe.ValidationError, leave.extend_carry, new, None)  # the signed agreement
+			leave.extend_carry(new, (get_pdf("<p>I agree to take my leave by 14 July 2027.</p>"), "agreement.pdf"))
+			self.assertEqual(str(frappe.db.get_value("Leave Allocation", new, "educore_carry_until")), "2027-07-14")
+			frappe.set_user("Administrator")
+		with at("2027-06-14"):
+			leave.warn_carried_leave()  # a month before: the written warning, the deadline unchanged
+			a.reload()
+			self.assertEqual((str(a.educore_carry_warned_on), str(a.educore_carry_until)), ("2027-06-14", "2027-07-14"))
+
+	def test_carried_leave_never_lapses_without_a_months_warning(self):
+		# the demo registry officer's 15 days, carried from the cycle that ended on 31 January 2026: the four months
+		# were long past when the cycle's leave was first needed, so the warning went then, with a month to take them
+		registry = self._employee("registry-officer.whk" + D)
+		a = next(r for r in leave.carried(registry))
+		self.assertEqual(a.unused_leaves, 15)
+		self.assertEqual(frappe.utils.date_diff(a.educore_carry_until, a.educore_carry_warned_on), leave.WARN_DAYS)
+		self.assertEqual(leave.carried_left(a), 13)  # the 2 days in November came from the carried days
+		frappe.set_user(HR)
+		self.assertIn(a.name, [r["name"] for r in staff_leave.carried()["rows"]])
+		# the agreement to six months had to come before the four months were up
+		self.assertRaises(frappe.ValidationError, leave.extend_carry, a.name, (get_pdf("<p>Agreed</p>"), "a.pdf"))
 
 	def test_withdrawn_before_it_begins(self):
 		frappe.set_user(LECTURER)

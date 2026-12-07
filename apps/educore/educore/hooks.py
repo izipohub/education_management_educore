@@ -35,7 +35,11 @@ scheduler_events = {
 		"educore.learning.moodle.sync_all",
 	],
 	# offers: reminders before the deadline, and unanswered offers lapse
-	"daily": ["educore.admissions.offers.daily"],
+	"daily": [
+		"educore.admissions.offers.daily",
+		# annual leave carried over: a written warning a month before it lapses (Labour Act s23(5))
+		"educore.staff.leave.warn_carried_leave",
+	],
 }
 
 # Only back-office positions (Desk Access) and System Managers open the Desk; others go to the Vue app
