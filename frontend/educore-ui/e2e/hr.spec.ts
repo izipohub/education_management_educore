@@ -16,10 +16,15 @@ test("a lecturer applies for leave on My HR and withdraws it", async ({ page }) 
   await page.getByRole("button", { name: "Apply for leave" }).click();
   const modal = page.getByRole("dialog", { name: "Apply for leave" });
   // Friday 19 to Tuesday 23 March 2027: the weekend and Independence Day (observed) are not counted
-  await modal.getByLabel("First day").fill("19-03-2027");
-  await modal.getByLabel("First day").press("Escape");
-  await modal.getByLabel("Last day").fill("23-03-2027");
-  await modal.getByLabel("Last day").press("Escape");
+  // under load a date picker can drop typing while its calendar opens: type again until it holds
+  for (const [label, value] of [["First day", "19-03-2027"], ["Last day", "23-03-2027"]]) {
+    const field = modal.getByLabel(label);
+    await expect(async () => {
+      await field.fill(value);
+      await field.press("Escape");
+      await expect(field).toHaveValue(value, { timeout: 1000 });
+    }).toPass();
+  }
   await expect(modal.getByText("2 days of leave")).toBeVisible();
   await modal.getByRole("button", { name: "Apply", exact: true }).click();
   // earlier runs' withdrawn applications stay listed: the waiting one is this run's

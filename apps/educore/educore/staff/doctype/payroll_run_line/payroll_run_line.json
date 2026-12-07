@@ -1,0 +1,152 @@
+{
+ "creation": "2026-12-07 15:00:00.000000",
+ "modified": "2026-12-07 15:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Payroll Run Line",
+ "description": "One staff member's pay in a payroll run: their payslip once the run is approved",
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "label": "Position"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Data",
+   "label": "Branch"
+  },
+  {
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Bank"
+  },
+  {
+   "fieldname": "bank_ac_no",
+   "fieldtype": "Data",
+   "label": "Account Number"
+  },
+  {
+   "fieldname": "working_days",
+   "fieldtype": "Float",
+   "label": "Working Days in the Month"
+  },
+  {
+   "fieldname": "paid_days",
+   "fieldtype": "Float",
+   "label": "Days Paid"
+  },
+  {
+   "fieldname": "unpaid_leave_days",
+   "fieldtype": "Float",
+   "label": "Unpaid Leave Days"
+  },
+  {
+   "fieldname": "basic",
+   "fieldtype": "Currency",
+   "label": "Basic Salary",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "housing_allowance",
+   "fieldtype": "Currency",
+   "label": "Housing Allowance",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "transport_allowance",
+   "fieldtype": "Currency",
+   "label": "Transport Allowance",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "other_allowance",
+   "fieldtype": "Currency",
+   "label": "Other Allowance",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "gross",
+   "fieldtype": "Currency",
+   "label": "Gross Pay",
+   "options": "NAD",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pension_employee",
+   "fieldtype": "Currency",
+   "label": "Pension Fund",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "ssc_employee",
+   "fieldtype": "Currency",
+   "label": "Social Security",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "paye",
+   "fieldtype": "Currency",
+   "label": "PAYE",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "total_deductions",
+   "fieldtype": "Currency",
+   "label": "Total Deductions",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "net",
+   "fieldtype": "Currency",
+   "label": "Net Pay",
+   "options": "NAD",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pension_employer",
+   "fieldtype": "Currency",
+   "label": "Employer Pension Contribution",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "ssc_employer",
+   "fieldtype": "Currency",
+   "label": "Employer Social Security",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "taxable",
+   "fieldtype": "Currency",
+   "label": "Taxable Income for the Month",
+   "options": "NAD"
+  }
+ ],
+ "permissions": [],
+ "istable": 1
+}

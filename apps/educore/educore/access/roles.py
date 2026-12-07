@@ -48,6 +48,8 @@ ROLES = {
 	"Student Fees Officer": 1,
 	"Cashier": 1,
 	"Financial Aid Officer": 1,
+	# human resources (HRMS has HR Manager and HR User; payroll is EduCore's)
+	"Payroll Officer": 1,
 	# campus operations
 	"Facilities Manager": 1,
 	# outside the staff: portal users
@@ -97,7 +99,7 @@ POSITIONS = {
 	"Human resources": {
 		"HR Manager": (*DESK, "HR Manager", "HR User"),
 		"HR Officer": (*DESK, "HR User"),
-		"Payroll Officer": (*DESK, "HR User"),
+		"Payroll Officer": (*DESK, "Payroll Officer", "HR User"),
 	},
 	"Procurement and stores": {
 		"Procurement Manager": (*DESK, "Purchase Manager", "Purchase Master Manager", "Purchase User"),

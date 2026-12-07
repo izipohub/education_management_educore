@@ -149,7 +149,8 @@ class TestStaff(IntegrationTestCase):
 
 	def test_only_ones_own_payslip(self):
 		frappe.set_user(LECTURER)
-		self.assertEqual(my_hr.overview()["payslips"], [])
-		self.assertRaises(frappe.PermissionError, my_hr.payslip, "Sal Slip/HR-EMP-00001/00001")
+		# the demo's approved months (educore.tests.test_payroll covers the payroll itself)
+		self.assertEqual({p["start_date"] for p in my_hr.overview()["payslips"]}, {"2026-10-01", "2026-11-01"})
+		self.assertRaises(frappe.PermissionError, my_hr.payslip, "not-a-payslip")
 		frappe.set_user("Administrator")
 		self.assertEqual(my_hr.overview()["employee"], None)  # no staff record: nothing to show

@@ -3,6 +3,7 @@ import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { HR_ROLES } from "@/modules/hr/api";
+import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
@@ -381,6 +382,12 @@ export const router = createRouter({
           name: "staff-leave",
           component: () => import("@/modules/hr/StaffLeaveView.vue"),
           meta: { title: "Staff leave", roles: HR_ROLES, flag: "manages_staff" },
+        },
+        {
+          path: "payroll",
+          name: "payroll",
+          component: () => import("@/modules/hr/PayrollView.vue"),
+          meta: { title: "Payroll", roles: PAYROLL_ROLES, approvals: ["payroll"] },
         },
         {
           path: "approval-matrix",

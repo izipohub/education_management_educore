@@ -16,6 +16,7 @@ import {
   House,
   IdCard,
   CalendarCheck,
+  ReceiptText,
   KeyRound,
   Landmark,
   LibraryBig,
@@ -55,6 +56,7 @@ import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { HR_ROLES } from "@/modules/hr/api";
+import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
 import EcButton from "@/core/ui/EcButton.vue";
@@ -171,6 +173,7 @@ const NAV: NavItem[] = [
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
+  { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: ["University Staff", "System Manager"], section: "Institution" },

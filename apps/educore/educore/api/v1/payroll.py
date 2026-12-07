@@ -1,0 +1,230 @@
+"""Payroll: the Payroll Officer prepares each month and sets salaries; the Payroll approver (the Bursar) approves;
+Finance confirms the tax tables and downloads the bank payment list (educore.staff.payroll)."""
+
+import csv
+import io
+
+import frappe
+from frappe import _
+from frappe.utils import flt, get_first_day, get_fullname, getdate, nowdate
+
+from educore.access import approvals
+from educore.staff import payroll
+
+LINE_FIELDS = (
+	"name", "employee", "employee_name", "designation", "department", "bank_name", "bank_ac_no", "working_days", "paid_days",
+	"unpaid_leave_days", "basic", "housing_allowance", "transport_allowance", "other_allowance", "gross", "pension_employee",
+	"ssc_employee", "paye", "total_deductions", "net", "pension_employer", "ssc_employer", "taxable",
+)
+RUN_FIELDS = (
+	"name", "period", "status", "prepared_by", "prepared_on", "submitted_on", "decided_by", "decided_on", "decision_note",
+	"staff_count", "total_gross", "total_paye", "total_ssc", "total_pension", "total_net",
+)
+
+
+def _require():
+	roles = set(frappe.get_roles())
+	if not roles & set((*payroll.PREPARE_ROLES, *payroll.CONFIRM_ROLES, *approvals.holders(payroll.APPROVAL))):
+		frappe.throw(_("Payroll is for the Payroll Officer, Finance and the payroll approver"), frappe.PermissionError)
+
+
+def _can_confirm() -> bool:
+	return bool(set(frappe.get_roles()) & set(payroll.CONFIRM_ROLES))
+
+
+def _str(v):
+	return str(v) if v else None
+
+
+def _run(r) -> dict:
+	return {
+		**{f: r.get(f) for f in RUN_FIELDS},
+		"period": str(r.period),
+		"month": getdate(r.period).strftime("%B %Y"),
+		"prepared_on": _str(r.prepared_on),
+		"submitted_on": _str(r.submitted_on),
+		"decided_on": _str(r.decided_on),
+		"prepared_by_name": get_fullname(r.prepared_by) if r.prepared_by else None,
+		"decided_by_name": get_fullname(r.decided_by) if r.decided_by else None,
+	}
+
+
+def _settings_summary() -> dict:
+	s = frappe.get_cached_doc(payroll.SETTINGS)
+	return {
+		"tax_year": s.tax_year,
+		"confirmed": bool(s.confirmed_by),
+		"confirmed_by": get_fullname(s.confirmed_by) if s.confirmed_by else None,
+		"confirmed_on": _str(s.confirmed_on),
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def overview() -> dict:
+	_require()
+	runs = frappe.get_all("Payroll Run", fields=list(RUN_FIELDS), order_by="period desc", limit=36)
+	month = get_first_day(nowdate())
+	return {
+		"runs": [{**_run(r), "can_decide": payroll.can_decide(frappe._dict(r))} for r in runs],
+		"settings": _settings_summary(),
+		"can_prepare": payroll.can_prepare(),
+		"can_approve": approvals.can(payroll.APPROVAL),
+		"can_confirm": _can_confirm(),
+		"this_month": str(month),
+		"to_decide": sum(1 for r in runs if payroll.can_decide(frappe._dict(r))),
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def run(name: str) -> dict:
+	_require()
+	doc = frappe.get_doc("Payroll Run", name)
+	lines = [{f: l.get(f) for f in LINE_FIELDS} for l in doc.lines]
+	banks: dict[str, dict] = {}
+	for l in doc.lines:
+		b = banks.setdefault(l.bank_name or "", {"bank": l.bank_name or "", "staff": 0, "amount": 0.0})
+		b["staff"] += 1
+		b["amount"] = flt(b["amount"] + flt(l.net), 2)
+	return {
+		**_run(doc),
+		"lines": lines,
+		"banks": sorted(banks.values(), key=lambda b: (not b["bank"], b["bank"])),
+		"no_bank": [l["employee_name"] for l in lines if not l["bank_ac_no"]],
+		"without_salary": payroll.without_salary(doc.period) if doc.status in (payroll.DRAFT, payroll.RETURNED) else [],
+		"can_prepare": payroll.can_prepare() and doc.status in (payroll.DRAFT, payroll.RETURNED),
+		"can_decide": payroll.can_decide(doc),
+		"own": doc.prepared_by == frappe.session.user,
+		"settings": _settings_summary(),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare(period: str) -> dict:
+	return run(payroll.prepare(period).name)
+
+
+@frappe.whitelist(methods=["POST"])
+def submit(name: str) -> dict:
+	return run(payroll.submit(name).name)
+
+
+@frappe.whitelist(methods=["POST"])
+def decide(name: str, approve: int | str, note: str | None = None) -> dict:
+	return run(payroll.decide(name, bool(int(approve)), note).name)
+
+
+@frappe.whitelist(methods=["GET"])
+def payment_list(name: str, bank: str | None = None, format: str = "csv"):
+	"""The bank payment list as CSV or Excel, for Finance to load into the bank"""
+	_require()
+	doc = frappe.get_doc("Payroll Run", name)
+	rows = payroll.payment_list(doc, bank or None)
+	header = [_("Bank"), _("Account holder"), _("Staff number"), _("Account number"), _("Amount (N$)"), _("Reference")]
+	data = [[r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"]] for r in rows]
+	stem = f"Payments {str(doc.period)[:7]}" + (f" {bank}" if bank else "")
+	if format == "xlsx":
+		from frappe.utils.xlsxutils import make_xlsx
+
+		content = make_xlsx([header, *data], _("Payments")).getvalue()
+		frappe.local.response.filename = f"{stem}.xlsx"
+	else:
+		out = io.StringIO()
+		csv.writer(out).writerows([header, *data])
+		content = out.getvalue().encode("utf-8")
+		frappe.local.response.filename = f"{stem}.csv"
+	frappe.local.response.filecontent = content
+	frappe.local.response.type = "download"
+
+
+# --- salaries -----------------------------------------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["GET"])
+def salaries() -> dict:
+	_require()
+	today = nowdate()
+	staff = payroll.staff_for(today)
+	out = []
+	for e in staff:
+		s = payroll.salary_of(e.name, "9999-12-31")
+		out.append(
+			{
+				"employee": e.name,
+				"employee_name": e.employee_name,
+				"designation": e.designation,
+				"department": e.department,
+				"bank": bool(e.bank_ac_no),
+				"salary": {
+					"from_date": str(s.from_date), "basic": s.basic, "housing_allowance": s.housing_allowance,
+					"transport_allowance": s.transport_allowance, "other_allowance": s.other_allowance,
+					"pension_member": s.pension_member, "note": s.note,
+				} if s else None,
+			}
+		)
+	return {"rows": out, "can_edit": payroll.can_prepare()}
+
+
+@frappe.whitelist(methods=["GET"])
+def salary_history(employee: str) -> list[dict]:
+	_require()
+	return [
+		{**s, "from_date": str(s.from_date)}
+		for s in frappe.get_all(
+			"Staff Salary", filters={"employee": employee},
+			fields=["name", "from_date", "basic", "housing_allowance", "transport_allowance", "other_allowance", "pension_member", "note", "owner"],
+			order_by="from_date desc",
+		)
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def set_salary(employee: str, from_date: str, values: dict | str) -> dict:
+	values = frappe.parse_json(values) if isinstance(values, str) else values
+	payroll.set_salary(employee, from_date, values or {})
+	return salaries()
+
+
+# --- tax tables ---------------------------------------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["GET"])
+def settings() -> dict:
+	_require()
+	s = frappe.get_cached_doc(payroll.SETTINGS)
+	return {
+		"tax_year": s.tax_year,
+		"brackets": [{"over": b.over, "rate": b.rate} for b in s.tax_brackets],
+		"ssc_rate": s.ssc_rate,
+		"ceilings": [{"from_date": str(c.from_date), "ceiling": c.ceiling} for c in s.ssc_ceilings],
+		"pension_fund": s.pension_fund,
+		"pension_employee_rate": s.pension_employee_rate,
+		"pension_employer_rate": s.pension_employer_rate,
+		"pension_tax_cap": s.pension_tax_cap,
+		**_settings_summary(),
+		"can_edit": payroll.can_prepare() or _can_confirm(),
+		"can_confirm": _can_confirm(),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_settings(values: dict | str) -> dict:
+	if not (payroll.can_prepare() or _can_confirm()):
+		frappe.throw(_("Only the Payroll Officer and Finance change the tax tables"), frappe.PermissionError)
+	v = frappe.parse_json(values) if isinstance(values, str) else values
+	s = frappe.get_doc(payroll.SETTINGS)
+	for f in ("tax_year", "ssc_rate", "pension_fund", "pension_employee_rate", "pension_employer_rate", "pension_tax_cap"):
+		if f in v:
+			s.set(f, v[f])
+	if "brackets" in v:
+		s.set("tax_brackets", [{"over": flt(b.get("over")), "rate": flt(b.get("rate"))} for b in v["brackets"]])
+	if "ceilings" in v:
+		s.set("ssc_ceilings", [{"from_date": c.get("from_date"), "ceiling": flt(c.get("ceiling"))} for c in v["ceilings"]])
+	s.flags.ignore_permissions = True
+	s.save()
+	return settings()
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_settings() -> dict:
+	payroll.confirm_settings()
+	return settings()

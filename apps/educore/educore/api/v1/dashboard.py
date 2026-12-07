@@ -247,6 +247,8 @@ def _work() -> list[dict]:
 		items += _safely(_finance_work)
 	if _has(("HR Manager", "HR User")):
 		items += _safely(_hr_work)
+	if _has(("Payroll Officer", "Bursar", "Finance Officer")):
+		items += _safely(_payroll_work)
 	if _has(("Student Affairs Officer",)):
 		items += _safely(_discipline_work)
 	from educore.staff import leave as staff_leave
@@ -329,6 +331,7 @@ def _approval_work(mine: list[str]) -> list:
 	on its own: one this person may not read adds nothing, the others still show."""
 	from educore.academics import curriculum_versions as versions
 	from educore.api.v1 import course_changes, curriculum, discipline, examinations, studies_requests, waivers
+	from educore.api.v1 import payroll as payroll_api
 
 	def sheets():
 		return examinations.sheets()["rows"]
@@ -359,6 +362,7 @@ def _approval_work(mine: list[str]) -> list:
 		"fee_waiver": lambda: [
 			_item(_("Fee waivers to decide"), count(waivers.waivers_list()["rows"], lambda w: w.get("status") == "Requested"), "/waivers")
 		],
+		"payroll": lambda: [_item(_("Payroll to approve"), payroll_api.overview()["to_decide"], "/payroll")],
 		"discipline_appeal": lambda: [
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
@@ -433,6 +437,18 @@ def _staff_leave_work() -> list:
 		_item(_("Leave applications to decide"), data["to_decide"], "/staff-leave"),
 		_item(_("Staff detail changes to verify"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
 	]
+
+
+def _payroll_work() -> list:
+	from educore.staff import payroll
+
+	items = []
+	if _has(payroll.PREPARE_ROLES):
+		returned = frappe.db.count("Payroll Run", {"status": payroll.RETURNED})
+		items.append(_item(_("Payroll returned for correction"), returned, "/payroll"))
+	if _has(("Bursar", "Finance Officer")) and not payroll.confirmed():
+		items.append(_item(_("Tax tables to confirm"), 1, "/payroll", {"tab": "tables"}))
+	return items
 
 
 def _hr_work() -> list:

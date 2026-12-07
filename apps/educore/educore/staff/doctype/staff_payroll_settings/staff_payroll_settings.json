@@ -1,0 +1,129 @@
+{
+ "creation": "2026-12-07 15:00:00.000000",
+ "modified": "2026-12-07 15:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Staff Payroll Settings",
+ "description": "Namibian statutory rates for payroll: PAYE, Social Security and the pension fund. Finance confirms the figures before payroll is approved (educore.staff.payroll)",
+ "fields": [
+  {
+   "fieldname": "tax_year",
+   "fieldtype": "Data",
+   "label": "Tax Year of the Brackets",
+   "description": "The PAYE tax year runs from March to February, e.g. 2026/27."
+  },
+  {
+   "fieldname": "tax_brackets",
+   "fieldtype": "Table",
+   "label": "PAYE Brackets",
+   "options": "Payroll Tax Bracket"
+  },
+  {
+   "fieldname": "ssc_section",
+   "fieldtype": "Section Break",
+   "label": "Social Security"
+  },
+  {
+   "fieldname": "ssc_rate",
+   "fieldtype": "Percent",
+   "label": "Contribution Rate (Each of Employee and Employer)",
+   "default": "0.9"
+  },
+  {
+   "fieldname": "ssc_ceilings",
+   "fieldtype": "Table",
+   "label": "Ceilings on Basic Wage",
+   "options": "Social Security Ceiling"
+  },
+  {
+   "fieldname": "pension_section",
+   "fieldtype": "Section Break",
+   "label": "Pension Fund"
+  },
+  {
+   "fieldname": "pension_fund",
+   "fieldtype": "Data",
+   "label": "Fund",
+   "default": "Government Institutions Pension Fund"
+  },
+  {
+   "fieldname": "pension_employee_rate",
+   "fieldtype": "Percent",
+   "label": "Employee Contribution (% of Basic Salary)",
+   "default": "7"
+  },
+  {
+   "fieldname": "pension_employer_rate",
+   "fieldtype": "Percent",
+   "label": "Employer Contribution (% of Basic Salary)",
+   "default": "16"
+  },
+  {
+   "fieldname": "pension_tax_cap",
+   "fieldtype": "Currency",
+   "label": "Deductible for PAYE, Most a Year (N$)",
+   "default": "150000",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "confirm_section",
+   "fieldtype": "Section Break",
+   "label": "Finance Confirmation"
+  },
+  {
+   "fieldname": "confirmed_by",
+   "fieldtype": "Link",
+   "label": "Confirmed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Confirmed On",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Payroll Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "issingle": 1,
+ "track_changes": 1
+}

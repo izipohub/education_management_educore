@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_fullname
 
-from educore.staff import details, leave
+from educore.staff import details, leave, payroll
 
 LEAVE_FIELDS = [
 	"name", "leave_type", "from_date", "to_date", "half_day", "total_leave_days", "description", "status", "docstatus",
@@ -63,13 +63,7 @@ def overview() -> dict:
 	)
 	for c in cancelled:
 		c.status = leave.CANCELLED
-	payslips = frappe.get_all(
-		"Salary Slip",
-		filters={"employee": employee, "docstatus": 1},
-		fields=["name", "start_date", "end_date", "gross_pay", "total_deduction", "net_pay", "currency"],
-		order_by="start_date desc",
-		limit=36,
-	)
+	payslips = payroll.payslips(employee)
 	changes = frappe.get_all(
 		"Staff Detail Change",
 		filters={"employee": employee},
@@ -104,7 +98,7 @@ def overview() -> dict:
 		"balances": leave.balances(employee),
 		"leave_types": [t for t in leave.TYPES if leave.applies_to(employee, t)],
 		"applications": [_application(a) for a in sorted(applications + cancelled, key=lambda a: str(a.from_date), reverse=True)],
-		"payslips": [{**p, "start_date": str(p.start_date), "end_date": str(p.end_date)} for p in payslips],
+		"payslips": payslips,
 		"changes": [
 			{**c, "changes": json.loads(c.changes or "{}"), "requested_on": str(c.requested_on) if c.requested_on else None, "decided_on": str(c.decided_on) if c.decided_on else None}
 			for c in changes
@@ -157,19 +151,9 @@ def withdraw_change(name: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def payslip(name: str):
-	"""The staff member's own payslip as a PDF"""
+	"""The staff member's own payslip (a line of an approved payroll) as a PDF"""
 	employee = _employee()
-	if frappe.db.get_value("Salary Slip", name, ["employee", "docstatus"]) != (employee, 1):
-		frappe.throw(_("Not your payslip"), frappe.PermissionError)
-	frappe.local.response.filename = f"Payslip {name}.pdf"
-	frappe.local.response.filecontent = _pdf(name)
+	line = payroll.payslip(name, employee)
+	frappe.local.response.filename = f"Payslip {str(line.period)[:7]}.pdf"
+	frappe.local.response.filecontent = payroll.payslip_pdf(line)
 	frappe.local.response.type = "download"
-
-
-def _pdf(name: str) -> bytes:
-	# ownership is checked above; the staff member has no Desk permission on Salary Slip
-	frappe.flags.ignore_print_permissions = True
-	try:
-		return frappe.get_print("Salary Slip", name, as_pdf=True)
-	finally:
-		frappe.flags.ignore_print_permissions = False

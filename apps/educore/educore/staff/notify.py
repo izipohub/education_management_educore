@@ -64,3 +64,37 @@ def change_decided(doc):
 	if doc.decision_note:
 		lines.append(doc.decision_note)
 	_deliver(user, subject, _body(_first(user), lines, "my-hr"), doc)
+
+
+def _month(doc) -> str:
+	return formatdate(doc.period, "MMMM yyyy")
+
+
+def payroll_submitted(doc):
+	"""To everyone who may approve payroll (not the System Manager, not the person who prepared it)"""
+	from educore.access import approvals
+	from educore.staff.payroll import APPROVAL
+
+	roles = [r for r in approvals.holders(APPROVAL) if r != approvals.ALWAYS]
+	users = frappe.get_all(
+		"Has Role", filters={"role": ("in", roles), "parenttype": "User"}, pluck="parent", distinct=True
+	)
+	subject = _("Payroll to approve: {0}").format(_month(doc))
+	for user in users:
+		if user == doc.prepared_by or not frappe.db.get_value("User", user, "enabled"):
+			continue
+		lines = [_("{0} has prepared the payroll for {1}: {2} staff, net pay N${3}.").format(get_fullname(doc.prepared_by), _month(doc), doc.staff_count, frappe.format(doc.total_net, {"fieldtype": "Float", "precision": 2}))]
+		_deliver(user, subject, _body(_first(user), lines, "payroll"), doc)
+
+
+def payroll_decided(doc):
+	approved = doc.status == "Approved"
+	subject = (_("Payroll approved: {0}") if approved else _("Payroll returned: {0}")).format(_month(doc))
+	lines = [
+		_("{0} has approved the payroll for {1}. The payslips are released and the bank payment list is ready.").format(get_fullname(doc.decided_by), _month(doc))
+		if approved
+		else _("{0} has returned the payroll for {1} for correction.").format(get_fullname(doc.decided_by), _month(doc))
+	]
+	if doc.decision_note:
+		lines.append(doc.decision_note)
+	_deliver(doc.prepared_by, subject, _body(_first(doc.prepared_by), lines, "payroll"), doc)

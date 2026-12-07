@@ -75,6 +75,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",
 		("Bursar",),
 	),
+	"payroll": (
+		"Finance", "Payroll", "Approve a month's payroll before payslips are released and staff are paid",
+		("Bursar",),
+	),
 }
 
 #: positions the matrix offers: EduCore's staff roles, not the building blocks every employee has

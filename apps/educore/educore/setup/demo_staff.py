@@ -43,6 +43,17 @@ REPORTS_TO = {
 	"HR Officer": "hr-manager", "Payroll Officer": "hr-manager", "Procurement Officer": "procurement-manager",
 	"Stores Officer": "procurement-manager", "Head of Department": "dean", "Faculty Officer": "dean", "Lecturer": "head-of-department",
 }
+#: position: basic salary a month (N$), for the demo payroll
+SALARIES = {
+	"Vice-Chancellor": 125_000, "Pro-Vice-Chancellor": 98_000, "Campus Director": 78_000, "Dean": 72_000, "Registrar": 68_000,
+	"Bursar": 68_000, "HR Manager": 58_000, "Procurement Manager": 52_000, "Head of Department": 54_000, "Internal Auditor": 48_000,
+	"ICT Administrator": 45_000, "Lecturer": 38_500, "Quality Assurance Officer": 36_000, "Facilities Manager": 34_000,
+	"Examinations Officer": 30_000, "Faculty Officer": 27_500, "Finance Officer": 30_000, "Payroll Officer": 29_000,
+	"HR Officer": 26_000, "Registry Officer": 24_000, "Admissions Officer": 24_000, "Timetable Officer": 24_000,
+	"Student Affairs Officer": 24_000, "Accommodation Officer": 22_000, "Student Fees Officer": 22_000,
+	"Financial Aid Officer": 22_000, "Procurement Officer": 23_000, "Stores Officer": 18_000, "Cashier": 15_500,
+}
+BANKS = ("Bank Windhoek", "First National Bank Namibia", "Standard Bank Namibia", "Nedbank Namibia")
 QUALIFICATIONS = {
 	"Lecturer": [("Master of Science", "University of Namibia", "Post Graduate", 2016), ("Bachelor of Science", "Namibia University of Science and Technology", "Graduate", 2012)],
 	"Head of Department": [("Doctor of Philosophy", "University of Cape Town", "Post Graduate", 2014), ("Master of Science", "University of Namibia", "Post Graduate", 2009)],
@@ -170,6 +181,7 @@ def create() -> int:
 				frappe.db.set_value("Employee", employee, "reports_to", made[manager][0])
 
 	_leave(made)
+	_payroll()
 	return len(made)
 
 
@@ -197,3 +209,34 @@ def _leave(made: dict):
 		frappe.set_user("lecturer.math.whk" + D)
 		details.request(maths, details.BANK, {"bank_name": "First National Bank Namibia", "bank_ac_no": "62123456789"}, (letter, "bank-letter.pdf"))
 		frappe.set_user("Administrator")
+
+
+def _payroll():
+	"""Salaries and bank accounts for everyone, Finance's confirmation of the tax tables, and October and November
+	2026 paid (the Payroll Officer prepared them, the Bursar approved them); December is the Payroll Officer's to do"""
+	from educore.staff import payroll
+
+	frappe.set_user("Administrator")
+	for n, e in enumerate(frappe.get_all("Employee", filters={"status": "Active"}, fields=["name", "designation", "bank_ac_no"], order_by="name")):
+		if not e.bank_ac_no:
+			frappe.db.set_value("Employee", e.name, {"bank_name": BANKS[n % len(BANKS)], "bank_ac_no": f"8{n:03d}{(n * 7919) % 1_000_000:06d}"})
+		if not frappe.db.exists("Staff Salary", {"employee": e.name}):
+			basic = SALARIES.get(e.designation, 24_000)
+			frappe.get_doc(
+				{
+					"doctype": "Staff Salary", "employee": e.name, "from_date": "2026-03-01", "basic": basic,
+					"housing_allowance": round(basic * 0.12, -2), "transport_allowance": 1_500, "pension_member": 1,
+				}
+			).insert(ignore_permissions=True)
+	if not payroll.confirmed():
+		frappe.set_user("bursar" + D)
+		payroll.confirm_settings()
+	for month in ("2026-10-01", "2026-11-01"):
+		if frappe.db.exists("Payroll Run", payroll.run_name(month)):
+			continue
+		frappe.set_user("payroll-officer" + D)
+		run = payroll.prepare(month)
+		payroll.submit(run.name)
+		frappe.set_user("bursar" + D)
+		payroll.decide(run.name, True)
+	frappe.set_user("Administrator")
