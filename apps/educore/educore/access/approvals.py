@@ -167,7 +167,10 @@ def set_holders(key: str, roles: list[str]):
 def after_save():
 	# the cached matrix is otherwise refreshed only once the request commits
 	frappe.clear_document_cache("Approval Matrix", "Approval Matrix")
-	# the admission decisions run through a Frappe Workflow: its transitions follow the matrix
+	# the admission decisions run through a Frappe Workflow: its transitions follow the matrix. While the app
+	# installs, Frappe saves this empty single before the roles exist; install and migrate sync the workflow anyway.
+	if frappe.flags.in_install or not frappe.db.exists("Workflow", "EduCore Admission Decision"):
+		return
 	from educore.setup import workflows
 
 	workflows.sync()
