@@ -40,8 +40,9 @@ watch(year, (y, before) => {
   if (before !== undefined && y !== page.value?.academic_year) void load();
 });
 
-const isPlan = (r: SheetRow) => r.status === "Draft" && r.plan_status === "Proposed";
-const isMarks = (r: SheetRow) => r.status === "Submitted";
+// a class the user teaches is left to another approver: nobody approves their own work
+const isPlan = (r: SheetRow) => r.status === "Draft" && r.plan_status === "Proposed" && !r.teaching;
+const isMarks = (r: SheetRow) => r.status === "Submitted" && !r.teaching;
 const waiting = computed(() => {
   const q = search.value.trim().toLowerCase();
   return (page.value?.rows ?? []).filter((r) => (isPlan(r) || isMarks(r)) && (!q || `${r.code} ${r.course} ${r.lecturers.join(" ")}`.toLowerCase().includes(q)));

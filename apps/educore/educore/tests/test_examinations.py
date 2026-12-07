@@ -10,7 +10,9 @@ from educore.api.v1 import examinations as api
 
 CLASS = "CMP1511 WHK 2026"
 LECTURER = "lecturer.comp.whk@educore.localhost"
-HOD = "hod-lecturer.comp@educore.localhost"
+HOD = "hod-lecturer.comp@educore.localhost"  # co-teaches CLASS: may not moderate it
+#: the faculty's dean moderates the classes the head of department teaches
+MODERATOR = "dean.fst@educore.localhost"
 EXAMS = "examinations-officer.whk@educore.localhost"
 
 
@@ -58,7 +60,14 @@ class TestExaminations(IntegrationTestCase):
 		self.assertEqual(api.submit(CLASS)["status"], "Submitted")
 		self.assertRaises(frappe.ValidationError, api.save_marks, CLASS, self._marks(10, 10))  # locked once submitted
 
-		_as(HOD)
+		_as(HOD)  # nobody moderates their own work
+		self.assertFalse(api.sheet(CLASS)["can_moderate"])
+		self.assertTrue(next(r for r in api.sheets()["rows"] if r["group"] == CLASS)["teaching"])
+		self.assertRaises(frappe.PermissionError, api.moderate, CLASS)
+		self.assertRaises(frappe.PermissionError, api.return_sheet, CLASS, "Check")
+
+		_as(MODERATOR)
+		self.assertTrue(api.sheet(CLASS)["can_moderate"])
 		self.assertRaises(frappe.ValidationError, api.moderate, CLASS, [{"student": "x", "ca_mark": 1}], "")  # a change needs a reason
 		self.assertEqual(api.moderate(CLASS)["status"], "Moderated")
 
@@ -86,7 +95,7 @@ class TestExaminations(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, api.moderate, CLASS)  # the department moderates
 		_as("head-of-department.nurs@educore.localhost")
 		self.assertRaises(frappe.PermissionError, api.moderate, CLASS)  # another department
-		_as(HOD)
+		_as(MODERATOR)
 		api.return_sheet(CLASS, "Check the examination marks")
 		_as(LECTURER)
 		sheet = api.my_sheet(CLASS)
@@ -104,7 +113,7 @@ class TestExaminations(IntegrationTestCase):
 		_as(LECTURER)
 		api.save_marks(CLASS, self._marks(42, 20))
 		api.submit(CLASS)
-		_as(HOD)
+		_as(MODERATOR)
 		api.moderate(CLASS)
 		_as(EXAMS)
 		api.approve(CLASS, "Board")
@@ -119,7 +128,7 @@ class TestExaminations(IntegrationTestCase):
 		_as(LECTURER)
 		api.save_marks(CLASS, self._marks(50, 42))  # final 46: supplementary
 		api.submit(CLASS)
-		_as(HOD)
+		_as(MODERATOR)
 		api.moderate(CLASS)
 		_as(EXAMS)
 		api.approve(CLASS, "Board")
@@ -158,7 +167,7 @@ class TestExaminations(IntegrationTestCase):
 		sheet = api.my_sheet(CLASS)
 		api.save_marks(CLASS, [{"student": e["student"], "ca_mark": 70, "absent": 1} for e in sheet["entries"]])
 		api.submit(CLASS)
-		_as(HOD)
+		_as(MODERATOR)
 		api.moderate(CLASS)
 		_as(EXAMS)
 		api.approve(CLASS, "Board")
@@ -182,7 +191,7 @@ class TestExaminations(IntegrationTestCase):
 		_as(LECTURER)
 		api.save_marks(CLASS, self._marks(70, 70))
 		api.submit(CLASS)
-		_as(HOD)
+		_as(MODERATOR)
 		api.moderate(CLASS)
 		_as(EXAMS)
 		api.approve(CLASS, "Board")

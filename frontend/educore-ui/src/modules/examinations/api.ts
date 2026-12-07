@@ -81,6 +81,8 @@ export interface Sheet {
   can_grant_special?: boolean;
   can_edit?: boolean;
   can_moderate?: boolean;
+  /** the user teaches this class: another moderator moderates it */
+  teaching?: boolean;
   can_approve?: boolean;
   can_publish?: boolean;
   /** the assessment plan: approved or returned by the department while the marks are with the lecturer */
@@ -160,6 +162,8 @@ export interface SheetRow {
   plan_status: PlanStatus | null;
   pass_rate: number | null;
   supp_status: "Open" | "Submitted" | "Published" | null;
+  /** the user teaches it: they neither approve its plan nor moderate its marks */
+  teaching: boolean;
 }
 
 export interface SheetsPage {

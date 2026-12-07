@@ -372,6 +372,10 @@ def sheets(academic_year: str | None = None) -> dict:
 		s.student_group: s
 		for s in frappe.get_all("Mark Sheet", filters={"student_group": ("in", [g.name for g in groups] or [""])}, fields=["name", "student_group", "status"])
 	}
+	mine = set(_instructors())
+	taught = set(
+		frappe.get_all("Student Group Instructor", filters={"parent": ("in", [g.name for g in groups] or [""]), "instructor": ("in", list(mine) or [""])}, pluck="parent")
+	)
 	rows = []
 	for g in groups:
 		sheet = by_group.get(g.name)
@@ -387,6 +391,8 @@ def sheets(academic_year: str | None = None) -> dict:
 			"plan_status": frappe.db.get_value("Mark Sheet", sheet.name, "plan_status") or None if sheet else None,
 			"pass_rate": summary["pass_rate"] if summary else None,
 			"supp_status": frappe.db.get_value("Mark Sheet", sheet.name, "supp_status") if sheet else None,
+			# the user teaches it: they do not approve its plan or moderate its marks
+			"teaching": g.name in taught,
 		})
 	return {
 		"academic_year": academic_year,
@@ -404,11 +410,14 @@ def sheet(group: str) -> dict:
 		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
 	doc = _sheet(group)
 	status = doc.status if doc else None
+	teaching = _teaches(group)
 	return {
 		**_out(doc, group),
-		"can_moderate": approvals.can(MODERATION) and status == "Submitted",
+		"can_moderate": approvals.can(MODERATION) and status == "Submitted" and not teaching,
+		# a moderator who teaches the class is told another moderates it
+		"teaching": teaching,
 		# the assessment plan: approved or returned by the department while the marks are with the lecturer
-		"can_approve_plan": approvals.can(PLAN) and status == "Draft" and doc.plan_status == gradebook.PROPOSED and not _teaches(group),
+		"can_approve_plan": approvals.can(PLAN) and status == "Draft" and doc.plan_status == gradebook.PROPOSED and not teaching,
 		"can_return_plan": approvals.can(PLAN) and status == "Draft" and bool(doc.plan_status),
 		"can_approve": approvals.can(MARKS) and status == "Moderated",
 		"can_publish": approvals.can(RESULTS) and status == "Approved",
@@ -418,6 +427,12 @@ def sheet(group: str) -> dict:
 
 
 # --- moderation, approval, publication ----------------------------------------------------------------
+
+
+def _not_own(group: str):
+	"""Nobody moderates their own work: a moderator who teaches the class leaves it to another"""
+	if _teaches(group):
+		frappe.throw(_("You teach this class: another moderator moderates its marks"), frappe.PermissionError)
 
 
 def _staff_sheet(group: str, roles, status: str):
@@ -466,6 +481,7 @@ def return_plan(group: str, note: str) -> dict:
 def moderate(group: str, entries: list | str | None = None, note: str | None = None) -> dict:
 	"""The department's moderation: marks adjusted (with the reason), then moderated"""
 	doc = _staff_sheet(group, approvals.holders(MODERATION), "Submitted")
+	_not_own(group)
 	if entries:
 		if not (note or "").strip():
 			frappe.throw(_("Give the reason for changing marks"))
@@ -484,6 +500,7 @@ def return_sheet(group: str, note: str) -> dict:
 	doc = _sheet(group)
 	if doc and doc.status == "Submitted" and approvals.can(MODERATION):
 		doc = _staff_sheet(group, approvals.holders(MODERATION), "Submitted")
+		_not_own(group)
 		doc.status = "Draft"
 	elif doc and doc.status == "Moderated" and approvals.can(MARKS):
 		doc = _staff_sheet(group, approvals.holders(MARKS), "Moderated")

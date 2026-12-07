@@ -5,6 +5,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { useSession } from "@/core/auth/session";
 import { formatDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
@@ -121,6 +122,9 @@ const subtitle = computed(() => {
   return s ? [s.course, s.campus?.replace(" Campus", ""), s.academic_year, s.lecturers.join(", ")].filter(Boolean).join(" · ") : "";
 });
 const counts = computed(() => sheet.value?.summary?.counts);
+const session = useSession();
+/** a moderator who teaches the class: nobody moderates their own work */
+const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.status === "Submitted" && session.holds("moderation")));
 </script>
 
 <template>
@@ -138,6 +142,8 @@ const counts = computed(() => sheet.value?.summary?.counts);
       <EcButton v-else-if="sheet.can_publish" label="Publish results" variant="primary" :loading="busy" @click="run(() => publish([group]), 'Results published')" />
       <EcButton v-else-if="sheet.can_publish_supp" label="Publish supplementary results" variant="primary" :disabled="busy" @click="(publishingSupp = true), (suppBoard = '')" />
     </template>
+
+    <p v-if="ownWork" class="own-work ec-muted">You teach this class, so another moderator in the department or faculty moderates its marks.</p>
 
     <EcPanel v-if="sheet && sheet.assessments.length" title="Assessment plan" flush>
       <template #note>
@@ -320,6 +326,11 @@ const counts = computed(() => sheet.value?.summary?.counts);
 </template>
 
 <style scoped>
+.own-work {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
 .plan-head {
   display: inline-flex;
   align-items: center;

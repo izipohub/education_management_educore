@@ -6,7 +6,7 @@ each process was built. The System Manager always holds every approval.
 
 What the matrix does not change (fixed in each process, whoever holds the approval):
 - nobody approves their own request: a waiver they asked for, a curriculum version they prepared, an
-  application they captured, the assessment plan of a class they teach;
+  application they captured, the assessment plan or the marks of a class they teach;
 - campus and faculty scope: an approver only sees and decides the records of their campus or faculty.
 """
 

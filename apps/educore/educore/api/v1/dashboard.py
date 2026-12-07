@@ -342,9 +342,9 @@ def _approval_work(mine: list[str]) -> list:
 			_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum")
 		],
 		"assessment_plan": lambda: [
-			_item(_("Assessment plans to approve"), count(sheets(), lambda r: r["status"] == "Draft" and r["plan_status"] == "Proposed"), "/approvals")
+			_item(_("Assessment plans to approve"), count(sheets(), lambda r: r["status"] == "Draft" and r["plan_status"] == "Proposed" and not r["teaching"]), "/approvals")
 		],
-		"moderation": lambda: [_item(_("Marks to moderate"), count(sheets(), lambda r: r["status"] == "Submitted"), "/approvals")],
+		"moderation": lambda: [_item(_("Marks to moderate"), count(sheets(), lambda r: r["status"] == "Submitted" and not r["teaching"]), "/approvals")],
 		"marks": lambda: [
 			_item(_("Marks to approve"), count(sheets(), lambda r: r["status"] == "Moderated"), "/examinations", {"tab": "Moderated"})
 		],

@@ -18,8 +18,8 @@ test("a lecturer enters a class's marks and sees the results worked out", async 
   // not saved: the demo marks stay as they are
 });
 
-test("the head of department sees marks to moderate", async ({ page }) => {
-  await signIn(page, "hod-lecturer.comp");
+test("the dean moderates the marks of a class the head of department teaches", async ({ page }) => {
+  await signIn(page, "dean.fst");
   await page.getByRole("link", { name: "Examinations" }).click();
   await page.getByRole("tab", { name: /^To moderate/ }).click();
   const row = tableRow(page, "Computer Systems");
@@ -28,6 +28,15 @@ test("the head of department sees marks to moderate", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Moderated" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Return to lecturer" })).toBeVisible();
   await page.screenshot({ path: "e2e/results/marks-moderation.png", fullPage: true });
+});
+
+test("nobody moderates their own work", async ({ page }) => {
+  await signIn(page, "hod-lecturer.comp");
+  await page.getByRole("link", { name: "Examinations" }).click();
+  await page.getByRole("tab", { name: /^To moderate/ }).click();
+  await tableRow(page, "Computer Systems").getByRole("link", { name: /Computer Systems/ }).click();
+  await expect(page.getByText("You teach this class, so another moderator")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Moderated" })).toHaveCount(0);
 });
 
 test("the registrar reads the results and sets the rules", async ({ page }) => {

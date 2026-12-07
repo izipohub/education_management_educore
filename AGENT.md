@@ -1061,7 +1061,8 @@ clear.
     Manager sets the positions on the Approval matrix screen, and an
     approval nobody has set uses its default (the original choice). The
     integrity rules stay in each process and are not configurable:
-    nobody approves their own request, and campus and faculty scope
+    nobody approves their own request or work (no moderating the
+    marks of a class one teaches), and campus and faculty scope
     apply. A new approval is added to `APPROVALS` with its default, and
     its screen gets the approval key in its route and menu entry.
 
