@@ -3,7 +3,9 @@ import {
   Award,
   BadgeCheck,
   Banknote,
+  BookMarked,
   BookOpen,
+  CalendarRange,
   CalendarCog,
   ClipboardCheck,
   Contact,
@@ -41,6 +43,7 @@ import {
   SlidersHorizontal,
   UserCheck,
   UserPlus,
+  UsersRound,
   Users,
 } from "@lucide/vue";
 import Avatar from "primevue/avatar";
@@ -106,7 +109,7 @@ interface NavItem {
   /** a record opened from this item's list keeps it marked (the record's address carries ?from=) */
   from?: string;
 }
-type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Setup";
+type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
 const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner", "System Manager"];
@@ -124,6 +127,9 @@ const NAV: NavItem[] = [
   { label: "Fees", icon: Wallet, to: "/my-studies/fees", roles: STUDENT, section: "Studies" },
   { label: "Requests", icon: Inbox, to: "/my-studies/requests", roles: STUDENT, section: "Studies" },
   { label: "Registration", icon: ClipboardCheck, to: "/registration", roles: STUDENT, section: "Studies" },
+  { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: STUDENT, section: "Studies" },
+  { label: "Policies", icon: BookMarked, to: "/policies", roles: STUDENT, section: "Studies" },
+  { label: "University policies", icon: BookMarked, to: "/policies", roles: ["Applicant"] },
   { label: "My modules", icon: GraduationCap, to: "/my-modules", roles: LECTURER, section: "Teaching" },
   { label: "Attendance", icon: ClipboardList, to: "/attendance", roles: LECTURER, section: "Teaching", from: "my-attendance" },
   { label: "Gradebook", icon: NotebookPen, to: "/gradebook", roles: LECTURER, section: "Teaching", from: "my-gradebook" },
@@ -154,6 +160,9 @@ const NAV: NavItem[] = [
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
+  { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
+  { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },
+  { label: "Policies", icon: BookMarked, to: "/policies", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Fee settings", icon: SlidersHorizontal, to: "/fee-settings", roles: FEE_SETTINGS_ROLES, section: "Setup" },
   { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar", "System Manager"], section: "Setup" },
   { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar", "System Manager"], section: "Setup" },

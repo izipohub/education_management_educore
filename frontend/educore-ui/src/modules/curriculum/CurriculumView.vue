@@ -5,6 +5,7 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
+import Select from "primevue/select";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
@@ -13,6 +14,7 @@ import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
+import { committeeNames } from "@/modules/institution/committees";
 import { type CurriculumSettings, type ProgrammeRow, getSettings, listProgrammes, saveSettings } from "./api";
 
 /** The programmes whose curriculum this user may lay out; a row opens the programme's curriculum */
@@ -37,8 +39,10 @@ const rules = ref<CurriculumSettings | null>(null);
 const editingRules = ref(false);
 const savingRules = ref(false);
 const form = ref({ needs_senate_approval: true, approving_body: "" });
-function openRules() {
+const committees = ref<string[]>([]);
+async function openRules() {
   if (!rules.value) return;
+  if (!committees.value.length) committees.value = await committeeNames().catch(() => []);
   form.value = { needs_senate_approval: rules.value.needs_senate_approval, approving_body: rules.value.approving_body };
   editingRules.value = true;
 }
@@ -121,11 +125,11 @@ const columns: Column[] = [
     </div>
     <p class="ec-muted hint">The Dean recommends it; it takes effect once the Registrar records the resolution. Otherwise the Dean's approval is final.</p>
     <EcField label="Approving body" for="rule-body">
-      <InputText id="rule-body" v-model="form.approving_body" placeholder="Senate" fluid />
+      <Select v-model="form.approving_body" input-id="rule-body" :options="committees" filter placeholder="Choose the committee" empty-message="The Registrar adds committees under Committees" fluid />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editingRules = false" />
-      <EcButton label="Save" variant="primary" :disabled="!form.approving_body.trim()" :loading="savingRules" @click="storeRules" />
+      <EcButton label="Save" variant="primary" :disabled="!form.approving_body" :loading="savingRules" @click="storeRules" />
     </template>
   </EcModal>
 </template>

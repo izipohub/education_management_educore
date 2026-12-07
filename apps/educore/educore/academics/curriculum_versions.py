@@ -373,6 +373,14 @@ def record_senate(version: str, reference: str, on: str):
 		frappe.throw(_("Give the date of the resolution (not in the future)"))
 	if doc.first_intake:
 		_check_intake(doc.programme, doc.first_intake)
+	from educore.institution import committees
+
+	# the resolution in the approving committee's register (the one its secretary recorded already, if so)
+	body = committees.ensure(approving_body(), "Senate")
+	programme_code = frappe.db.get_value("Program", doc.programme, "educore_programme_code") or doc.programme
+	committees.resolution(
+		body, reference, on, _("{0}: curriculum version {1} approved").format(programme_code, doc.version_no), "Curriculum Version", doc.name
+	)
 	doc.senate_reference = reference.strip()
 	doc.senate_date = on
 	_take_effect(doc)

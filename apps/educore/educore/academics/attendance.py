@@ -12,7 +12,8 @@ Student Attendance (Present, Absent, Leave: shown as Excused), so Education's ow
   left out of both. Below the university's minimum (Examination Settings, min_attendance; 0: none) a student is
   flagged to the lecturer, the department and the student.
 - Education refuses attendance whenever the company has no holiday list (ERPNext's default holiday list, which HR
-  keeps). EduCore takes attendance without one, and still refuses a holiday on the list when there is one.
+  keeps). EduCore takes attendance without one, and still refuses a holiday on the list when there is one, and a
+  day the university calendar marks as having no classes (educore.institution.calendar).
 """
 
 import frappe
@@ -34,6 +35,11 @@ class StudentAttendance(_Education):
 		holidays = frappe.get_cached_value("Company", company, "default_holiday_list") if company else None
 		if holidays and is_holiday(holidays, self.date):
 			frappe.throw(_("{0} is a holiday: no class attendance").format(formatdate(self.date)))
+		from educore.institution.calendar import no_classes_on
+
+		closed = no_classes_on(self.date)
+		if closed:
+			frappe.throw(_("{0}: no classes ({1} on the university calendar)").format(formatdate(self.date), closed))
 
 
 def minimum() -> float:

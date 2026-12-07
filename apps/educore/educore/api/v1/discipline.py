@@ -205,6 +205,8 @@ def save_rules(appeal_days: int | str, appeal_body: str | None = None) -> dict:
 	if appeal_body is not None:
 		if not appeal_body.strip():
 			frappe.throw(_("Say who decides appeals"))
+		if not frappe.db.exists("Committee", appeal_body.strip()):
+			frappe.throw(_("Choose the committee from the list; the Registrar adds committees under Committees"))
 		frappe.db.set_single_value("Discipline Settings", "appeal_body", appeal_body.strip())
 	return cases()
 

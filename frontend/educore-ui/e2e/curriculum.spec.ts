@@ -71,7 +71,8 @@ test("the registrar keeps how a new version is approved", async ({ page }) => {
   await page.getByRole("button", { name: "Rules" }).click();
   const dialog = page.getByRole("dialog", { name: "Curriculum rules" });
   await expect(dialog.getByRole("checkbox", { name: /approving body's resolution/ })).toBeChecked();
-  await expect(dialog.getByRole("textbox", { name: "Approving body" })).toHaveValue("Senate");
+  // one of the university's committees
+  await expect(dialog.getByRole("combobox", { name: "Senate" })).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 

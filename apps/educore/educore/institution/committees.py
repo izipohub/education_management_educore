@@ -1,0 +1,131 @@
+"""The university's committees: Council, Senate and its committees, faculty boards, examination and appeals
+committees, each with its members for a term, its meetings and its resolutions.
+
+The Registrar's office sets up the committees and their members; each committee's secretary (a member with the
+Secretary role, now in office) records its meetings and resolutions. Other records cite a resolution instead of a
+typed reference: a curriculum version the Senate approved (educore.academics.curriculum_versions), an appeal the
+appeals committee decided (educore.academics.discipline), a policy version approved (educore.institution.policies).
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import getdate, nowdate
+
+KEEP_ROLES = ("Registrar", "System Manager")
+CHAIR, SECRETARY = "Chair", "Secretary"
+SCHEDULED, HELD, CANCELLED = "Scheduled", "Held", "Cancelled"
+
+#: the committees every university has; the Senate approves curricula, the appeals committee decides appeals
+DEFAULT_COMMITTEES = (
+	("Council", "Council", "The governing body of the university"),
+	("Senate", "Senate", "The highest academic body: approves programmes, curricula, academic policies and graduations"),
+	(
+		"Senate Disciplinary Appeals Committee",
+		"Appeals",
+		"Hears students' appeals against disciplinary decisions and upholds, changes or overturns them",
+	),
+)
+
+
+def ensure_defaults():
+	for name, kind, terms in DEFAULT_COMMITTEES:
+		ensure(name, kind, terms)
+
+
+def ensure(name: str, kind: str = "Other", terms: str | None = None) -> str:
+	"""The committee, set up if missing"""
+	if not frappe.db.exists("Committee", name):
+		frappe.get_doc({"doctype": "Committee", "committee_name": name, "kind": kind, "terms_of_reference": terms}).insert(
+			ignore_permissions=True
+		)
+	return name
+
+
+def validate_committee(doc):
+	doc.committee_name = (doc.committee_name or "").strip()
+	if doc.faculty and frappe.db.get_value("Department", doc.faculty, "educore_unit_type") not in ("Faculty", "School"):
+		frappe.throw(_("{0} is not a faculty").format(doc.faculty))
+	users = set()
+	for m in doc.members:
+		m.member_name = (m.member_name or "").strip()
+		if not m.member_name and m.user:
+			m.member_name = frappe.db.get_value("User", m.user, "full_name") or m.user
+		if not m.member_name:
+			frappe.throw(_("Give each member's name"))
+		if m.from_date and m.until and getdate(m.until) < getdate(m.from_date):
+			frappe.throw(_("{0}: the term ends before it starts").format(m.member_name))
+		if m.user:
+			if m.user in users:
+				frappe.throw(_("{0} is listed twice").format(m.member_name))
+			users.add(m.user)
+	for role in (CHAIR, SECRETARY):
+		if len([m for m in doc.members if m.role == role and in_office(m)]) > 1:
+			frappe.throw(_("A committee has one {0} at a time").format(_(role).lower()))
+
+
+def in_office(member, on=None) -> bool:
+	on = getdate(on or nowdate())
+	return (not member.from_date or getdate(member.from_date) <= on) and (not member.until or getdate(member.until) >= on)
+
+
+def members(committee: str, on=None) -> list:
+	return [m for m in frappe.get_cached_doc("Committee", committee).members if in_office(m, on)]
+
+
+def is_secretary(committee: str, user: str | None = None) -> bool:
+	user = user or frappe.session.user
+	return any(m.user == user and m.role == SECRETARY for m in members(committee))
+
+
+def can_keep() -> bool:
+	return bool(set(frappe.get_roles()) & set(KEEP_ROLES))
+
+
+def can_record(committee: str) -> bool:
+	"""The Registrar's office, or the committee's own secretary"""
+	return can_keep() or is_secretary(committee)
+
+
+def secretary_of() -> list[str]:
+	"""The committees the signed-in person is secretary of"""
+	user = frappe.session.user
+	rows = frappe.get_all("Committee Member", filters={"user": user, "role": SECRETARY, "parenttype": "Committee"}, fields=["parent", "from_date", "until"])
+	return sorted({r.parent for r in rows if in_office(r)})
+
+
+def resolution(
+	committee: str, reference: str, on, title: str, doctype: str | None = None, name: str | None = None, decision: str | None = None
+) -> str:
+	"""The committee's resolution with this reference: recorded now, or the one its secretary recorded already
+	(then it is tied to the record it decided, if it was not yet)"""
+	reference = (reference or "").strip()
+	if not reference:
+		frappe.throw(_("Give the reference of the resolution"))
+	if not committee or not frappe.db.exists("Committee", committee):
+		frappe.throw(_("{0} is not one of the university's committees; the Registrar adds it under Committees").format(committee or "?"))
+	if not on or getdate(on) > getdate(nowdate()):
+		frappe.throw(_("Give the date of the resolution (not in the future)"))
+	existing = frappe.db.get_value("Committee Resolution", {"reference": reference}, ["name", "committee", "reference_name"], as_dict=True)
+	if existing:
+		if existing.committee != committee:
+			frappe.throw(_("{0} is a resolution of {1}, not of {2}").format(reference, existing.committee, committee))
+		if doctype and name and existing.reference_name and existing.reference_name != name:
+			frappe.throw(_("Resolution {0} is about {1} already").format(reference, existing.reference_name))
+		if doctype and name and not existing.reference_name:
+			frappe.db.set_value("Committee Resolution", existing.name, {"reference_doctype": doctype, "reference_name": name})
+		return existing.name
+	doc = frappe.get_doc(
+		{
+			"doctype": "Committee Resolution",
+			"committee": committee,
+			"reference": reference,
+			"resolved_on": on,
+			"title": title,
+			"decision": decision,
+			"reference_doctype": doctype,
+			"reference_name": name,
+			"meeting": frappe.db.get_value("Committee Meeting", {"committee": committee, "meeting_date": on, "status": ("!=", CANCELLED)}),
+			"recorded_by": frappe.session.user,
+		}
+	).insert(ignore_permissions=True)
+	return doc.name

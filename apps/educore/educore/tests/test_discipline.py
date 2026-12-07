@@ -107,8 +107,14 @@ class TestDiscipline(IntegrationTestCase):
 		frappe.set_user(STUDENT)
 		api.appeal(name, "The computer was already broken")
 		frappe.set_user(REGISTRAR)
-		case = api.decide_appeal(name, d.CHANGED, "Partly broken already: a warning", d.WARNING, body="Vice-Chancellor", reference="VC 2026/3")
+		# only one of the university's committees decides an appeal
+		self.assertRaises(frappe.ValidationError, api.decide_appeal, name, d.CHANGED, "A warning", d.WARNING, body="Vice-Chancellor", reference="VC 2026/3")
+		case = api.decide_appeal(name, d.CHANGED, "Partly broken already: a warning", d.WARNING, body="Senate", reference="SEN/2026/31")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "docstatus"), 2)
+		# in the committee's register, without the student's name
+		resolution = frappe.db.get_value("Committee Resolution", {"reference": "SEN/2026/31"}, ["committee", "reference_name", "title"], as_dict=True)
+		self.assertEqual((resolution.committee, resolution.reference_name), ("Senate", name))
+		self.assertNotIn(case["student_name"], resolution.title)
 		self.assertEqual(case["sanction"], d.WARNING)
 
 	def test_a_case_with_nothing_to_answer_is_dismissed_quietly(self):

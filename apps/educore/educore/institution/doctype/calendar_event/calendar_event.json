@@ -1,0 +1,102 @@
+{
+ "creation": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-07 09:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "index_web_pages_for_search": 0,
+ "sort_field": "starts_on",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Calendar Event",
+ "description": "A date on the university calendar (holiday, graduation, orientation...), kept by the Registrar. Semesters, registration and examinations come from their own records (educore.institution.calendar).",
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "reqd": 1,
+   "default": "Other",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Holiday\nTeaching\nRegistration\nExaminations\nGraduation\nMeeting\nOther"
+  },
+  {
+   "fieldname": "starts_on",
+   "fieldtype": "Date",
+   "label": "Starts On",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ends_on",
+   "fieldtype": "Date",
+   "label": "Ends On"
+  },
+  {
+   "fieldname": "column_flags",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "no_classes",
+   "fieldtype": "Check",
+   "label": "No Classes",
+   "description": "No class attendance is taken on these days"
+  },
+  {
+   "fieldname": "for_students",
+   "fieldtype": "Check",
+   "label": "Shown To Students",
+   "default": "1"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "autoname": "format:CAL-{YYYY}-{#####}",
+ "title_field": "title",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "University Staff",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

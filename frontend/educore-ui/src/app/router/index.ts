@@ -401,6 +401,38 @@ export const router = createRouter({
           meta: { title: "Accreditation", roles: ACCREDITATION_ROLES },
         },
         {
+          path: "calendar",
+          name: "calendar",
+          component: () => import("@/modules/institution/CalendarView.vue"),
+          meta: { title: "Calendar", roles: ["University Staff", "System Manager", "Student"] },
+        },
+        {
+          path: "committees",
+          name: "committees",
+          component: () => import("@/modules/institution/CommitteesView.vue"),
+          meta: { title: "Committees", roles: ["University Staff", "System Manager"] },
+        },
+        {
+          path: "committees/:name",
+          name: "committee",
+          component: () => import("@/modules/institution/CommitteePage.vue"),
+          props: true,
+          meta: { title: "Committees", roles: ["University Staff", "System Manager"] },
+        },
+        {
+          path: "policies",
+          name: "policies",
+          component: () => import("@/modules/institution/PoliciesView.vue"),
+          meta: { title: "Policies", roles: ["University Staff", "System Manager", "Student", "Applicant"] },
+        },
+        {
+          path: "policies/:name",
+          name: "policy",
+          component: () => import("@/modules/institution/PolicyPage.vue"),
+          props: true,
+          meta: { title: "Policies", roles: ["University Staff", "System Manager", "Student", "Applicant"] },
+        },
+        {
           path: "student-payments",
           name: "student-payments",
           component: () => import("@/modules/finance/StudentPaymentsView.vue"),

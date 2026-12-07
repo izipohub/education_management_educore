@@ -6,6 +6,7 @@ from educore.academics import results as exam_results
 from educore.academics import accreditation, assessment_types, curriculum_versions, discipline, service_requests, workload
 from educore.access import desk, roles
 from educore.admissions import pathways
+from educore.institution import committees, policies
 from educore.registration import rules as registration
 from educore.setup import custom_fields, permissions, workflows
 
@@ -23,7 +24,12 @@ def after_migrate():
 	assessment_types.ensure_defaults()
 	service_requests.ensure_defaults()
 	discipline.ensure_defaults()
+	committees.ensure_defaults()
+	policies.ensure_defaults()
 	curriculum_versions.ensure_defaults()
+	# the committees the rules name (renamed by a university: theirs)
+	committees.ensure(curriculum_versions.approving_body(), "Senate")
+	committees.ensure(discipline.appeal_body(), "Appeals")
 	curriculum_versions.ensure_versions()
 	accreditation.ensure_defaults()
 	_fee_setup()

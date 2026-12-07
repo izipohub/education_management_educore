@@ -84,6 +84,8 @@ class TestCurriculum(IntegrationTestCase):
 		data = curriculum.record_senate(data["version"]["name"], "SEN/2026/14", "2026-11-20")
 		self.assertEqual(data["version"]["status"], versions.APPROVED)
 		self.assertEqual(data["version"]["senate_reference"], "SEN/2026/14")
+		# in the Senate's register of resolutions
+		self.assertEqual(frappe.db.get_value("Committee Resolution", {"reference": "SEN/2026/14"}, "reference_name"), data["version"]["name"])
 		# new intakes follow it, and Education's own Program Course table with them
 		self.assertEqual(rules.semesters(PROGRAMME)["Calculus I"], "Semester 2")
 		program_course = next(r for r in frappe.get_doc("Program", PROGRAMME).courses if r.course == "Calculus I")
@@ -191,7 +193,8 @@ class TestCurriculum(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, curriculum.save_settings, False, "Senate")
 		frappe.set_user(REGISTRAR)
 		self.assertRaises(frappe.ValidationError, curriculum.save_settings, False, " ")
-		curriculum.save_settings(False, "Academic Board")
+		self.assertRaises(frappe.ValidationError, curriculum.save_settings, False, "Academic Board")  # not a committee
+		curriculum.save_settings(False, "Senate")
 		frappe.set_user(OFFICER)
 		data = self._draft()
 		frappe.set_user(DEAN)

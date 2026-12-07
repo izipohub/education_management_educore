@@ -223,6 +223,10 @@ def decide_appeal(
 	note = _note(note, _("Give the reasons"))
 	body = _note(body or appeal_body(), _("Say who decided the appeal"))
 	reference = _note(reference, _("Give the reference of the appeal decision (the minute or resolution)"))
+	from educore.institution import committees
+
+	if not frappe.db.exists("Committee", body):
+		frappe.throw(_("{0} is not one of the university's committees; the Registrar adds it under Committees").format(body))
 	if outcome == CHANGED:
 		if sanction not in SANCTIONS:
 			frappe.throw(_("Choose the new sanction"))
@@ -238,6 +242,8 @@ def decide_appeal(
 			"fine_invoice": None,
 		}
 		doc.update(changed)
+	# in the committee's register, without the student's name (the case is confidential)
+	committees.resolution(body, reference, nowdate(), _("Appeal in disciplinary case {0}: {1}").format(doc.name, _(outcome).lower()), "Disciplinary Case", doc.name)
 	doc.update({"status": CLOSED, "appeal_outcome": outcome, "appeal_note": note, "appeal_body": body, "appeal_reference": reference, "appeal_decided_by": frappe.session.user, "appeal_decided_on": nowdate()})
 	doc.save(ignore_permissions=True)
 	if doc.sanction == FINE and outcome == CHANGED:

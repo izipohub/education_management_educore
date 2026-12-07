@@ -230,6 +230,9 @@ def create():
 
 	create_registration()
 	print("2027 registration period open; see educore.setup.demo_registration")
+	from educore.setup import demo_institution
+
+	print(f"{demo_institution.create()} policies in the register; calendar and committees set up")
 	frappe.db.commit()
 	print(
 		f"{enrolled} students enrolled for 2026; for 2027: {len(APPLICANTS)} applications pending, "

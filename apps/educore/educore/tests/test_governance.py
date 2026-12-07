@@ -1,0 +1,200 @@
+"""The university calendar, committees and policy register (educore.institution; educore.api.v1.calendar,
+committees and policies)"""
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from educore.api.v1 import calendar, committees, policies
+from educore.institution import calendar as cal
+from educore.institution import committees as com
+from educore.institution import policies as pol
+
+D = "@educore.localhost"
+REGISTRAR = "registrar" + D
+QA = "quality-assurance-officer" + D
+LECTURER = "lecturer.comp.whk" + D
+STUDENT = "student1.whk" + D
+SECRETARY = "faculty-officer.fst.whk" + D
+BOARD = "Faculty Board of Science and Technology"
+
+
+class TestInstitution(IntegrationTestCase):
+	def setUp(self):
+		if not frappe.db.exists("Committee", BOARD) or not frappe.db.exists("User", STUDENT):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("institution_test")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="institution_test")
+		for name in frappe.get_all("Committee", pluck="name"):
+			frappe.clear_document_cache("Committee", name)
+
+	# --- the calendar ------------------------------------------------------------------------------
+
+	def test_everyone_reads_the_calendar_with_its_own_dates(self):
+		frappe.set_user(STUDENT)
+		data = calendar.year("2027")
+		categories = {d["category"] for d in data["dates"]}
+		self.assertIn(cal.HOLIDAY, categories)
+		self.assertIn(cal.TEACHING, categories)  # the semesters
+		self.assertIn(cal.REGISTRATION, categories)  # the 2027 registration period
+		# no committee meetings or staff-only dates for students
+		self.assertNotIn(cal.MEETING, categories)
+		self.assertNotIn("Staff development day", {d["title"] for d in data["dates"]})
+		self.assertFalse(data["can_edit"])
+		frappe.set_user(LECTURER)
+		data = calendar.year("2027")
+		self.assertIn(cal.MEETING, {d["category"] for d in data["dates"]})
+		self.assertIn("Staff development day", {d["title"] for d in data["dates"]})
+
+	def test_the_registrar_keeps_the_dates(self):
+		frappe.set_user(LECTURER)
+		self.assertRaises(frappe.PermissionError, calendar.save_date, "2027", title="Open day", category="Other", starts_on="2027-05-15")
+		frappe.set_user(REGISTRAR)
+		data = calendar.save_date("2027", title="Open day", category="Other", starts_on="2027-05-15", for_students=True)
+		row = next(d for d in data["dates"] if d["title"] == "Open day")
+		self.assertRaises(frappe.ValidationError, calendar.save_date, "2027", name=row["name"], ends_on="2027-05-01")
+		data = calendar.delete_date("2027", row["name"])
+		self.assertNotIn("Open day", {d["title"] for d in data["dates"]})
+
+	def test_the_registrar_sets_the_year_and_its_semesters(self):
+		frappe.set_user(REGISTRAR)
+		semesters = [
+			{"term_name": "Semester 1", "starts_on": "2028-02-01", "ends_on": "2028-06-30"},
+			{"term_name": "Semester 2", "starts_on": "2028-07-10", "ends_on": "2028-11-30"},
+		]
+		data = calendar.save_year("2028", "2028-02-01", "2028-11-30", semesters)
+		self.assertEqual([s["term_name"] for s in data["semesters"]], ["Semester 1", "Semester 2"])
+		self.assertIn("2028", data["years"])
+		overlapping = [{**semesters[0]}, {**semesters[1], "starts_on": "2028-06-01"}]
+		self.assertRaises(frappe.ValidationError, calendar.save_year, "2028", "2028-02-01", "2028-11-30", overlapping)
+		outside = [{**semesters[0], "starts_on": "2028-01-01"}, semesters[1]]
+		self.assertRaises(frappe.ValidationError, calendar.save_year, "2028", "2028-02-01", "2028-11-30", outside)
+
+	def test_a_day_without_classes_takes_no_attendance(self):
+		frappe.set_user(REGISTRAR)
+		calendar.save_date("2027", title="Founders' Day", category="Other", starts_on="2027-06-11", no_classes=True)
+		self.assertEqual(cal.no_classes_on("2027-06-11"), "Founders' Day")
+		self.assertIsNone(cal.no_classes_on("2027-06-14"))
+		# a holiday never has classes
+		self.assertEqual(cal.no_classes_on("2027-08-26"), "Heroes' Day")
+
+	# --- committees ------------------------------------------------------------------------------------
+
+	def test_staff_read_committees_students_do_not(self):
+		frappe.set_user(LECTURER)
+		rows = committees.committees()["rows"]
+		senate = next(r for r in rows if r["name"] == "Senate")
+		self.assertTrue(senate["chair"] and senate["secretary"])
+		frappe.set_user(STUDENT)
+		self.assertRaises(frappe.PermissionError, committees.committees)
+
+	def test_the_secretary_records_meetings_and_resolutions(self):
+		frappe.set_user(SECRETARY)
+		self.assertIn(BOARD, committees.committees()["secretary_of"])
+		data = committees.committee(BOARD)
+		self.assertTrue(data["can_record"])
+		self.assertFalse(data["can_edit"])
+		data = committees.save_meeting(BOARD, meeting_date="2026-11-05", status="Held", venue="FST Boardroom")
+		meeting = next(m for m in data["meetings"] if m["meeting_date"] == "2026-11-05")
+		self.assertRaises(frappe.ValidationError, committees.save_meeting, BOARD, meeting_date="2099-01-01", status="Held")
+		data = committees.save_resolution(BOARD, "FB-FST/2026/09", "2026-11-05", "New elective in data science recommended", meeting=meeting["name"])
+		self.assertIn("FB-FST/2026/09", [r["reference"] for r in data["resolutions"]])
+		self.assertRaises(frappe.ValidationError, committees.save_resolution, BOARD, "FB-FST/2026/09", "2026-11-05", "Again")
+		# not the Senate's secretary, nor the keeper of committees
+		self.assertRaises(frappe.PermissionError, committees.save_resolution, "Senate", "SEN/2026/99", "2026-11-20", "Not theirs")
+		self.assertRaises(frappe.PermissionError, committees.save_committee, BOARD, kind="Faculty board")
+
+	def test_the_registrar_sets_up_committees_and_members(self):
+		frappe.set_user(REGISTRAR)
+		members = [
+			{"member_name": "", "user": REGISTRAR, "role": "Chair"},
+			{"member_name": "Ms A. Nghidinwa", "role": "Secretary"},
+		]
+		data = committees.save_committee(committee_name="Library Committee", kind="Senate committee", members=members)
+		self.assertEqual(data["members"][0]["role"], "Chair")
+		self.assertTrue(data["members"][0]["member_name"])  # the user's name
+		two_chairs = members + [{"member_name": "Dr B. Haufiku", "role": "Chair"}]
+		self.assertRaises(frappe.ValidationError, committees.save_committee, "Library Committee", kind="Senate committee", members=two_chairs)
+		ended = [{"member_name": "Dr B. Haufiku", "role": "Member", "from_date": "2026-01-01", "until": "2025-01-01"}]
+		self.assertRaises(frappe.ValidationError, committees.save_committee, "Library Committee", kind="Senate committee", members=ended)
+
+	def test_a_resolution_recorded_first_is_cited_later(self):
+		"""The Senate's secretary records the resolution at the meeting; the curriculum step cites the same one"""
+		frappe.set_user(REGISTRAR)
+		committees.save_resolution("Senate", "SEN/2026/15", "2026-11-20", "BCS version 2 approved")
+		name = com.resolution("Senate", "SEN/2026/15", "2026-11-20", "ignored", "Curriculum Version", "BCS-V2")
+		self.assertEqual(frappe.db.get_value("Committee Resolution", name, "reference_name"), "BCS-V2")
+		# another committee's reference is refused
+		self.assertRaises(frappe.ValidationError, com.resolution, "Council", "SEN/2026/15", "2026-11-20", "x")
+		# a resolution another record cites stays
+		self.assertRaises(frappe.ValidationError, committees.delete_resolution, name)
+
+	# --- policies ------------------------------------------------------------------------------------
+
+	def test_staff_read_every_policy_students_those_for_them(self):
+		frappe.set_user(LECTURER)
+		staff_rows = {r["code"] for r in policies.policies()["rows"]}
+		self.assertIn("HR-003", staff_rows)
+		frappe.set_user(STUDENT)
+		student_rows = {r["code"] for r in policies.policies()["rows"]}
+		self.assertIn("ACA-001", student_rows)
+		self.assertNotIn("HR-003", student_rows)
+		leave = frappe.db.get_value("Institutional Policy", {"code": "HR-003"})
+		self.assertRaises(frappe.PermissionError, policies.policy, leave)
+		# applicants and the applicant site too
+		frappe.set_user("Guest")
+		self.assertIn("ACA-001", {r["code"] for r in policies.policies()["rows"]})
+		self.assertRaises(frappe.PermissionError, policies.policy, leave)
+
+	def test_the_version_in_force(self):
+		frappe.set_user(LECTURER)
+		assessment = frappe.db.get_value("Institutional Policy", {"code": "ACA-001"})
+		data = policies.policy(assessment)
+		# 3.0 takes effect in 2027: 2.0 is in force today
+		self.assertEqual(data["version"], "2.0")
+		self.assertEqual(len(data["versions"]), 2)
+		self.assertEqual(next(v for v in data["versions"] if v["version"] == "3.0")["resolution_reference"], "SEN/2026/11")
+
+	def test_reviews_falling_due_show_on_the_keepers_home(self):
+		states = {p.title: pol.review_state(p.next_review) for p in pol.due_for_review()}
+		self.assertEqual(states.get("Admission Policy"), pol.OVERDUE)
+		self.assertEqual(states.get("Student Disciplinary Code"), pol.DUE)
+		from educore.api.v1 import dashboard
+
+		for keeper in (REGISTRAR, QA):
+			frappe.set_user(keeper)
+			labels = [i["label"] for i in dashboard._work()]
+			self.assertIn("Policies overdue for review", labels)
+		frappe.set_user(LECTURER)
+		self.assertNotIn("Policies overdue for review", [i["label"] for i in dashboard._work()])
+
+	def test_the_registrar_and_quality_assurance_keep_the_register(self):
+		for keeper in (REGISTRAR, QA):
+			frappe.set_user(keeper)
+			data = policies.save_policy(title=f"Research Ethics Policy {keeper[:3]}", category="Academic", approving_committee="Senate", next_review="2029-01-31")
+			self.assertTrue(data["can_edit"])
+			self.assertEqual(data["status"], pol.ACTIVE)
+			data = policies.set_status(data["name"], pol.WITHDRAWN)
+			self.assertTrue(data["withdrawn_on"])
+		self.assertRaises(frappe.ValidationError, policies.save_policy, title="X", category="Astrology")
+		frappe.set_user(LECTURER)
+		self.assertRaises(frappe.PermissionError, policies.save_policy, title="Mine", category="Academic")
+
+	def test_a_version_cites_a_resolution_of_the_approving_committee(self):
+		frappe.set_user(REGISTRAR)
+		fees = frappe.get_doc("Institutional Policy", {"code": "FIN-004"})
+		senate_resolution = frappe.db.get_value("Committee Resolution", {"reference": "SEN/2026/11"})
+		fees.versions[0].resolution = senate_resolution  # the fee policy is Council's
+		self.assertRaises(frappe.ValidationError, fees.save, ignore_permissions=True)
+
+	def test_a_student_downloads_the_version_in_force(self):
+		frappe.set_user(STUDENT)
+		assessment = frappe.db.get_value("Institutional Policy", {"code": "ACA-001"})
+		policies.document(assessment)
+		self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))
+		self.assertIn("v2.0", frappe.local.response.filename)
+		leave = frappe.db.get_value("Institutional Policy", {"code": "HR-003"})
+		self.assertRaises(frappe.PermissionError, policies.document, leave)

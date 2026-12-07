@@ -16,6 +16,7 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
+import { committeeNames } from "@/modules/institution/committees";
 import {
   type DisciplinaryCase,
   MINOR_SANCTIONS,
@@ -133,6 +134,14 @@ async function confirmDecision() {
 
 // the appeal (Registrar)
 const appeal = reactive({ open: false, outcome: "Upheld", sanction: null as string | null, fine: 0, from: null as Date | null, until: null as Date | null, note: "", body: "", reference: "" });
+// the committee that decided: one of the university's committees, the appeals committee by default
+const committees = ref<string[]>([]);
+watch(
+  () => appeal.open,
+  async (open) => {
+    if (open && !committees.value.length) committees.value = await committeeNames().catch(() => []);
+  },
+);
 const appealReady = computed(
   () =>
     Boolean(appeal.note.trim() && appeal.body.trim() && appeal.reference.trim()) &&
@@ -303,8 +312,8 @@ const outcomes = [
   <EcModal v-model:open="appeal.open" title="Record the appeal decision" :description="c?.appeal_reason ?? undefined" size="md">
     <div class="form">
       <div class="pair">
-        <EcField label="Decided by" for="a-body"><InputText id="a-body" v-model="appeal.body" fluid /></EcField>
-        <EcField label="Reference" for="a-reference" hint="The minute or resolution"><InputText id="a-reference" v-model="appeal.reference" fluid /></EcField>
+        <EcField label="Decided by" for="a-body"><Select v-model="appeal.body" input-id="a-body" :options="committees" filter fluid /></EcField>
+        <EcField label="Resolution" for="a-reference" hint="Its reference in the committee's register"><InputText id="a-reference" v-model="appeal.reference" fluid /></EcField>
       </div>
       <EcSegmented v-model="appeal.outcome" :options="outcomes" label="Outcome" />
       <template v-if="appeal.outcome === 'Changed'">

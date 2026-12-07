@@ -5,6 +5,7 @@ import InputIcon from "primevue/inputicon";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
+import Select from "primevue/select";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -16,6 +17,7 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
+import { committeeNames } from "@/modules/institution/committees";
 import { type CaseRow, type CaseStatus, listCases, saveDisciplineRules } from "./discipline";
 
 /**
@@ -80,6 +82,10 @@ const editing = ref(false);
 const days = ref(10);
 const appealBody = ref("Appeals Committee");
 const body = ref("");
+const committees = ref<string[]>([]);
+watch(editing, async (open) => {
+  if (open && !committees.value.length) committees.value = await committeeNames().catch(() => []);
+});
 async function saveRule() {
   try {
     const saved = await saveDisciplineRules(days.value, body.value);
@@ -140,8 +146,8 @@ async function saveRule() {
     <EcField label="Days to appeal" for="appeal-days" hint="From the day the student is told of the decision">
       <InputNumber v-model="days" input-id="appeal-days" :min="1" :max="60" show-buttons fluid />
     </EcField>
-    <EcField label="Decided by" for="appeal-body" hint="The committee or office whose decision the Registrar records">
-      <InputText id="appeal-body" v-model="body" fluid />
+    <EcField label="Decided by" for="appeal-body" hint="The committee whose decision the Registrar records; committees are kept under Committees">
+      <Select v-model="body" input-id="appeal-body" :options="committees" filter fluid />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editing = false" />

@@ -1,0 +1,149 @@
+{
+ "creation": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-07 09:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Institutional Policy",
+ "description": "An approved policy of the university: its versions with their documents, who approved them and when it is reviewed next. Kept by the Registrar's office and Quality Assurance (educore.institution.policies).",
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "reqd": 1,
+   "default": "Academic",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Academic\nStudent affairs\nAdmissions\nAssessment and examinations\nFinance\nHuman resources\nGovernance\nQuality assurance\nInformation and technology\nOther"
+  },
+  {
+   "fieldname": "owner_office",
+   "fieldtype": "Data",
+   "label": "Responsible Office"
+  },
+  {
+   "fieldname": "approving_committee",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "Committee"
+  },
+  {
+   "fieldname": "column_status",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "reqd": 1,
+   "default": "Active",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Active\nWithdrawn"
+  },
+  {
+   "fieldname": "for_students",
+   "fieldtype": "Check",
+   "label": "Shown To Students And Applicants"
+  },
+  {
+   "fieldname": "next_review",
+   "fieldtype": "Date",
+   "label": "Next Review",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "withdrawn_on",
+   "fieldtype": "Date",
+   "label": "Withdrawn On",
+   "depends_on": "eval:doc.status=='Withdrawn'"
+  },
+  {
+   "fieldname": "summary_section",
+   "fieldtype": "Section Break",
+   "label": ""
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Small Text",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "versions_section",
+   "fieldtype": "Section Break",
+   "label": "Versions"
+  },
+  {
+   "fieldname": "versions",
+   "fieldtype": "Table",
+   "label": "Versions",
+   "options": "Policy Version"
+  }
+ ],
+ "autoname": "format:POL-{#####}",
+ "title_field": "title",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Quality Assurance Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "University Staff",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

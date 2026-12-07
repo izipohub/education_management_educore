@@ -236,6 +236,8 @@ def _work() -> list[dict]:
 		items += _safely(_curriculum_work)
 	if _has(("Quality Assurance Officer",)):
 		items += _safely(_accreditation_work)
+	if _has(("Registrar", "Quality Assurance Officer")):
+		items += _safely(_policy_work)
 	if _has(("Timetable Officer",)):
 		items += _safely(_timetable_work)
 	if _has(("Head of Department", "Dean")):
@@ -336,6 +338,16 @@ def _accreditation_work() -> list:
 	return [
 		_item(_("Programmes not accredited"), sum(1 for r in rows if r["state"] in (acc.LAPSED, acc.NONE)), "/accreditation"),
 		_item(_("Accreditations ending soon"), sum(1 for r in rows if r["state"] == acc.ENDING), "/accreditation"),
+	]
+
+
+def _policy_work() -> list:
+	from educore.institution import policies
+
+	due = policies.due_for_review()
+	return [
+		_item(_("Policies overdue for review"), sum(1 for p in due if policies.review_state(p.next_review) == policies.OVERDUE), "/policies", {"review": "Overdue"}),
+		_item(_("Policies due for review"), sum(1 for p in due if policies.review_state(p.next_review) == policies.DUE), "/policies", {"review": "Due"}),
 	]
 
 

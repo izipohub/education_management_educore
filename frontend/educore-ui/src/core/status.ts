@@ -5,7 +5,7 @@
  */
 
 export type Severity = "success" | "info" | "warn" | "danger" | "secondary" | "contrast";
-export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "curriculum" | "accreditation";
+export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy";
 
 type Entry = [label: string, severity: Severity];
 
@@ -153,6 +153,26 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Ready: ["Ready", "success"],
     Incomplete: ["Incomplete", "warn"],
     Left: ["Left", "secondary"],
+  },
+  calendar: {
+    Holiday: ["Holiday", "warn"],
+    Teaching: ["Teaching", "info"],
+    Registration: ["Registration", "success"],
+    Examinations: ["Examinations", "contrast"],
+    Graduation: ["Graduation", "success"],
+    Meeting: ["Meeting", "secondary"],
+    Other: ["University", "secondary"],
+  },
+  meeting: {
+    Scheduled: ["Scheduled", "info"],
+    Held: ["Held", "success"],
+    Cancelled: ["Cancelled", "secondary"],
+  },
+  policy: {
+    Active: ["In force", "success"],
+    Withdrawn: ["Withdrawn", "secondary"],
+    Due: ["Review due", "warn"],
+    Overdue: ["Review overdue", "danger"],
   },
   period: {
     upcoming: ["Opens soon", "secondary"],

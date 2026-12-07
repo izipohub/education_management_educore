@@ -299,6 +299,8 @@ def save_settings(needs_senate_approval: bool | int | str, approving_body: str) 
 	_require_senate()
 	if not (approving_body or "").strip():
 		frappe.throw(_("Name the approving body, e.g. Senate or Academic Board"))
+	if not frappe.db.exists("Committee", approving_body.strip()):
+		frappe.throw(_("Choose the committee from the list; the Registrar adds committees under Committees"))
 	frappe.db.set_single_value(
 		"Curriculum Settings",
 		{"needs_senate_approval": 1 if frappe.parse_json(needs_senate_approval) else 0, "approving_body": approving_body.strip()},

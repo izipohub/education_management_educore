@@ -1,0 +1,103 @@
+{
+ "creation": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-07 09:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Committee",
+ "description": "A governing or academic committee (Council, Senate, faculty boards, examination and appeals committees) with its members; its secretary records meetings and resolutions (educore.institution.committees).",
+ "fields": [
+  {
+   "fieldname": "committee_name",
+   "fieldtype": "Data",
+   "label": "Committee Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "reqd": 1,
+   "default": "Other",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Council\nSenate\nSenate committee\nFaculty board\nExamination board\nDisciplinary\nAppeals\nManagement\nOther"
+  },
+  {
+   "fieldname": "faculty",
+   "fieldtype": "Link",
+   "label": "Faculty",
+   "options": "Department"
+  },
+  {
+   "fieldname": "active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_terms",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "terms_of_reference",
+   "fieldtype": "Small Text",
+   "label": "Terms of Reference"
+  },
+  {
+   "fieldname": "members_section",
+   "fieldtype": "Section Break",
+   "label": "Members"
+  },
+  {
+   "fieldname": "members",
+   "fieldtype": "Table",
+   "label": "Members",
+   "options": "Committee Member"
+  }
+ ],
+ "autoname": "field:committee_name",
+ "title_field": "committee_name",
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "University Staff",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}
