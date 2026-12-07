@@ -1,0 +1,55 @@
+{
+ "creation": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-07 09:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Accreditation Settings",
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "The university's rules for programme accreditation (educore.academics.accreditation).",
+ "fields": [
+  {
+   "fieldname": "intakes_need_accreditation",
+   "fieldtype": "Check",
+   "label": "New Intakes Need the Programme Accredited",
+   "default": "1",
+   "description": "Applications and offers for a programme stop while its accreditation is not in force for the intake. Current students are not affected."
+  },
+  {
+   "fieldname": "notice_months",
+   "fieldtype": "Int",
+   "label": "Months of Notice Before an Accreditation Ends",
+   "default": "6",
+   "non_negative": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "Quality Assurance Officer",
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1
+  }
+ ],
+ "field_order": [
+  "intakes_need_accreditation",
+  "notice_months"
+ ]
+}

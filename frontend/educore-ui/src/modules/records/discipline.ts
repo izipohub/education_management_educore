@@ -45,6 +45,11 @@ export interface MyCase {
   appealed_on: string | null;
   appeal_outcome: "Upheld" | "Changed" | "Overturned" | null;
   appeal_note: string | null;
+  /** the committee or office that decided the appeal, and its minute or resolution */
+  appeal_body: string | null;
+  appeal_reference: string | null;
+  /** who decides appeals, as the university set it */
+  appeals_decided_by: string;
   fine: number;
   fine_unpaid: boolean;
   suspended_from: string | null;
@@ -86,7 +91,7 @@ export async function reportMisconduct(student: string, incidentDate: string, in
   }
 }
 
-export const listCases = () => get<{ rows: CaseRow[]; appeal_days: number; can_set_rules: boolean; can_handle: boolean }>(`${API}.cases`);
+export const listCases = () => get<{ rows: CaseRow[]; appeal_days: number; appeal_body: string; can_set_rules: boolean; can_handle: boolean }>(`${API}.cases`);
 export const getCase = (name: string) => get<DisciplinaryCase>(`${API}.case`, { name });
 export const investigateCase = (name: string) => post<DisciplinaryCase>(`${API}.investigate`, { name });
 export const dismissCase = (name: string, note: string) => post<DisciplinaryCase>(`${API}.dismiss`, { name, note });
@@ -102,9 +107,10 @@ export interface DecisionInput {
   hearing_note?: string;
 }
 export const decideCase = (name: string, data: DecisionInput) => post<DisciplinaryCase>(`${API}.decide`, { name, ...data });
-export const decideAppeal = (name: string, data: { outcome: string; note: string; sanction?: string | null; fine?: number; suspended_from?: string | null; suspended_until?: string | null }) =>
+export const decideAppeal = (name: string, data: { outcome: string; note: string; sanction?: string | null; fine?: number; suspended_from?: string | null; suspended_until?: string | null; body: string; reference: string }) =>
   post<DisciplinaryCase>(`${API}.decide_appeal`, { name, ...data });
-export const saveDisciplineRules = (appealDays: number) => post<{ appeal_days: number }>(`${API}.save_rules`, { appeal_days: appealDays });
+export const saveDisciplineRules = (appealDays: number, appealBody: string) =>
+  post<{ appeal_days: number; appeal_body: string }>(`${API}.save_rules`, { appeal_days: appealDays, appeal_body: appealBody });
 export const evidenceUrl = (name: string) => `/api/method/${API}.evidence?name=${encodeURIComponent(name)}`;
 
 // the student

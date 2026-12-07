@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
+import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, ASSESSMENT_TYPE_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
@@ -385,6 +386,19 @@ export const router = createRouter({
           component: () => import("@/modules/curriculum/CurriculumPage.vue"),
           props: (route) => ({ name: route.params.name, version: route.query.version ?? null }),
           meta: { title: "Curriculum", roles: CURRICULUM_ROLES },
+        },
+        {
+          path: "accreditation",
+          name: "accreditation",
+          component: () => import("@/modules/accreditation/AccreditationView.vue"),
+          meta: { title: "Accreditation", roles: ACCREDITATION_ROLES },
+        },
+        {
+          path: "accreditation/:name",
+          name: "accreditation-programme",
+          component: () => import("@/modules/accreditation/AccreditationPage.vue"),
+          props: true,
+          meta: { title: "Accreditation", roles: ACCREDITATION_ROLES },
         },
         {
           path: "student-payments",

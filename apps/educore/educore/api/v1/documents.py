@@ -363,8 +363,9 @@ def proof_of_registration(enrollment: str):
 	when = registration_rules.semesters(pe.program, pe.student)
 	courses = []
 	for c in pe.courses:
-		code, nqf = frappe.db.get_value("Course", c.course, ["educore_course_code", "educore_nqf_level"]) or (None, None)
-		courses.append((when.get(c.course, "Year"), code or c.course, c.course_name, nqf, registration_rules.credits(c.course)))
+		code = frappe.db.get_value("Course", c.course, "educore_course_code")
+		nqf = registration_rules.nqf_level(c.course, pe.student, pe.program)
+		courses.append((when.get(c.course, "Year"), code or c.course, c.course_name, nqf, registration_rules.credits(c.course, pe.student, pe.program)))
 	courses.sort(key=lambda c: (registration_rules.SEMESTER_ORDER.get(c[0], 9), c[1]))
 	course_rows = ""
 	for period in sorted({c[0] for c in courses}, key=lambda p: registration_rules.SEMESTER_ORDER.get(p, 9)):
@@ -473,8 +474,9 @@ def academic_record_html(student: str) -> str:
 		year_rows = [r for r in rows if r.academic_year == year]
 		year_rows.sort(key=lambda r: frappe.db.get_value("Course", r.course, "educore_course_code") or r.course)
 		for r in year_rows:
-			code, nqf = frappe.db.get_value("Course", r.course, ["educore_course_code", "educore_nqf_level"]) or (None, None)
-			credits = registration_rules.credits(r.course)
+			code = frappe.db.get_value("Course", r.course, "educore_course_code")
+			nqf = registration_rules.nqf_level(r.course, student)
+			credits = registration_rules.credits(r.course, student)
 			attempted += credits
 			if r.result == "Pass":
 				passed += credits

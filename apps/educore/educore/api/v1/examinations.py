@@ -572,7 +572,7 @@ def my_results() -> dict:
 
 	for r in rows:
 		r["code"] = frappe.db.get_value("Course", r.course, "educore_course_code")
-		r["credits"] = credits(r.course)
+		r["credits"] = credits(r.course, student)
 		r["published_on"] = str(r.published_on) if r.published_on else None
 		if r.result in (results.NOT_ADMITTED, results.ABSENT):
 			r["final_mark"] = None

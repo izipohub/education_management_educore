@@ -3,8 +3,10 @@
 A Curriculum Version holds the programme's courses (year of study, semester, required, the courses to pass first)
 for the students of an intake onwards (first_intake, an Academic Year; empty on the first version: every earlier
 intake). The faculty drafts a new version (copied from the newest), submits it, and the Dean of the faculty approves
-it (never their own draft) or returns it with the reason. Approving is refused once students of that intake are
-registered: they already follow the earlier version.
+it (never their own draft) or returns it with the reason. Where the university's approving body (Senate, an Academic
+Board) approves curricula (Curriculum Settings), the Dean's approval is a recommendation and the version takes effect
+when the Registrar records the body's resolution (or returns it, referred back). Taking effect is refused once students
+of that intake are registered: they already follow the earlier version.
 
 Each student follows the version of their first intake into the programme (their earliest registration in it); the
 Registrar may put one student on a newer version, with the reason (Curriculum Version Move), shown in their status
@@ -18,10 +20,30 @@ wants and approving sets them on each course.
 
 import frappe
 from frappe import _
-from frappe.utils import cint, now_datetime
+from frappe.utils import cint, getdate, now_datetime, nowdate
 
-DRAFT, SUBMITTED, RETURNED, APPROVED, SUPERSEDED = "Draft", "Submitted", "Returned", "Approved", "Superseded"
-OPEN = (DRAFT, SUBMITTED, RETURNED)
+DRAFT, SUBMITTED, RETURNED, RECOMMENDED, APPROVED, SUPERSEDED = (
+	"Draft", "Submitted", "Returned", "Recommended", "Approved", "Superseded"
+)
+#: a new version being prepared or approved: one at a time per programme
+OPEN = (DRAFT, SUBMITTED, RETURNED, RECOMMENDED)
+
+SETTINGS_DEFAULTS = {"needs_senate_approval": 1, "approving_body": "Senate"}
+
+
+def ensure_defaults():
+	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Curriculum Settings'"))
+	for field, value in SETTINGS_DEFAULTS.items():
+		if field not in stored:
+			frappe.db.set_single_value("Curriculum Settings", field, value)
+
+
+def needs_senate() -> bool:
+	return bool(cint(frappe.db.get_single_value("Curriculum Settings", "needs_senate_approval")))
+
+
+def approving_body() -> str:
+	return frappe.db.get_single_value("Curriculum Settings", "approving_body") or "Senate"
 SEMESTERS = ("Semester 1", "Semester 2", "Year")
 
 
@@ -76,7 +98,8 @@ def for_student(student: str, program: str) -> str | None:
 
 
 def courses(version: str) -> list[dict]:
-	"""The version's courses; an approved version's prerequisites are the courses' own (they may have changed since)"""
+	"""The version's courses, each with its credits and NQF level in this version (a change to them is a new version,
+	so students already on the programme keep theirs); an approved version's prerequisites are the courses' own"""
 	from educore.registration.rules import credits, prerequisites
 
 	doc = frappe.get_cached_doc("Curriculum Version", version)
@@ -86,7 +109,8 @@ def courses(version: str) -> list[dict]:
 			"course": row.course,
 			"course_name": row.course_name or row.course,
 			"code": frappe.get_cached_value("Course", row.course, "educore_course_code"),
-			"credits": credits(row.course),
+			"credits": cint(row.credits) if row.get("credits") is not None else credits(row.course),
+			"nqf_level": cint(row.nqf_level) or frappe.get_cached_value("Course", row.course, "educore_nqf_level"),
 			"year": row.year or 1,
 			"semester": row.semester or "Year",
 			"required": bool(row.required),
@@ -182,6 +206,8 @@ def new_draft(program: str, first_intake: str | None, changes: str | None = None
 					"year": c["year"],
 					"semester": c["semester"],
 					"required": 1 if c["required"] else 0,
+					"credits": c["credits"],
+					"nqf_level": c["nqf_level"],
 					"prerequisites": "\n".join(c["prerequisites"]),
 				}
 				for c in (courses(base) if base else [])
@@ -237,6 +263,13 @@ def set_courses(version: str, rows: list[dict], first_intake: str | None = None,
 			if not frappe.db.exists("Course", p):
 				frappe.throw(_("{0} is not a course").format(p))
 		wanted[course] = needs
+		catalogue = frappe.db.get_value("Course", course, ["educore_credits", "educore_nqf_level"], as_dict=True) or {}
+		credits = cint(row["credits"]) if row.get("credits") is not None else cint(catalogue.get("educore_credits"))
+		level = cint(row["nqf_level"]) if row.get("nqf_level") is not None else cint(catalogue.get("educore_nqf_level"))
+		if credits < 0:
+			frappe.throw(_("{0}: the credits cannot be negative").format(course))
+		if level and not 1 <= level <= 10:
+			frappe.throw(_("{0}: the NQF level is between 1 and 10").format(course))
 		doc.append(
 			"courses",
 			{
@@ -245,6 +278,8 @@ def set_courses(version: str, rows: list[dict], first_intake: str | None = None,
 				"year": year,
 				"semester": semester,
 				"required": 1 if row.get("required") else 0,
+				"credits": credits,
+				"nqf_level": level or None,
 				"prerequisites": "\n".join(needs),
 			},
 		)
@@ -297,9 +332,10 @@ def submit(version: str):
 
 
 def return_draft(version: str, reason: str):
+	"""Back to the faculty: by the Dean, or after the approving body referred it back"""
 	doc = frappe.get_doc("Curriculum Version", version)
-	if doc.status != SUBMITTED:
-		frappe.throw(_("Only a submitted version can be returned"))
+	if doc.status not in (SUBMITTED, RECOMMENDED):
+		frappe.throw(_("Only a version waiting for approval can be returned"))
 	if not (reason or "").strip():
 		frappe.throw(_("Say what should change"))
 	doc.status = RETURNED
@@ -308,7 +344,8 @@ def return_draft(version: str, reason: str):
 
 
 def approve(version: str):
-	"""The Dean's approval: from its first intake, new students follow it"""
+	"""The Dean's approval (never of their own draft). Where the approving body (Senate) approves curricula, it is the
+	Dean's recommendation, and the version waits for the Registrar to record the resolution; else it takes effect."""
 	doc = frappe.get_doc("Curriculum Version", version)
 	if doc.status != SUBMITTED:
 		frappe.throw(_("Only a submitted version can be approved"))
@@ -316,6 +353,33 @@ def approve(version: str):
 		frappe.throw(_("A version is approved by someone other than the person who prepared it"), frappe.PermissionError)
 	if doc.first_intake:
 		_check_intake(doc.programme, doc.first_intake)
+	doc.recommended_by = frappe.session.user
+	doc.recommended_on = now_datetime()
+	if needs_senate():
+		doc.status = RECOMMENDED
+		doc.save(ignore_permissions=True)
+		return
+	_take_effect(doc)
+
+
+def record_senate(version: str, reference: str, on: str):
+	"""The Registrar records the approving body's resolution: the version takes effect"""
+	doc = frappe.get_doc("Curriculum Version", version)
+	if doc.status != RECOMMENDED:
+		frappe.throw(_("Only a version the Dean recommended waits for the {0}").format(approving_body()))
+	if not (reference or "").strip():
+		frappe.throw(_("Give the {0}'s resolution").format(approving_body()))
+	if not on or getdate(on) > getdate(nowdate()):
+		frappe.throw(_("Give the date of the resolution (not in the future)"))
+	if doc.first_intake:
+		_check_intake(doc.programme, doc.first_intake)
+	doc.senate_reference = reference.strip()
+	doc.senate_date = on
+	_take_effect(doc)
+
+
+def _take_effect(doc):
+	"""From its first intake, new students follow it"""
 	# a version from the same intake that nobody follows yet is replaced
 	for older in approved(doc.programme):
 		if str(older.first_intake or "") >= str(doc.first_intake or ""):
@@ -324,6 +388,11 @@ def approve(version: str):
 	_no_circles(wanted)
 	for course, needs in wanted.items():
 		_set_prerequisites(course, needs)
+	for row in doc.courses:
+		# the catalogue shows the newest approved credits and level (lists, the teaching allocation); students read
+		# their own version's
+		frappe.db.set_value("Course", row.course, {"educore_credits": cint(row.credits), "educore_nqf_level": cint(row.nqf_level) or None}, update_modified=False)
+		frappe.clear_document_cache("Course", row.course)
 	doc.status = APPROVED
 	doc.approved_by = frappe.session.user
 	doc.approved_on = now_datetime()
@@ -350,6 +419,7 @@ def discard(version: str):
 
 def _mirror(program: str):
 	"""The newest approved version, written to Education's Program Course table"""
+	forget_rows()
 	version = current(program)
 	if not version:
 		return
@@ -374,7 +444,13 @@ def _mirror(program: str):
 # --- the Registrar moves one student -----------------------------------------------------------------------
 
 
+def forget_rows():
+	"""Which version each student follows changed: drop what educore.registration.rules remembered in this request"""
+	frappe.local.educore_version_rows = None
+
+
 def move(student: str, program: str, version: str, reason: str) -> str:
+	forget_rows()
 	if not (reason or "").strip():
 		frappe.throw(_("Give the reason for the move"))
 	target = frappe.db.get_value("Curriculum Version", version, ["programme", "status", "first_intake"], as_dict=True)
@@ -407,9 +483,18 @@ def move(student: str, program: str, version: str, reason: str) -> str:
 
 
 def ensure_versions():
-	"""Every programme with a curriculum and no version yet: its curriculum as version 1, for every intake"""
+	"""Every programme with a curriculum and no version yet: its curriculum as version 1, for every intake; versions
+	kept before credits were part of them take the courses' credits and NQF levels"""
 	if not frappe.db.table_exists("Curriculum Version"):
 		return
+	if frappe.db.has_column("Curriculum Version Course", "credits"):
+		frappe.db.sql(
+			"""update `tabCurriculum Version Course` r join `tabCourse` c on c.name = r.course
+			set r.credits = c.educore_credits, r.nqf_level = c.educore_nqf_level
+			where ifnull(r.credits, 0) = 0 and ifnull(r.nqf_level, 0) = 0"""
+		)
+		for name in frappe.get_all("Curriculum Version", pluck="name"):
+			frappe.clear_document_cache("Curriculum Version", name)
 	for program in frappe.get_all("Program", pluck="name"):
 		if frappe.db.exists("Curriculum Version", {"programme": program}):
 			continue
@@ -434,6 +519,8 @@ def ensure_versions():
 						"year": row.get("educore_year") or 1,
 						"semester": row.get("educore_semester") or "Year",
 						"required": row.required,
+						"credits": cint(frappe.db.get_value("Course", row.course, "educore_credits")),
+						"nqf_level": frappe.db.get_value("Course", row.course, "educore_nqf_level"),
 						"prerequisites": "\n".join(prerequisites(row.course)),
 					}
 					for row in doc.courses

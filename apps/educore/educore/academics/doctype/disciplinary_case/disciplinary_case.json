@@ -4,7 +4,7 @@
  "module": "Academics",
  "engine": "InnoDB",
  "creation": "2026-11-26 18:00:00.000000",
- "modified": "2026-11-26 18:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "index_web_pages_for_search": 0,
@@ -236,6 +236,17 @@
    "label": "Appeal Reasons"
   },
   {
+   "fieldname": "appeal_body",
+   "fieldtype": "Data",
+   "label": "Appeal Decided By (Committee or Office)"
+  },
+  {
+   "fieldname": "appeal_reference",
+   "fieldtype": "Data",
+   "label": "Appeal Decision Reference",
+   "description": "The committee's minute or resolution."
+  },
+  {
    "fieldname": "appeal_decided_by",
    "fieldtype": "Link",
    "label": "Appeal Decided By",
@@ -288,6 +299,8 @@
   "appealed_on",
   "appeal_outcome",
   "appeal_note",
+  "appeal_body",
+  "appeal_reference",
   "appeal_decided_by",
   "appeal_decided_on"
  ],

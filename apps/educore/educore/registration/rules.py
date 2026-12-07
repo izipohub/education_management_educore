@@ -109,8 +109,46 @@ def year_of_study(student: str, academic_year: str) -> int:
 	return len(earlier) + 1
 
 
-def credits(course: str) -> int:
+def _version_row(course: str, student: str | None, program: str | None):
+	"""The course's line in the curriculum version the student follows (in the programme given, else in any of
+	their programmes), or None"""
+	if not student:
+		return None
+	from educore.academics import curriculum_versions
+
+	cache = getattr(frappe.local, "educore_version_rows", None)
+	if cache is None:
+		cache = frappe.local.educore_version_rows = {}
+	programmes = [program] if program else list(dict.fromkeys(e.program for e in enrolments(student)))
+	for p in programmes:
+		key = (student, p)
+		if key not in cache:
+			version = curriculum_versions.for_student(student, p)
+			cache[key] = (
+				{r.course: r for r in frappe.get_all("Curriculum Version Course", filters={"parent": version}, fields=["course", "credits", "nqf_level"])}
+				if version
+				else {}
+			)
+		if course in cache[key]:
+			return cache[key][course]
+	return None
+
+
+def credits(course: str, student: str | None = None, program: str | None = None) -> int:
+	"""The course's credits: as in the curriculum version the student follows (a later version may change them
+	without changing theirs), else the catalogue's"""
+	row = _version_row(course, student, program)
+	if row and row.credits:
+		return row.credits
 	return frappe.get_cached_value("Course", course, "educore_credits") or 0
+
+
+def nqf_level(course: str, student: str | None = None, program: str | None = None) -> int | None:
+	"""The course's NQF level, like its credits"""
+	row = _version_row(course, student, program)
+	if row and row.nqf_level:
+		return row.nqf_level
+	return frappe.get_cached_value("Course", course, "educore_nqf_level") or None
 
 
 def curriculum(program: str, student: str | None = None) -> list[dict]:

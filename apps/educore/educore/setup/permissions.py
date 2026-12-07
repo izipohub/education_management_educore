@@ -37,6 +37,13 @@ READ_ACCESS = (
 READ_ONLY = (
 	("Program", "Instructor"),
 	("Course", "Instructor"),
+	# Education's own roles, which EduCore's officers hold, would let them change programmes and courses through
+	# the REST API: qualification and NQF levels are Quality Assurance's, the curriculum and course credits change
+	# through an approved curriculum version (educore.api.v1.accreditation, educore.api.v1.curriculum)
+	("Program", "Academics User"),
+	("Course", "Academics User"),
+	("Program", "Education Manager"),
+	("Course", "Education Manager"),
 )
 
 

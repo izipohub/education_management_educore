@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { Search } from "@lucide/vue";
+import Checkbox from "primevue/checkbox";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
+import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
+import EcButton from "@/core/ui/EcButton.vue";
+import EcField from "@/core/ui/EcField.vue";
+import EcModal from "@/core/ui/EcModal.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type ProgrammeRow, listProgrammes } from "./api";
+import { type CurriculumSettings, type ProgrammeRow, getSettings, listProgrammes, saveSettings } from "./api";
 
 /** The programmes whose curriculum this user may lay out; a row opens the programme's curriculum */
 const rows = ref<ProgrammeRow[]>([]);
@@ -18,13 +23,37 @@ const search = ref("");
 
 onMounted(async () => {
   try {
-    rows.value = await listProgrammes();
+    [rows.value, rules.value] = await Promise.all([listProgrammes(), getSettings()]);
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     loading.value = false;
   }
 });
+
+// how a new version is approved, kept by the Registrar
+const toast = useToast();
+const rules = ref<CurriculumSettings | null>(null);
+const editingRules = ref(false);
+const savingRules = ref(false);
+const form = ref({ needs_senate_approval: true, approving_body: "" });
+function openRules() {
+  if (!rules.value) return;
+  form.value = { needs_senate_approval: rules.value.needs_senate_approval, approving_body: rules.value.approving_body };
+  editingRules.value = true;
+}
+async function storeRules() {
+  savingRules.value = true;
+  try {
+    rules.value = await saveSettings(form.value);
+    editingRules.value = false;
+    toast.add({ severity: "success", summary: "Rules saved", life: 2500 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not saved", detail: e instanceof Error ? e.message : String(e), life: 6000 });
+  } finally {
+    savingRules.value = false;
+  }
+}
 
 const shown = computed(() => {
   const q = search.value.trim().toLowerCase();
@@ -44,7 +73,11 @@ const columns: Column[] = [
 
 <template>
   <section class="list-page">
-    <PageHeader title="Curriculum" subtitle="Each programme's courses by year of study and semester, as the faculties set them" />
+    <PageHeader title="Curriculum" subtitle="Each programme's courses by year of study and semester, as the faculties set them">
+      <template v-if="rules?.can_edit" #actions>
+        <EcButton label="Rules" variant="secondary" @click="openRules" />
+      </template>
+    </PageHeader>
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
 
@@ -80,6 +113,21 @@ const columns: Column[] = [
       </template>
     </DataTable>
   </section>
+
+  <EcModal :open="editingRules" title="Curriculum rules" @update:open="(v: boolean) => (editingRules = v)">
+    <div class="check">
+      <Checkbox v-model="form.needs_senate_approval" binary input-id="rule-senate" />
+      <label for="rule-senate">A new version needs the approving body's resolution</label>
+    </div>
+    <p class="ec-muted hint">The Dean recommends it; it takes effect once the Registrar records the resolution. Otherwise the Dean's approval is final.</p>
+    <EcField label="Approving body" for="rule-body">
+      <InputText id="rule-body" v-model="form.approving_body" placeholder="Senate" fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="editingRules = false" />
+      <EcButton label="Save" variant="primary" :disabled="!form.approving_body.trim()" :loading="savingRules" @click="storeRules" />
+    </template>
+  </EcModal>
 </template>
 
 <style scoped>
@@ -111,5 +159,16 @@ const columns: Column[] = [
   font-size: 0.75rem;
   font-weight: 400;
   white-space: nowrap;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hint {
+  margin: 0.35rem 0 1rem 1.9rem;
+  font-size: 0.8125rem;
 }
 </style>

@@ -44,11 +44,18 @@ students and `/registrations` for faculty officers).
 - **Curriculum versions** (educore.academics.curriculum_versions): a change applies to new intakes, not to students
   already on the programme. The faculty prepares the next version as a draft, copied from the current one, from an
   intake onwards (an academic year in which no student of the programme has started yet), says what changed and
-  submits it; the Dean of the faculty approves it (never their own draft) or returns it with what should change.
-  Each student follows the version of their first year in the programme; the Registrar may move one student to a
-  newer version with the reason (Curriculum Version Move), shown in their status history. Approving writes the new
-  version to Education's Program Course table and sets the courses' prerequisites. The curricula kept before
-  versions became each programme's version 1, for every earlier intake.
+  submits it; the Dean of the faculty recommends it (never their own draft) or returns it with what should change;
+  the Registrar, secretary of the Senate, records the Senate's resolution (reference and meeting date), and the
+  version takes effect, or returns it when the Senate refers it back. The approving body's name, and whether a
+  version needs it at all (otherwise the Dean's approval is final), are the Registrar's Curriculum rules
+  (Curriculum Settings). Each course's credits and NQF level are part of the version: a change to them is a new
+  version, so a student keeps the credits of the version they follow (educore.registration.rules.credits and
+  nqf_level, given the student), while the course's own fields carry the newest approved values. Each student
+  follows the version of their first year in the programme; the Registrar may move one student to a newer version
+  with the reason (Curriculum Version Move), shown in their status history. Approval writes the new version to
+  Education's Program Course table and sets the courses' prerequisites, credits and NQF levels. The curricula kept
+  before versions became each programme's version 1, for every earlier intake. Programmes and courses are
+  read-only on the desk and the REST API for the academic and registry roles, so nobody goes round the approvals.
 - **Registration setup** (Registrar): each academic year's period (opens, closes, late registration until, late
   fee, course changes until) and the rules (outstanding balance allowed, deposit, most credits per year, faculty approval).
 

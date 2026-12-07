@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-06 10:00:00.000000",
- "modified": "2026-12-06 10:00:00.000000",
+ "modified": "2026-12-07 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -48,6 +48,19 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "credits",
+   "fieldtype": "Int",
+   "label": "Credits",
+   "non_negative": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "nqf_level",
+   "fieldtype": "Int",
+   "label": "NQF Level",
+   "non_negative": 1
+  },
+  {
    "fieldname": "required",
    "fieldtype": "Check",
    "label": "Required",
@@ -66,6 +79,8 @@
   "course_name",
   "year",
   "semester",
+  "credits",
+  "nqf_level",
   "required",
   "prerequisites"
  ]

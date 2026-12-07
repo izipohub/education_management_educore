@@ -63,13 +63,15 @@ def of_student(student: str) -> list[dict]:
 	for c in frappe.get_all(
 		"Disciplinary Case",
 		filters={"student": student, "status": ("in", (discipline.DECIDED, discipline.APPEALED, discipline.CLOSED))},
-		fields=["name", "finding", "sanction", "fine", "suspended_from", "suspended_until", "decided_on", "appeal_outcome", "appeal_decided_on"],
+		fields=["name", "finding", "sanction", "fine", "suspended_from", "suspended_until", "decided_on", "appeal_outcome", "appeal_decided_on", "appeal_body", "appeal_reference"],
 	):
 		if c.finding == discipline.RESPONSIBLE or c.appeal_outcome:
 			kind = "hold" if c.sanction in (discipline.SUSPENSION, discipline.EXPULSION) else "info"
 			events.append(_event(c.decided_on, _("Disciplinary decision"), discipline.describe(frappe._dict(c)) if not c.appeal_outcome else None, kind))
 		if c.appeal_outcome:
-			events.append(_event(c.appeal_decided_on, _("Disciplinary appeal {0}").format(_(c.appeal_outcome).lower()), discipline.describe(frappe._dict(c)), "info"))
+			by = ", ".join(x for x in (c.appeal_body, c.appeal_reference) if x)
+			detail = discipline.describe(frappe._dict(c)) + (f" ({by})" if by else "")
+			events.append(_event(c.appeal_decided_on, _("Disciplinary appeal {0}").format(_(c.appeal_outcome).lower()), detail, "info"))
 	from educore.academics.curriculum_versions import label
 
 	for m in frappe.get_all("Curriculum Version Move", filters={"student": student}, fields=["curriculum_version", "programme", "reason", "moved_on"]):

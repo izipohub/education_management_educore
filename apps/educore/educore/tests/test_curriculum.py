@@ -1,4 +1,5 @@
-"""The curriculum in versions: drafted by the faculty, approved by the Dean, followed by each intake
+"""The curriculum in versions: drafted by the faculty, recommended by the Dean, approved by the Senate (its resolution
+recorded by the Registrar), followed by each intake, with each course's credits and NQF level in the version
 (educore.api.v1.curriculum, educore.academics.curriculum_versions)"""
 
 import frappe
@@ -35,6 +36,9 @@ class TestCurriculum(IntegrationTestCase):
 		for name in frappe.get_all("Curriculum Version", pluck="name"):
 			frappe.clear_document_cache("Curriculum Version", name)
 		frappe.clear_document_cache("Program", PROGRAMME)
+		frappe.clear_document_cache("Course", "Calculus I")
+		frappe.clear_document_cache("Curriculum Settings", "Curriculum Settings")
+		versions.forget_rows()
 
 	def _draft(self, change=None) -> dict:
 		"""A new version from the 2027 intake, with a change to its courses, submitted"""
@@ -42,6 +46,13 @@ class TestCurriculum(IntegrationTestCase):
 		rows = [change(c) if change else c for c in data["courses"]]
 		data = curriculum.save(data["version"]["name"], rows)
 		return curriculum.submit(data["version"]["name"])
+
+	def _approve(self, version: str) -> dict:
+		"""The Dean recommends it, the Senate approves it"""
+		frappe.set_user(DEAN)
+		curriculum.approve(version)
+		frappe.set_user(REGISTRAR)
+		return curriculum.record_senate(version, "SEN/2026/14", "2026-11-20")
 
 	def test_the_registrar_reads_the_curriculum_but_does_not_change_it(self):
 		frappe.set_user(REGISTRAR)
@@ -61,7 +72,18 @@ class TestCurriculum(IntegrationTestCase):
 		frappe.set_user(DEAN)
 		self.assertIn(data["version"]["name"], [v["name"] for v in curriculum.to_approve()])
 		data = curriculum.approve(data["version"]["name"])
+		# recommended to the Senate: still not in force
+		self.assertEqual(data["version"]["status"], versions.RECOMMENDED)
+		self.assertEqual(rules.semesters(PROGRAMME)["Calculus I"], before)
+		self.assertRaises(frappe.PermissionError, curriculum.record_senate, data["version"]["name"], "SEN/2026/14", "2026-11-20")
+		frappe.set_user(REGISTRAR)
+		self.assertIn(data["version"]["name"], [v["name"] for v in curriculum.for_senate()])
+		self.assertTrue(curriculum.programme(PROGRAMME, data["version"]["name"])["can_record_senate"])
+		self.assertRaises(frappe.ValidationError, curriculum.record_senate, data["version"]["name"], " ", "2026-11-20")
+		self.assertRaises(frappe.ValidationError, curriculum.record_senate, data["version"]["name"], "SEN/2026/14", "2099-01-01")
+		data = curriculum.record_senate(data["version"]["name"], "SEN/2026/14", "2026-11-20")
 		self.assertEqual(data["version"]["status"], versions.APPROVED)
+		self.assertEqual(data["version"]["senate_reference"], "SEN/2026/14")
 		# new intakes follow it, and Education's own Program Course table with them
 		self.assertEqual(rules.semesters(PROGRAMME)["Calculus I"], "Semester 2")
 		program_course = next(r for r in frappe.get_doc("Program", PROGRAMME).courses if r.course == "Calculus I")
@@ -127,16 +149,14 @@ class TestCurriculum(IntegrationTestCase):
 	def test_prerequisites_are_set_on_the_course_when_approved(self):
 		data = self._draft(lambda c: {**c, "prerequisites": ["Programming Fundamentals"] if c["course"] == "Computer Systems" else c["prerequisites"]})
 		self.assertEqual(rules.prerequisites("Computer Systems"), [])
-		frappe.set_user(DEAN)
-		curriculum.approve(data["version"]["name"])
+		self._approve(data["version"]["name"])
 		self.assertEqual(rules.prerequisites("Computer Systems"), ["Programming Fundamentals"])
 
 	def test_the_registrar_moves_one_student_to_a_newer_version(self):
 		old = versions.for_student(self.student, PROGRAMME)
 		data = self._draft(lambda c: {**c, "semester": "Semester 2" if c["course"] == "Calculus I" else c["semester"]})
 		new = data["version"]["name"]
-		frappe.set_user(DEAN)
-		curriculum.approve(new)
+		self._approve(new)
 		self.assertEqual(versions.for_student(self.student, PROGRAMME), old)
 		frappe.set_user(OFFICER)
 		self.assertRaises(frappe.PermissionError, curriculum.move_student, self.student, new, "Returned after an interruption")
@@ -165,3 +185,55 @@ class TestCurriculum(IntegrationTestCase):
 			data = curriculum.programme(PROGRAMME)
 			self.assertFalse(data["can_edit"] or data["can_draft"])
 			self.assertRaises(frappe.PermissionError, curriculum.new_version, PROGRAMME, NEW_INTAKE)
+
+	def test_without_the_senate_the_deans_approval_is_final(self):
+		frappe.set_user(OFFICER)
+		self.assertRaises(frappe.PermissionError, curriculum.save_settings, False, "Senate")
+		frappe.set_user(REGISTRAR)
+		self.assertRaises(frappe.ValidationError, curriculum.save_settings, False, " ")
+		curriculum.save_settings(False, "Academic Board")
+		frappe.set_user(OFFICER)
+		data = self._draft()
+		frappe.set_user(DEAN)
+		data = curriculum.approve(data["version"]["name"])
+		self.assertEqual(data["version"]["status"], versions.APPROVED)
+
+	def test_the_senate_refers_a_version_back(self):
+		data = self._draft()
+		frappe.set_user(DEAN)
+		curriculum.approve(data["version"]["name"])
+		# the Dean has recommended it: returning it now is the Registrar's, for the Senate
+		self.assertRaises(frappe.PermissionError, curriculum.return_version, data["version"]["name"], "Senate asked for changes")
+		frappe.set_user(REGISTRAR)
+		data = curriculum.return_version(data["version"]["name"], "Senate asked for a second statistics course")
+		self.assertEqual(data["version"]["status"], versions.RETURNED)
+
+	def test_credits_change_with_a_new_version_only(self):
+		before = rules.credits("Calculus I", self.student)
+		changed = before + 4
+		data = self._draft(lambda c: {**c, "credits": changed, "nqf_level": 6} if c["course"] == "Calculus I" else c)
+		row = next(c for c in data["courses"] if c["course"] == "Calculus I")
+		self.assertEqual((row["credits"], row["nqf_level"]), (changed, 6))
+		# a draft changes nothing
+		self.assertEqual(frappe.db.get_value("Course", "Calculus I", "educore_credits"), before)
+		self._approve(data["version"]["name"])
+		# new intakes, and the catalogue, have the new credits; a 2026 student keeps theirs
+		self.assertEqual(next(c for c in rules.curriculum(PROGRAMME) if c["course"] == "Calculus I")["credits"], changed)
+		self.assertEqual(frappe.db.get_value("Course", "Calculus I", "educore_credits"), changed)
+		self.assertEqual(rules.credits("Calculus I", self.student), before)
+		self.assertEqual(rules.credits("Calculus I", self.student, PROGRAMME), before)
+
+	def test_credits_and_levels_are_checked(self):
+		data = curriculum.new_version(PROGRAMME, NEW_INTAKE)
+		version = data["version"]["name"]
+		bad = [{**c, "credits": -1} if c["course"] == "Calculus I" else c for c in data["courses"]]
+		self.assertRaises(frappe.ValidationError, curriculum.save, version, bad)
+		bad = [{**c, "nqf_level": 11} if c["course"] == "Calculus I" else c for c in data["courses"]]
+		self.assertRaises(frappe.ValidationError, curriculum.save, version, bad)
+
+	def test_programmes_and_courses_are_read_only_outside_the_screens(self):
+		"""The desk and REST API give officers no way round the approvals"""
+		for login in (OFFICER, DEAN, REGISTRAR):
+			frappe.set_user(login)
+			for doctype, name in (("Program", PROGRAMME), ("Course", "Calculus I")):
+				self.assertFalse(frappe.has_permission(doctype, "write", name), f"{login} may write {doctype}")

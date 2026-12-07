@@ -36,7 +36,8 @@ export interface ProgrammeRow {
   draft_status: string | null;
 }
 
-export type VersionStatus = "Draft" | "Submitted" | "Returned" | "Approved" | "Superseded";
+/** Recommended: the Dean recommended it; it takes effect once the Registrar records the approving body's resolution */
+export type VersionStatus = "Draft" | "Submitted" | "Returned" | "Recommended" | "Approved" | "Superseded";
 
 export interface CurriculumVersion {
   name: string;
@@ -50,6 +51,11 @@ export interface CurriculumVersion {
   review_note: string | null;
   prepared_by: string | null;
   submitted_on: string | null;
+  recommended_by: string | null;
+  recommended_on: string | null;
+  /** the approving body's resolution (e.g. the Senate's) */
+  senate_reference: string | null;
+  senate_date: string | null;
   approved_by: string | null;
   approved_on: string | null;
 }
@@ -99,6 +105,18 @@ export interface Curriculum {
   can_submit: boolean;
   /** the Dean, for a version someone else prepared */
   can_approve: boolean;
+  /** the Registrar, for a version the Dean recommended */
+  can_record_senate: boolean;
+  /** e.g. Senate */
+  approving_body: string;
+  /** whether a version the Dean approved waits for the approving body */
+  needs_senate: boolean;
+}
+
+export interface CurriculumSettings {
+  needs_senate_approval: boolean;
+  approving_body: string;
+  can_edit: boolean;
 }
 
 export interface StudentVersion {
@@ -118,12 +136,15 @@ export const getCurriculum = (name: string, version?: string | null) =>
 export const newVersion = (name: string, first_intake: string, changes: string) => post<Curriculum>(`${API}.new_version`, { name, first_intake, changes });
 export const saveCurriculum = (
   version: string,
-  courses: Pick<CurriculumCourse, "course" | "year" | "semester" | "required" | "prerequisites">[],
+  courses: Pick<CurriculumCourse, "course" | "credits" | "nqf_level" | "year" | "semester" | "required" | "prerequisites">[],
   extra: { first_intake?: string; changes?: string } = {},
 ) => post<Curriculum>(`${API}.save`, { version, courses, ...extra });
 export const submitVersion = (version: string) => post<Curriculum>(`${API}.submit`, { version });
 export const approveVersion = (version: string) => post<Curriculum>(`${API}.approve`, { version });
 export const returnVersion = (version: string, reason: string) => post<Curriculum>(`${API}.return_version`, { version, reason });
+export const recordSenate = (version: string, reference: string, on: string) => post<Curriculum>(`${API}.record_senate`, { version, reference, on });
+export const getSettings = () => get<CurriculumSettings>(`${API}.get_settings`);
+export const saveSettings = (s: Pick<CurriculumSettings, "needs_senate_approval" | "approving_body">) => post<CurriculumSettings>(`${API}.save_settings`, s);
 export const discardVersion = (version: string) => post<Curriculum>(`${API}.discard`, { version });
 export const getStudentVersion = (student: string) => get<StudentVersion | null>(`${API}.student_version`, { student });
 export const moveStudent = (student: string, version: string, reason: string) =>

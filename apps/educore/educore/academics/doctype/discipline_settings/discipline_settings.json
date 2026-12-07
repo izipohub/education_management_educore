@@ -4,7 +4,7 @@
  "module": "Academics",
  "engine": "InnoDB",
  "creation": "2026-11-26 18:00:00.000000",
- "modified": "2026-11-26 18:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "index_web_pages_for_search": 0,
@@ -21,10 +21,18 @@
    "default": "10",
    "non_negative": 1,
    "description": "From the day the student is told of the decision."
+  },
+  {
+   "fieldname": "appeal_body",
+   "fieldtype": "Data",
+   "label": "Appeals Are Decided By",
+   "default": "Appeals Committee",
+   "description": "The committee or office whose decision the Registrar records, e.g. Appeals Committee or the Vice-Chancellor."
   }
  ],
  "field_order": [
-  "appeal_days"
+  "appeal_days",
+  "appeal_body"
  ],
  "issingle": 1,
  "track_changes": 1,

@@ -232,8 +232,10 @@ def _work() -> list[dict]:
 		items += _safely(_registry_work)
 	if _has(("Faculty Officer", "Registrar")):
 		items += _safely(_faculty_office_work)
-	if _has(("Faculty Officer", "Head of Department", "Dean")):
+	if _has(("Faculty Officer", "Head of Department", "Dean", "Registrar")):
 		items += _safely(_curriculum_work)
+	if _has(("Quality Assurance Officer",)):
+		items += _safely(_accreditation_work)
 	if _has(("Timetable Officer",)):
 		items += _safely(_timetable_work)
 	if _has(("Head of Department", "Dean")):
@@ -326,12 +328,25 @@ def _faculty_office_work() -> list:
 	return [_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"})]
 
 
+def _accreditation_work() -> list:
+	from educore.academics import accreditation as acc
+	from educore.api.v1 import accreditation
+
+	rows = accreditation.programmes()["rows"]
+	return [
+		_item(_("Programmes not accredited"), sum(1 for r in rows if r["state"] in (acc.LAPSED, acc.NONE)), "/accreditation"),
+		_item(_("Accreditations ending soon"), sum(1 for r in rows if r["state"] == acc.ENDING), "/accreditation"),
+	]
+
+
 def _curriculum_work() -> list:
+	from educore.academics import curriculum_versions as versions
 	from educore.api.v1 import curriculum
 
 	return [
 		_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum"),
 		_item(_("Curriculum versions returned"), len(curriculum.returned()), "/curriculum"),
+		_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum"),
 	]
 
 

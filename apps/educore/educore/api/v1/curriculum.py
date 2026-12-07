@@ -36,8 +36,10 @@ CURRICULUM_ROLES = (
 EDIT_ROLES = ("Faculty Officer", "Head of Department", "Dean", "System Manager")
 #: who approves a new version: the Dean of the faculty (never their own draft)
 APPROVE_ROLES = ("Dean", "System Manager")
-#: who puts one student on a newer version
+#: who puts one student on a newer version, records the approving body's (Senate's) resolution and sets how a
+#: version is approved: the Registrar, secretary of the Senate
 MOVE_ROLES = ("Registrar", "System Manager")
+SENATE_ROLES = MOVE_ROLES
 SEMESTERS = ("Semester 1", "Semester 2", "Year")
 
 
@@ -101,6 +103,10 @@ def _version_row(v, counts: dict) -> dict:
 		"review_note": v.review_note,
 		"prepared_by": frappe.db.get_value("User", v.prepared_by, "full_name") if v.prepared_by else None,
 		"submitted_on": str(v.submitted_on) if v.submitted_on else None,
+		"recommended_by": frappe.db.get_value("User", v.recommended_by, "full_name") if v.recommended_by else None,
+		"recommended_on": str(v.recommended_on) if v.recommended_on else None,
+		"senate_reference": v.senate_reference,
+		"senate_date": str(v.senate_date) if v.senate_date else None,
 		"approved_by": frappe.db.get_value("User", v.approved_by, "full_name") if v.approved_by else None,
 		"approved_on": str(v.approved_on) if v.approved_on else None,
 	}
@@ -115,7 +121,7 @@ def programme(name: str, version: str | None = None) -> dict:
 	all_versions = frappe.get_all(
 		"Curriculum Version",
 		filters={"programme": name},
-		fields=["name", "version_no", "first_intake", "status", "changes", "review_note", "prepared_by", "submitted_on", "approved_by", "approved_on"],
+		fields=["name", "version_no", "first_intake", "status", "changes", "review_note", "prepared_by", "submitted_on", "recommended_by", "recommended_on", "senate_reference", "senate_date", "approved_by", "approved_on"],
 		order_by="version_no desc",
 	)
 	counts = versions.followers(name)
@@ -123,7 +129,6 @@ def programme(name: str, version: str | None = None) -> dict:
 	if chosen and not any(v.name == chosen for v in all_versions):
 		frappe.throw(_("{0} is not a version of {1}").format(chosen, name))
 	selected = next((v for v in all_versions if v.name == chosen), None)
-	nqf = lambda course: frappe.get_cached_value("Course", course, "educore_nqf_level")  # noqa: E731
 	draft = selected and selected.status in (versions.DRAFT, versions.RETURNED)
 	newest = versions.approved(name)
 	return {
@@ -136,7 +141,7 @@ def programme(name: str, version: str | None = None) -> dict:
 		"level": doc.get("educore_study_level"),
 		"version": _version_row(selected, counts) if selected else None,
 		"versions": [_version_row(v, counts) for v in all_versions],
-		"courses": [{**c, "nqf_level": nqf(c["course"])} for c in (versions.courses(chosen) if chosen else rules.curriculum(name))],
+		"courses": versions.courses(chosen) if chosen else [{**c, "nqf_level": None} for c in rules.curriculum(name)],
 		"catalogue": frappe.get_all(
 			"Course",
 			fields=["name as course", "educore_course_code as code", "educore_credits as credits", "educore_nqf_level as nqf_level"],
@@ -155,6 +160,10 @@ def programme(name: str, version: str | None = None) -> dict:
 		"can_draft": can_edit() and not versions.open_draft(name),
 		"can_approve": bool(selected and selected.status == versions.SUBMITTED and can_approve() and selected.prepared_by != frappe.session.user),
 		"can_submit": bool(draft) and can_edit(),
+		# the approving body's resolution, recorded by the Registrar once the Dean recommended the version
+		"can_record_senate": bool(selected and selected.status == versions.RECOMMENDED and set(frappe.get_roles()) & set(SENATE_ROLES)),
+		"approving_body": versions.approving_body(),
+		"needs_senate": versions.needs_senate(),
 	}
 
 
@@ -211,11 +220,29 @@ def approve(version: str) -> dict:
 	return programme(doc.programme, version)
 
 
+def _require_senate():
+	if not set(frappe.get_roles()) & set(SENATE_ROLES):
+		frappe.throw(_("The {0}'s resolution is recorded by the Registrar").format(versions.approving_body()), frappe.PermissionError)
+
+
+@frappe.whitelist(methods=["POST"])
+def record_senate(version: str, reference: str, on: str) -> dict:
+	"""The approving body approved the version the Dean recommended: it takes effect"""
+	_require_senate()
+	doc = _version(version)
+	versions.record_senate(version, reference, on)
+	return programme(doc.programme, version)
+
+
 @frappe.whitelist(methods=["POST"])
 def return_version(version: str, reason: str) -> dict:
-	"""Back to the faculty, with what should change"""
-	_require_approve()
+	"""Back to the faculty, with what should change: by the Dean, or by the Registrar when the approving body
+	referred it back"""
 	doc = _version(version)
+	if doc.status == versions.RECOMMENDED:
+		_require_senate()
+	else:
+		_require_approve()
 	versions.return_draft(version, reason)
 	return programme(doc.programme, version)
 
@@ -243,6 +270,40 @@ def to_approve() -> list[dict]:
 		)
 		if v.programme in visible
 	]
+
+
+@frappe.whitelist(methods=["GET"])
+def for_senate() -> list[dict]:
+	"""Versions the Deans recommended, waiting for the approving body's resolution (the Registrar)"""
+	if not set(frappe.get_roles()) & set(SENATE_ROLES):
+		return []
+	return [
+		{"name": v.name, "programme": v.programme, "number": v.version_no, "first_intake": v.first_intake}
+		for v in frappe.get_all("Curriculum Version", filters={"status": versions.RECOMMENDED}, fields=["name", "programme", "version_no", "first_intake"])
+	]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_settings() -> dict:
+	_require_role()
+	return {
+		"needs_senate_approval": versions.needs_senate(),
+		"approving_body": versions.approving_body(),
+		"can_edit": bool(set(frappe.get_roles()) & set(SENATE_ROLES)),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_settings(needs_senate_approval: bool | int | str, approving_body: str) -> dict:
+	"""How a new version is approved (the Registrar)"""
+	_require_senate()
+	if not (approving_body or "").strip():
+		frappe.throw(_("Name the approving body, e.g. Senate or Academic Board"))
+	frappe.db.set_single_value(
+		"Curriculum Settings",
+		{"needs_senate_approval": 1 if frappe.parse_json(needs_senate_approval) else 0, "approving_body": approving_body.strip()},
+	)
+	return get_settings()
 
 
 @frappe.whitelist(methods=["GET"])

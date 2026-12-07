@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import Checkbox from "primevue/checkbox";
+import DatePicker from "primevue/datepicker";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
 import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { formatDate } from "@/core/format";
+import { formatDate, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -23,6 +26,7 @@ import {
   discardVersion,
   getCurriculum,
   newVersion,
+  recordSenate,
   returnVersion,
   saveCurriculum,
   semesterLabel,
@@ -91,7 +95,8 @@ async function act(run: () => Promise<Curriculum>, done: string) {
     acting.value = false;
   }
 }
-const rowsToSave = () => rows.value.map(({ course, year, semester, required, prerequisites }) => ({ course, year, semester, required, prerequisites }));
+const rowsToSave = () =>
+  rows.value.map(({ course, credits, nqf_level, year, semester, required, prerequisites }) => ({ course, credits, nqf_level, year, semester, required, prerequisites }));
 
 const drafting = ref(false);
 const draftIntake = ref<string | null>(null);
@@ -127,7 +132,21 @@ async function discard() {
 }
 async function approve() {
   const version = data.value?.version?.name;
-  if (version) await act(() => approveVersion(version), "Version approved");
+  const body = data.value?.approving_body ?? "Senate";
+  if (version) await act(() => approveVersion(version), data.value?.needs_senate ? `Recommended to the ${body}` : "Version approved");
+}
+// the approving body's resolution, recorded by the Registrar
+const recording = ref(false);
+const resolution = ref({ reference: "", on: null as Date | null });
+function startRecord() {
+  resolution.value = { reference: "", on: null };
+  recording.value = true;
+}
+async function storeResolution() {
+  const version = data.value?.version?.name;
+  const { reference, on } = resolution.value;
+  if (!version || !reference.trim() || !on) return;
+  if (await act(() => recordSenate(version, reference.trim(), toIsoDate(on)), "Version approved")) recording.value = false;
 }
 const returning = ref(false);
 const returnReason = ref("");
@@ -140,8 +159,8 @@ async function sendBack() {
   }
 }
 
-const key = (r: Pick<CurriculumCourse, "course" | "year" | "semester" | "required" | "prerequisites">) =>
-  `${r.course}|${r.year}|${r.semester}|${r.required}|${[...r.prerequisites].sort().join("+")}`;
+const key = (r: Pick<CurriculumCourse, "course" | "credits" | "nqf_level" | "year" | "semester" | "required" | "prerequisites">) =>
+  `${r.course}|${r.credits}|${r.nqf_level}|${r.year}|${r.semester}|${r.required}|${[...r.prerequisites].sort().join("+")}`;
 const changed = computed(() => {
   const saved = (data.value?.courses ?? []).map(key).sort().join(",");
   return saved !== rows.value.map(key).sort().join(",");
@@ -253,6 +272,14 @@ const subtitle = computed(() => {
             <dt>Prepared by</dt>
             <dd>{{ data.version.prepared_by }}<template v-if="data.version.submitted_on"> · submitted {{ formatDate(data.version.submitted_on) }}</template></dd>
           </div>
+          <div v-if="data.version.recommended_on">
+            <dt>Recommended</dt>
+            <dd>{{ [data.version.recommended_by, formatDate(data.version.recommended_on)].filter(Boolean).join(" · ") }}</dd>
+          </div>
+          <div v-if="data.version.senate_reference">
+            <dt>{{ data.approving_body }} resolution</dt>
+            <dd>{{ [data.version.senate_reference, formatDate(data.version.senate_date)].filter(Boolean).join(" · ") }}</dd>
+          </div>
           <div v-if="data.version.approved_on">
             <dt>Approved</dt>
             <dd>{{ [data.version.approved_by, formatDate(data.version.approved_on)].filter(Boolean).join(" · ") }}</dd>
@@ -263,7 +290,7 @@ const subtitle = computed(() => {
           </div>
         </dl>
         <p v-else class="ec-muted none">The faculty prepares the first version for the Dean's approval.</p>
-        <template v-if="data.can_draft || data.can_submit || data.can_approve" #footer>
+        <template v-if="data.can_draft || data.can_submit || data.can_approve || data.can_record_senate" #footer>
           <div class="version-actions">
             <EcButton v-if="data.can_draft" label="New version" variant="secondary" :disabled="acting" @click="startDraft" />
             <template v-if="data.can_submit">
@@ -272,7 +299,11 @@ const subtitle = computed(() => {
             </template>
             <template v-if="data.can_approve">
               <EcButton label="Return" variant="ghost" :disabled="acting" @click="returning = true" />
-              <EcButton label="Approve" variant="primary" :loading="acting" @click="approve" />
+              <EcButton :label="data.needs_senate ? `Recommend to the ${data.approving_body}` : 'Approve'" variant="primary" :loading="acting" @click="approve" />
+            </template>
+            <template v-if="data.can_record_senate">
+              <EcButton label="Return" variant="ghost" :disabled="acting" @click="returning = true" />
+              <EcButton :label="`Record the ${data.approving_body}'s approval`" variant="primary" :disabled="acting" @click="startRecord" />
             </template>
           </div>
         </template>
@@ -320,8 +351,14 @@ const subtitle = computed(() => {
                     <div v-if="r.prerequisites.length" class="needs">Needs {{ r.prerequisites.join(", ") }} passed</div>
                     <button v-if="editable" type="button" class="needs-edit" @click="startNeeds(r)">{{ r.prerequisites.length ? "Change prerequisites" : "Add a prerequisite" }}</button>
                   </td>
-                  <td class="num">{{ r.nqf_level ?? "" }}</td>
-                  <td class="num">{{ r.credits }}</td>
+                  <template v-if="editable">
+                    <td class="num"><InputNumber v-model="r.nqf_level" :min="1" :max="10" :use-grouping="false" size="small" :aria-label="`NQF level of ${r.course_name}`" @input="(e) => (r.nqf_level = typeof e.value === 'number' ? e.value : null)" class="num-input" fluid /></td>
+                    <td class="num"><InputNumber v-model="r.credits" :min="0" :use-grouping="false" size="small" :aria-label="`Credits of ${r.course_name}`" @input="(e) => (r.credits = typeof e.value === 'number' ? e.value : 0)" class="num-input" fluid /></td>
+                  </template>
+                  <template v-else>
+                    <td class="num">{{ r.nqf_level ?? "" }}</td>
+                    <td class="num">{{ r.credits }}</td>
+                  </template>
                   <td v-if="editable"><Checkbox v-model="r.required" binary :aria-label="`${r.course_name} required`" /></td>
                   <td v-else>{{ r.required ? "Required" : "Elective" }}</td>
                   <template v-if="editable">
@@ -402,6 +439,26 @@ const subtitle = computed(() => {
     </template>
   </EcModal>
 
+  <EcModal
+    :open="recording"
+    :title="`Record the ${data?.approving_body ?? 'Senate'}'s approval`"
+    :description="data?.version ? `${versionLabel(data.version)}. It takes effect from its first intake.` : ''"
+    @update:open="(v: boolean) => (recording = v)"
+  >
+    <div class="pair">
+      <EcField label="Resolution" for="senate-ref">
+        <InputText id="senate-ref" v-model="resolution.reference" placeholder="e.g. SEN/2026/14" fluid />
+      </EcField>
+      <EcField label="Meeting date" for="senate-on">
+        <DatePicker v-model="resolution.on" input-id="senate-on" date-format="dd-mm-yy" :max-date="new Date()" show-icon fluid />
+      </EcField>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="recording = false" />
+      <EcButton label="Record" variant="primary" :disabled="!resolution.reference.trim() || !resolution.on" :loading="acting" @click="storeResolution" />
+    </template>
+  </EcModal>
+
   <EcModal :open="editingNeeds !== null" :title="`Prerequisites: ${editingNeeds?.course_name ?? ''}`" description="Courses to pass first, wherever this course is taught, once the version is approved" @update:open="(v: boolean) => !v && (editingNeeds = null)">
     <EcField label="Courses to pass first" for="needs">
       <MultiSelect v-model="needs" input-id="needs" :options="needOptions" option-label="label" option-value="value" filter display="chip" placeholder="None" fluid />
@@ -448,8 +505,19 @@ const subtitle = computed(() => {
 }
 
 .period,
-.year {
+.year,
+.num-input {
   width: 100%;
+}
+
+.num-input :deep(input) {
+  text-align: right;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
 }
 
 .needs {

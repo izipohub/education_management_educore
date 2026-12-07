@@ -115,7 +115,7 @@ TEMPLATES = {
 	),
 	"disciplinary_appeal_decided": (
 		"Your disciplinary appeal",
-		["Dear {first_name},", "Your appeal is {outcome}. The decision now stands as: {now}.", "Reasons: {reasons}"],
+		["Dear {first_name},", "The {body} has decided your appeal: it is {outcome}. The decision now stands as: {now}.", "Reasons: {reasons}"],
 		"my-studies",
 		"Office of the Registrar",
 	),

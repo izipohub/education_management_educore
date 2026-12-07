@@ -248,7 +248,7 @@ def _queue_row(row, approved: bool) -> dict:
 			{
 				"course": c.course,
 				"course_name": c.course_name,
-				"credits": rules.credits(c.course),
+				"credits": rules.credits(c.course, row.student, doc.program),
 				"semester": when.get(c.course, "Year"),
 				"repeat": states.get(c.course, {}).get("state") == rules.REPEAT,
 			}

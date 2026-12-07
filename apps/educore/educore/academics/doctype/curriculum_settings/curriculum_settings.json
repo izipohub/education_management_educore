@@ -1,0 +1,51 @@
+{
+ "creation": "2026-12-07 13:00:00.000000",
+ "modified": "2026-12-07 13:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Curriculum Settings",
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "How a new curriculum version is approved (educore.academics.curriculum_versions).",
+ "fields": [
+  {
+   "fieldname": "needs_senate_approval",
+   "fieldtype": "Check",
+   "label": "The Dean Recommends; the Approving Body Approves",
+   "default": "1",
+   "description": "On: a version takes effect once the Registrar records the approving body's resolution. Off: the Dean's approval is final."
+  },
+  {
+   "fieldname": "approving_body",
+   "fieldtype": "Data",
+   "label": "Approving Body",
+   "default": "Senate",
+   "description": "e.g. Senate or Academic Board."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "field_order": [
+  "needs_senate_approval",
+  "approving_body"
+ ]
+}

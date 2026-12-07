@@ -107,12 +107,21 @@ def _open_intakes() -> list[dict]:
 def options() -> dict:
 	"""Open intakes, the offerings and their entry requirements, subjects, grades and required documents"""
 	settings = rules.settings()
+	from educore.academics import accreditation
+
+	intakes = _open_intakes()
 	offerings = frappe.get_all(
 		"Programme Offering",
 		filters={"is_active": 1},
 		fields=["name", "program", "campus", "mode_of_study"],
 		order_by="program asc, campus asc",
 	)
+	# a programme not accredited for any open intake is not offered (educore.academics.accreditation)
+	open_to = {
+		p: any(not accreditation.intake_blockers(p, i.academic_year) for i in intakes)
+		for p in {o.program for o in offerings}
+	}
+	offerings = [o for o in offerings if open_to[o.program]]
 	programmes = {}
 	for offering in offerings:
 		if offering.program not in programmes:
@@ -138,7 +147,7 @@ def options() -> dict:
 	for row in settings.points_scale:
 		grades.setdefault(row.level, []).append(row.grade)
 	return {
-		"intakes": _open_intakes(),
+		"intakes": intakes,
 		"offerings": offerings,
 		"subjects": frappe.get_all(
 			"School Subject", filters={"requirement_only": 0}, pluck="name", order_by="name asc"

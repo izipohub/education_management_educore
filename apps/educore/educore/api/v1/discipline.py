@@ -98,6 +98,8 @@ def _serialise(doc, for_student: bool = False) -> dict:
 		"appealed_on": str(doc.appealed_on) if doc.appealed_on else None,
 		"appeal_outcome": doc.appeal_outcome,
 		"appeal_note": doc.appeal_note,
+		"appeal_body": doc.get("appeal_body"),
+		"appeal_reference": doc.get("appeal_reference"),
 		"fine": flt(doc.fine),
 		"fine_unpaid": charges.unpaid(doc.fine_invoice),
 		"suspended_from": str(doc.suspended_from) if doc.suspended_from else None,
@@ -124,6 +126,8 @@ def _serialise(doc, for_student: bool = False) -> dict:
 		"earlier": frappe.db.count("Disciplinary Case", {"student": doc.student, "name": ("!=", doc.name), "finding": d.RESPONSIBLE}),
 		"can_handle": _has(HANDLE_ROLES),
 		"can_decide_appeal": _has(APPEAL_ROLES) and doc.status == d.APPEALED,
+		# who decides appeals, as the university set it: the Registrar records their decision
+		"appeals_decided_by": d.appeal_body(),
 	}
 
 
@@ -141,7 +145,7 @@ def cases() -> dict:
 	for r in rows:
 		for k in ("incident_date", "reported_on", "hearing_on", "appealed_on"):
 			r[k] = str(r[k]) if r[k] else None
-	return {"rows": rows, "appeal_days": d.appeal_days(), "can_set_rules": _has(APPEAL_ROLES), "can_handle": _has(HANDLE_ROLES)}
+	return {"rows": rows, "appeal_days": d.appeal_days(), "appeal_body": d.appeal_body(), "can_set_rules": _has(APPEAL_ROLES), "can_handle": _has(HANDLE_ROLES)}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -183,20 +187,25 @@ def decide(
 @frappe.whitelist(methods=["POST"])
 def decide_appeal(
 	name: str, outcome: str, note: str, sanction: str | None = None, fine: float | str = 0,
-	suspended_from: str | None = None, suspended_until: str | None = None,
+	suspended_from: str | None = None, suspended_until: str | None = None, body: str | None = None, reference: str | None = None,
 ) -> dict:
+	"""The Registrar records the decision of the committee or office that heard the appeal, with its reference"""
 	doc = _case(name, APPEAL_ROLES)
-	d.decide_appeal(doc, outcome, note, sanction, flt(fine), suspended_from, suspended_until)
+	d.decide_appeal(doc, outcome, note, sanction, flt(fine), suspended_from, suspended_until, body, reference)
 	return _serialise(doc)
 
 
 @frappe.whitelist(methods=["POST"])
-def save_rules(appeal_days: int | str) -> dict:
+def save_rules(appeal_days: int | str, appeal_body: str | None = None) -> dict:
 	_require(APPEAL_ROLES)
 	days = frappe.utils.cint(appeal_days)
 	if not 1 <= days <= 60:
 		frappe.throw(_("Between 1 and 60 days"))
 	frappe.db.set_single_value("Discipline Settings", "appeal_days", days)
+	if appeal_body is not None:
+		if not appeal_body.strip():
+			frappe.throw(_("Say who decides appeals"))
+		frappe.db.set_single_value("Discipline Settings", "appeal_body", appeal_body.strip())
 	return cases()
 
 

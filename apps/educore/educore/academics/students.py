@@ -37,11 +37,15 @@ def validate_applicant(doc, method=None):
 	doc.educore_mode_of_study = offering.mode_of_study
 	if doc.is_new() and not offering.is_active:
 		frappe.throw(_("{0} is not taking applications").format(offering.name))
+	if doc.is_new() and status != "Draft":
+		# a paper application captured by staff: only for a programme accredited for the intake
+		_check_accreditation(doc)
 	if not doc.is_new() and doc.has_value_changed("application_status"):
 		before = doc.get_doc_before_save()
 		# an online application must be complete to submit; a paper application staff capture was checked in person
 		if before and before.application_status == "Draft" and status == "Applied" and doc.get("educore_applicant_user"):
 			application.check_submission(doc)
+			_check_accreditation(doc)
 		_record_decision(doc, offering)
 
 
@@ -50,9 +54,27 @@ NEEDS_REASON = ("Rejected",)
 DECISIONS = ("Approved", "Rejected")
 
 
+def _intake_year(doc) -> str | None:
+	if doc.get("student_admission"):
+		return frappe.db.get_value("Student Admission", doc.student_admission, "academic_year") or doc.get("academic_year")
+	return doc.get("academic_year")
+
+
+def _check_accreditation(doc):
+	"""Every programme applied for may take students for the intake (educore.academics.accreditation)"""
+	from educore.academics import accreditation
+
+	programmes = [doc.program] + [c.program for c in doc.get("educore_choices") or [] if c.program]
+	for program in dict.fromkeys(p for p in programmes if p):
+		accreditation.check_intake(program, _intake_year(doc))
+
+
 def _record_decision(doc, offering):
 	status = doc.application_status
 	if status == "Approved":
+		from educore.academics import accreditation
+
+		accreditation.check_intake(doc.program, _intake_year(doc))
 		from educore.admissions.application import decision_blockers
 
 		blockers = decision_blockers(doc)

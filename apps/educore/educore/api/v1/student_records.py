@@ -116,7 +116,7 @@ def student(name: str) -> dict:
 		when = registration_rules.semesters(pe.program, name)
 		courses = sorted(
 			(
-				{"course": c.course, "course_name": c.course_name, "credits": registration_rules.credits(c.course), "semester": when.get(c.course, "Year")}
+				{"course": c.course, "course_name": c.course_name, "credits": registration_rules.credits(c.course, name, pe.program), "semester": when.get(c.course, "Year")}
 				for c in frappe.get_doc("Program Enrollment", pe.name).courses
 			),
 			key=lambda c: (registration_rules.SEMESTER_ORDER.get(c["semester"], 9), c["course_name"]),

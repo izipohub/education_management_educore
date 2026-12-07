@@ -34,11 +34,19 @@ UPHELD, CHANGED, OVERTURNED = "Upheld", "Changed", "Overturned"
 SEEN_BY_STUDENT = (HEARING, DECIDED, APPEALED, CLOSED)
 FINE_ITEM = "Disciplinary Fine"
 DEFAULT_APPEAL_DAYS = 10
+DEFAULT_APPEAL_BODY = "Appeals Committee"
 
 
 def ensure_defaults():
-	if "appeal_days" not in frappe.db.sql_list("select field from `tabSingles` where doctype = 'Discipline Settings'"):
+	stored = frappe.db.sql_list("select field from `tabSingles` where doctype = 'Discipline Settings'")
+	if "appeal_days" not in stored:
 		frappe.db.set_single_value("Discipline Settings", "appeal_days", DEFAULT_APPEAL_DAYS)
+	if "appeal_body" not in stored:
+		frappe.db.set_single_value("Discipline Settings", "appeal_body", DEFAULT_APPEAL_BODY)
+
+
+def appeal_body() -> str:
+	return frappe.db.get_single_value("Discipline Settings", "appeal_body") or DEFAULT_APPEAL_BODY
 
 
 def appeal_days() -> int:
@@ -199,9 +207,13 @@ def appeal(doc, reason: str):
 	doc.save(ignore_permissions=True)
 
 
-def decide_appeal(doc, outcome: str, note: str, sanction: str | None = None, fine: float = 0, suspended_from=None, suspended_until=None):
-	"""The Registrar: the decision upheld, changed (a new sanction) or overturned; a fine no longer due is cancelled if
-	unpaid (a fine paid is Finance's to refund), a changed fine invoiced"""
+def decide_appeal(
+	doc, outcome: str, note: str, sanction: str | None = None, fine: float = 0, suspended_from=None, suspended_until=None,
+	body: str | None = None, reference: str | None = None,
+):
+	"""The Registrar records the appeal decision of the committee or office that heard it (the university's appeals
+	committee by default) with its reference: the decision upheld, changed (a new sanction) or overturned; a fine no
+	longer due is cancelled if unpaid (a fine paid is Finance's to refund), a changed fine invoiced"""
 	from educore.academics import notify
 	from educore.finance import charges
 
@@ -209,6 +221,8 @@ def decide_appeal(doc, outcome: str, note: str, sanction: str | None = None, fin
 	if outcome not in (UPHELD, CHANGED, OVERTURNED):
 		frappe.throw(_("Choose the outcome of the appeal"))
 	note = _note(note, _("Give the reasons"))
+	body = _note(body or appeal_body(), _("Say who decided the appeal"))
+	reference = _note(reference, _("Give the reference of the appeal decision (the minute or resolution)"))
 	if outcome == CHANGED:
 		if sanction not in SANCTIONS:
 			frappe.throw(_("Choose the new sanction"))
@@ -224,11 +238,11 @@ def decide_appeal(doc, outcome: str, note: str, sanction: str | None = None, fin
 			"fine_invoice": None,
 		}
 		doc.update(changed)
-	doc.update({"status": CLOSED, "appeal_outcome": outcome, "appeal_note": note, "appeal_decided_by": frappe.session.user, "appeal_decided_on": nowdate()})
+	doc.update({"status": CLOSED, "appeal_outcome": outcome, "appeal_note": note, "appeal_body": body, "appeal_reference": reference, "appeal_decided_by": frappe.session.user, "appeal_decided_on": nowdate()})
 	doc.save(ignore_permissions=True)
 	if doc.sanction == FINE and outcome == CHANGED:
 		doc.db_set("fine_invoice", charges.invoice(doc.student, doc.campus, FINE_ITEM, _("Disciplinary fine"), doc.fine, _("Disciplinary case {0}, after appeal").format(doc.name)))
-	notify.send(doc.student, "disciplinary_appeal_decided", doc, outcome=_(outcome).lower(), now=describe(doc), reasons=note)
+	notify.send(doc.student, "disciplinary_appeal_decided", doc, outcome=_(outcome).lower(), now=describe(doc), reasons=note, body=body)
 
 
 def describe(doc) -> str:

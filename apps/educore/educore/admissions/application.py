@@ -350,11 +350,13 @@ def _evidence_gaps(doc, pathway) -> list[str]:
 
 def decision_blockers(doc) -> list[str]:
 	"""What stops staff approving an online application: unverified required documents, an unsettled fee"""
+	from educore.academics import accreditation
 	from educore.admissions.fees import settled
 
+	year = frappe.db.get_value("Student Admission", doc.student_admission, "academic_year") if doc.get("student_admission") else doc.get("academic_year")
+	blockers = accreditation.intake_blockers(doc.program, year) if doc.get("program") else []
 	if not doc.get("educore_applicant_user"):
-		return []  # a paper application captured by staff was checked in person
-	blockers = []
+		return blockers  # a paper application captured by staff was checked in person
 	rules = settings()
 	uploaded = {d.document_type: d for d in doc.get("educore_documents") or []}
 	for document in required_documents(doc) if rules.approval_needs_verified_documents else []:

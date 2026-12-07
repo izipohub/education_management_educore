@@ -41,6 +41,7 @@ async function load() {
     const page = await listCases();
     rows.value = page.rows;
     appealDays.value = page.appeal_days;
+    appealBody.value = page.appeal_body;
     canSetRules.value = page.can_set_rules;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -77,9 +78,13 @@ const columns = computed<Column[]>(() => [
 // the days to appeal (Registrar)
 const editing = ref(false);
 const days = ref(10);
+const appealBody = ref("Appeals Committee");
+const body = ref("");
 async function saveRule() {
   try {
-    appealDays.value = (await saveDisciplineRules(days.value)).appeal_days;
+    const saved = await saveDisciplineRules(days.value, body.value);
+    appealDays.value = saved.appeal_days;
+    appealBody.value = saved.appeal_body;
     editing.value = false;
     toast.add({ severity: "success", summary: "Saved", life: 2000 });
   } catch (e) {
@@ -111,8 +116,8 @@ async function saveRule() {
           <InputText v-model="search" placeholder="Student" aria-label="Search cases" fluid size="small" />
         </IconField>
         <span class="rule">
-          <span class="ec-muted">Appeals within {{ appealDays }} days</span>
-          <EcButton v-if="canSetRules" label="Change" variant="ghost" size="sm" @click="(days = appealDays), (editing = true)" />
+          <span class="ec-muted">Appeals within {{ appealDays }} days · decided by the {{ appealBody }}</span>
+          <EcButton v-if="canSetRules" label="Change" variant="ghost" size="sm" @click="(days = appealDays), (body = appealBody), (editing = true)" />
         </span>
       </template>
       <template #cell-student_name="{ row: r }">
@@ -131,9 +136,12 @@ async function saveRule() {
     </DataTable>
   </section>
 
-  <EcModal v-model:open="editing" title="Days to appeal" description="From the day the student is told of the decision">
-    <EcField label="Days" for="appeal-days">
+  <EcModal v-model:open="editing" title="Appeals">
+    <EcField label="Days to appeal" for="appeal-days" hint="From the day the student is told of the decision">
       <InputNumber v-model="days" input-id="appeal-days" :min="1" :max="60" show-buttons fluid />
+    </EcField>
+    <EcField label="Decided by" for="appeal-body" hint="The committee or office whose decision the Registrar records">
+      <InputText id="appeal-body" v-model="body" fluid />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editing = false" />

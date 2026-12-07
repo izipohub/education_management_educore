@@ -69,8 +69,11 @@ class TestDiscipline(IntegrationTestCase):
 		frappe.set_user(AFFAIRS_KMP)
 		self.assertRaises(frappe.PermissionError, api.decide_appeal, name, d.OVERTURNED, "Allowed calculator")
 		frappe.set_user(REGISTRAR)
-		case = api.decide_appeal(name, d.OVERTURNED, "The invigilator confirms the calculator was allowed")
+		# the Registrar records the appeals committee's decision, with its reference
+		self.assertRaises(frappe.ValidationError, api.decide_appeal, name, d.OVERTURNED, "Allowed calculator")
+		case = api.decide_appeal(name, d.OVERTURNED, "The invigilator confirms the calculator was allowed", reference="AC 2026/14")
 		self.assertEqual((case["status"], case["finding"], case["sanction"]), (d.CLOSED, d.NOT_RESPONSIBLE, None))
+		self.assertEqual((case["appeal_body"], case["appeal_reference"]), (d.appeal_body(), "AC 2026/14"))
 		events = [e["event"] for e in history.of_student(self.student)]
 		self.assertIn("Disciplinary appeal overturned", events)
 
@@ -104,7 +107,7 @@ class TestDiscipline(IntegrationTestCase):
 		frappe.set_user(STUDENT)
 		api.appeal(name, "The computer was already broken")
 		frappe.set_user(REGISTRAR)
-		case = api.decide_appeal(name, d.CHANGED, "Partly broken already: a warning", d.WARNING)
+		case = api.decide_appeal(name, d.CHANGED, "Partly broken already: a warning", d.WARNING, body="Vice-Chancellor", reference="VC 2026/3")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "docstatus"), 2)
 		self.assertEqual(case["sanction"], d.WARNING)
 

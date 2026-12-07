@@ -165,4 +165,41 @@ def create_catalogue() -> dict:
 				frappe.db.set_value("Programme Offering", existing, "intake_capacity", capacity)
 			offerings += 1
 
+	accreditations()
 	return {"courses": len(COURSES), "programmes": len(PROGRAMMES), "offerings": offerings}
+
+
+#: every programme accredited by the qualifications authority (one ending within the notice months), and the
+#: nursing degree by its professional council too
+NQA = "Namibia Qualifications Authority"
+ACCREDITATION_ENDS = {"DIT": ("2027-04-30", "Laboratory capacity at Oshakati to be reported before renewal.")}
+COUNCILS = {
+	"BNS": ("Nursing Council of Namibia", "2024-01-01", "2028-12-31", "Clinical placement agreements with the regional hospitals renewed every year."),
+}
+
+
+def accreditations():
+	for code, name, _unit, _qualification, level, *_rest in PROGRAMMES:
+		program = frappe.db.get_value("Program", {"educore_programme_code": code})
+		if not program or frappe.db.exists("Programme Accreditation", {"programme": program}):
+			continue
+		until, conditions = ACCREDITATION_ENDS.get(code, ("2028-02-29", None))
+		records = [(NQA, f"NQA/ACC/{code}/2023", level, "2023-02-15", "2023-03-01", until, conditions)]
+		if code in COUNCILS:
+			body, start, end, note = COUNCILS[code]
+			records.append((body, f"NCN/{code}/{start[:4]}", None, start, start, end, note))
+		for body, reference, nqf, decided, start, end, note in records:
+			frappe.get_doc(
+				{
+					"doctype": "Programme Accreditation",
+					"programme": program,
+					"body": body,
+					"status": "Accredited",
+					"reference": reference,
+					"nqf_level": nqf,
+					"accredited_on": decided,
+					"valid_from": start,
+					"valid_until": end,
+					"conditions": note,
+				}
+			).insert(ignore_permissions=True)

@@ -23,6 +23,8 @@ def _current_student() -> dict:
 
 
 def _enrolments(student: str) -> list[dict]:
+	from educore.registration import rules
+
 	rows = frappe.get_all(
 		"Program Enrollment",
 		filters={"student": student, "docstatus": 1},
@@ -45,15 +47,15 @@ def _enrolments(student: str) -> list[dict]:
 			"Course Enrollment", filters={"program_enrollment": row.name}, pluck="course", order_by="course asc"
 		)
 		row["courses"] = [
-			frappe.db.get_value(
-				"Course",
-				course,
-				["name as course", "educore_course_code as code", "educore_credits as credits", "educore_nqf_level as nqf_level"],
-				as_dict=True,
-			)
+			{
+				"course": course,
+				"code": frappe.db.get_value("Course", course, "educore_course_code"),
+				"credits": rules.credits(course, student, row.program),
+				"nqf_level": rules.nqf_level(course, student, row.program),
+			}
 			for course in courses
 		]
-		row["courses"].sort(key=lambda c: c.code or c.course)
+		row["courses"].sort(key=lambda c: c["code"] or c["course"])
 	return rows
 
 

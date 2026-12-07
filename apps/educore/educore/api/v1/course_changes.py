@@ -47,7 +47,7 @@ def _serialise(doc) -> dict:
 		"reason": doc.reason,
 		"review_note": doc.review_note,
 		"items": [
-			{"action": i.action, "course": i.course, "course_name": i.course_name, "credits": rules.credits(i.course)} for i in doc.items
+			{"action": i.action, "course": i.course, "course_name": i.course_name, "credits": rules.credits(i.course, doc.student, doc.program)} for i in doc.items
 		],
 	}
 

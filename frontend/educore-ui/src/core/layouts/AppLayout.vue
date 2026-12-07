@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Award,
+  BadgeCheck,
   Banknote,
   BookOpen,
   CalendarCog,
@@ -49,6 +50,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
+import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
 import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
@@ -133,6 +135,7 @@ const NAV: NavItem[] = [
   { label: "Service requests", icon: MessagesSquare, to: "/service-requests", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, section: "Academic" },
+  { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },
   { label: "Timetable", icon: CalendarDays, to: "/timetable", roles: TIMETABLE_ROLES, section: "Academic" },
   { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ["Timetable Officer", "Facilities Manager", "System Manager"], section: "Academic" },

@@ -132,10 +132,10 @@ async function confirmDecision() {
 }
 
 // the appeal (Registrar)
-const appeal = reactive({ open: false, outcome: "Upheld", sanction: null as string | null, fine: 0, from: null as Date | null, until: null as Date | null, note: "" });
+const appeal = reactive({ open: false, outcome: "Upheld", sanction: null as string | null, fine: 0, from: null as Date | null, until: null as Date | null, note: "", body: "", reference: "" });
 const appealReady = computed(
   () =>
-    Boolean(appeal.note.trim()) &&
+    Boolean(appeal.note.trim() && appeal.body.trim() && appeal.reference.trim()) &&
     (appeal.outcome !== "Changed" || (Boolean(appeal.sanction) && (appeal.sanction !== "Fine" || appeal.fine > 0) && (appeal.sanction !== "Suspension" || Boolean(appeal.from && appeal.until)))),
 );
 async function confirmAppeal() {
@@ -148,8 +148,10 @@ async function confirmAppeal() {
         fine: appeal.fine,
         suspended_from: appeal.from ? toIsoDate(appeal.from) : null,
         suspended_until: appeal.until ? toIsoDate(appeal.until) : null,
+        body: appeal.body.trim(),
+        reference: appeal.reference.trim(),
       }),
-    "Appeal decided; the student is told",
+    "Appeal decision recorded; the student is told",
   );
   if (ok) appeal.open = false;
 }
@@ -183,7 +185,7 @@ const outcomes = [
         <EcButton label="Change the hearing" variant="ghost" :disabled="busy" @click="openHearing" />
         <EcButton label="Record the decision" variant="primary" :disabled="busy" @click="openDecision" />
       </template>
-      <EcButton v-else-if="c.can_decide_appeal" label="Decide the appeal" variant="primary" :disabled="busy" @click="Object.assign(appeal, { open: true, outcome: 'Upheld', sanction: null, fine: 0, from: new Date(), until: null, note: '' })" />
+      <EcButton v-else-if="c.can_decide_appeal" label="Record the appeal decision" variant="primary" :disabled="busy" @click="Object.assign(appeal, { open: true, outcome: 'Upheld', sanction: null, fine: 0, from: new Date(), until: null, note: '', body: c.appeals_decided_by, reference: '' })" />
     </template>
 
     <template v-if="c">
@@ -213,7 +215,7 @@ const outcomes = [
 
       <EcPanel v-if="c.appeal_reason" title="Appeal" :note="formatDate(c.appealed_on)">
         <p class="text">{{ c.appeal_reason }}</p>
-        <p v-if="c.appeal_outcome" class="appeal-outcome"><strong>{{ c.appeal_outcome }}</strong> · {{ c.appeal_decided_by }}: {{ c.appeal_note }}</p>
+        <p v-if="c.appeal_outcome" class="appeal-outcome"><strong>{{ c.appeal_outcome }}</strong> · {{ [c.appeal_body, c.appeal_reference].filter(Boolean).join(", ") || c.appeal_decided_by }}: {{ c.appeal_note }}</p>
       </EcPanel>
     </template>
 
@@ -298,8 +300,12 @@ const outcomes = [
     </template>
   </EcModal>
 
-  <EcModal v-model:open="appeal.open" title="Decide the appeal" :description="c?.appeal_reason ?? undefined" size="md">
+  <EcModal v-model:open="appeal.open" title="Record the appeal decision" :description="c?.appeal_reason ?? undefined" size="md">
     <div class="form">
+      <div class="pair">
+        <EcField label="Decided by" for="a-body"><InputText id="a-body" v-model="appeal.body" fluid /></EcField>
+        <EcField label="Reference" for="a-reference" hint="The minute or resolution"><InputText id="a-reference" v-model="appeal.reference" fluid /></EcField>
+      </div>
       <EcSegmented v-model="appeal.outcome" :options="outcomes" label="Outcome" />
       <template v-if="appeal.outcome === 'Changed'">
         <EcField label="New sanction" for="a-sanction">
@@ -320,7 +326,7 @@ const outcomes = [
     </div>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="appeal.open = false" />
-      <EcButton label="Decide" variant="primary" :loading="busy" :disabled="!appealReady" @click="confirmAppeal" />
+      <EcButton label="Record" variant="primary" :loading="busy" :disabled="!appealReady" @click="confirmAppeal" />
     </template>
   </EcModal>
 </template>

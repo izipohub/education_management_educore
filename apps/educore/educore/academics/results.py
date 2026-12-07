@@ -211,8 +211,8 @@ def update_standing(students: list[str], academic_year: str):
 			(academic_year, student),
 			as_dict=True,
 		)
-		total = sum(credits(r.course) for r in rows)
-		failed = sum(credits(r.course) for r in rows if r.result in NOT_PASSED)
+		total = sum(credits(r.course, student) for r in rows)
+		failed = sum(credits(r.course, student) for r in rows if r.result in NOT_PASSED)
 		if not total:
 			continue
 		probation = 100 * failed / total >= share

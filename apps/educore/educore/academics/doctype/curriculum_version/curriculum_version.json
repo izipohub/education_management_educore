@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-06 10:00:00.000000",
- "modified": "2026-12-06 10:00:00.000000",
+ "modified": "2026-12-07 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -58,7 +58,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Draft\nSubmitted\nReturned\nApproved\nSuperseded",
+   "options": "Draft\nSubmitted\nReturned\nRecommended\nApproved\nSuperseded",
    "default": "Draft",
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -74,6 +74,31 @@
    "fieldname": "submitted_on",
    "fieldtype": "Datetime",
    "label": "Submitted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recommended_by",
+   "fieldtype": "Link",
+   "label": "Recommended By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recommended_on",
+   "fieldtype": "Datetime",
+   "label": "Recommended On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "senate_reference",
+   "fieldtype": "Data",
+   "label": "Approving Body's Resolution",
+   "read_only": 1
+  },
+  {
+   "fieldname": "senate_date",
+   "fieldtype": "Date",
+   "label": "Resolution Date",
    "read_only": 1
   },
   {
@@ -171,6 +196,10 @@
   "status",
   "prepared_by",
   "submitted_on",
+  "recommended_by",
+  "recommended_on",
+  "senate_reference",
+  "senate_date",
   "approved_by",
   "approved_on",
   "notes_section",
