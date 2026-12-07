@@ -39,7 +39,15 @@ export interface Lecturer {
   state: LecturerState;
   missing: string[];
   login: { name: string; full_name: string; enabled: 0 | 1; last_login: string | null } | null;
-  staff_record: { name: string; employee_name: string; designation: string | null; date_of_joining: string | null; status: string } | null;
+  staff_record: {
+    name: string;
+    employee_name: string;
+    designation: string | null;
+    date_of_joining: string | null;
+    status: string;
+    /** verified by HR */
+    qualifications: { qualification: string; school_univ: string; level: string | null; year_of_passing: number | null }[];
+  } | null;
   positions: string[];
   classes: { name: string; course: string; course_name: string | null; code: string | null; campus: string | null; academic_year: string; students: number }[];
   /** the current semester's workload; null for a lecturer who left */

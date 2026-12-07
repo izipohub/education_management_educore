@@ -233,6 +233,9 @@ def create():
 	from educore.setup import demo_institution
 
 	print(f"{demo_institution.create()} policies in the register; calendar and committees set up")
+	from educore.setup import demo_staff
+
+	print(f"{demo_staff.create()} staff records, with their line managers and leave")
 	frappe.db.commit()
 	print(
 		f"{enrolled} students enrolled for 2026; for 2027: {len(APPLICANTS)} applications pending, "

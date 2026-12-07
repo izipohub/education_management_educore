@@ -132,6 +132,8 @@ def create() -> int:
 	if not (frappe.local.site or "").endswith(".localhost"):
 		frappe.throw("Demo data is only for a *.localhost development site")
 	frappe.set_user("Administrator")
+	# the staff holiday list is rebuilt once, below, not after every date
+	frappe.flags.educore_defer_holidays = True
 	for date, what in HOLIDAYS:
 		if not frappe.db.exists("Calendar Event", {"title": what, "starts_on": date}):
 			frappe.get_doc({"doctype": "Calendar Event", "title": what, "category": "Holiday", "starts_on": date, "for_students": 1}).insert(ignore_permissions=True)
@@ -140,6 +142,10 @@ def create() -> int:
 			frappe.get_doc(
 				{"doctype": "Calendar Event", "title": title, "category": category, "starts_on": starts, "ends_on": ends, "for_students": students, "notes": notes}
 			).insert(ignore_permissions=True)
+	frappe.flags.educore_defer_holidays = False
+	from educore.staff import leave
+
+	leave.sync_holidays()
 
 	faculty = frappe.db.get_value("Department", {"educore_unit_type": "Faculty", "department_name": FST})
 	for name, kind, fac, members in COMMITTEES:

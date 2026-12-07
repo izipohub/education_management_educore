@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { signIn } from "./support";
+
+test("a lecturer applies for leave on My HR and withdraws it", async ({ page }) => {
+  await signIn(page, "lecturer.nurs.whk");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" }).click();
+  await expect(page.getByRole("heading", { name: "My HR" })).toBeVisible();
+  await expect(page.getByRole("paragraph").filter({ hasText: /^Annual Leave$/ })).toBeVisible();
+  // an earlier run stopped half-way: its application would overlap this one
+  const left = page.getByRole("row").filter({ hasText: "19-03-2027" }).filter({ hasText: "Waiting" });
+  if (await left.count()) {
+    await left.getByRole("button", { name: "Withdraw" }).click();
+    await page.getByRole("dialog", { name: "Withdraw the leave" }).getByRole("button", { name: "Withdraw" }).click();
+    await expect(left).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Apply for leave" }).click();
+  const modal = page.getByRole("dialog", { name: "Apply for leave" });
+  // Friday 19 to Tuesday 23 March 2027: the weekend and Independence Day (observed) are not counted
+  await modal.getByLabel("First day").fill("19-03-2027");
+  await modal.getByLabel("First day").press("Escape");
+  await modal.getByLabel("Last day").fill("23-03-2027");
+  await modal.getByLabel("Last day").press("Escape");
+  await expect(modal.getByText("2 days of leave")).toBeVisible();
+  await modal.getByRole("button", { name: "Apply", exact: true }).click();
+  // earlier runs' withdrawn applications stay listed: the waiting one is this run's
+  const row = page.getByRole("row").filter({ hasText: "19-03-2027" }).filter({ hasText: "Waiting" });
+  await expect(row).toHaveCount(1);
+  await page.screenshot({ path: "e2e/results/my-hr.png", fullPage: true });
+  await row.getByRole("button", { name: "Withdraw" }).click();
+  await page.getByRole("dialog", { name: "Withdraw the leave" }).getByRole("button", { name: "Withdraw" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("the head of department sees the leave waiting for them", async ({ page }) => {
+  await signIn(page, "head-of-department.comp");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff leave" }).click();
+  const row = page.getByRole("row").filter({ hasText: "Lecturer COMP Windhoek" });
+  await expect(row).toContainText("Annual Leave");
+  await row.getByRole("button", { name: "Not approved" }).click();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("button", { name: "Not approved" })).toBeDisabled(); // a refusal says why
+  await page.screenshot({ path: "e2e/results/staff-leave.png", fullPage: true });
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  // not decided: the demo application stays waiting
+});
+
+test("HR verifies changes to staff details and keeps the entitlements", async ({ page }) => {
+  await signIn(page, "hr-manager");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff leave" }).click();
+  await page.getByRole("tab", { name: /^Detail changes/ }).click();
+  const row = page.getByRole("row").filter({ hasText: "Lecturer MATH Windhoek" });
+  await expect(row).toContainText("First National Bank Namibia");
+  await expect(row.getByRole("link", { name: "Document" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Verified" })).toBeVisible();
+  await page.getByRole("tab", { name: "Entitlements" }).click();
+  await expect(page.getByLabel("Annual Leave")).toHaveValue("20 days");
+});
+
+test("a student has no My HR", async ({ page }) => {
+  await signIn(page, "student1.whk");
+  await expect(page.getByRole("link", { name: "My HR" })).toHaveCount(0);
+});

@@ -14,6 +14,8 @@ import {
   GraduationCap,
   HandCoins,
   House,
+  IdCard,
+  CalendarCheck,
   KeyRound,
   Landmark,
   LibraryBig,
@@ -52,6 +54,7 @@ import Button from "primevue/button";
 import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
+import { HR_ROLES } from "@/modules/hr/api";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
 import EcButton from "@/core/ui/EcButton.vue";
@@ -108,12 +111,14 @@ interface NavItem {
   roles?: string[];
   /** …and to those holding any of these approvals (the approval matrix) */
   approvals?: string[];
+  /** …and to those the session says this of: a staff record, staff who report to them */
+  flag?: "staff_record" | "manages_staff";
   /** the menu's sections: headed when a person sees more than one */
   section?: Section;
   /** a record opened from this item's list keeps it marked (the record's address carries ?from=) */
   from?: string;
 }
-type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Institution" | "Setup";
+type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
 const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner", "System Manager"];
@@ -125,6 +130,7 @@ const STUDENT = ["Student"];
 const NAV: NavItem[] = [
   { label: "Home", icon: House, to: "/", roles: STAFF_HOME },
   { label: "My application", icon: FileText, to: "/application", roles: ["Applicant"] },
+  { label: "My HR", icon: IdCard, to: "/my-hr", roles: [], flag: "staff_record" },
   { label: "My studies", icon: BookOpen, to: "/my-studies", roles: STUDENT, section: "Studies" },
   { label: "Assessments", icon: ListChecks, to: "/my-studies/assessments", roles: STUDENT, section: "Studies" },
   { label: "Timetable", icon: CalendarDays, to: "/my-studies/timetable", roles: STUDENT, section: "Studies" },
@@ -164,6 +170,7 @@ const NAV: NavItem[] = [
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
+  { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: ["University Staff", "System Manager"], section: "Institution" },
@@ -175,7 +182,12 @@ const NAV: NavItem[] = [
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
 ];
 
-const nav = computed(() => NAV.filter((item) => !item.roles || session.hasRole(...item.roles) || session.holds(...(item.approvals ?? []))));
+const nav = computed(() =>
+  NAV.filter(
+    (item) =>
+      !item.roles || session.hasRole(...item.roles) || session.holds(...(item.approvals ?? [])) || Boolean(item.flag && session.me?.[item.flag]),
+  ),
+);
 /** headings only when the menu holds more than one section */
 const headed = computed(() => new Set(nav.value.map((i) => i.section).filter(Boolean)).size > 1);
 const startsSection = (i: number) => headed.value && nav.value[i]!.section && nav.value[i]!.section !== nav.value[i - 1]?.section;

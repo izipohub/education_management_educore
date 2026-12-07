@@ -1,0 +1,70 @@
+{
+ "creation": "2026-12-07 11:00:00.000000",
+ "modified": "2026-12-07 11:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "track_changes": 1,
+ "name": "Staff Leave Settings",
+ "issingle": 1,
+ "description": "Leave entitlements: the Namibian Labour Act's minimums, which the university may raise (educore.staff.leave)",
+ "fields": [
+  {
+   "fieldname": "annual_days",
+   "fieldtype": "Float",
+   "label": "Annual Leave (Working Days a Year)",
+   "default": "20",
+   "description": "At least 20 (four weeks of a five-day week)."
+  },
+  {
+   "fieldname": "sick_days",
+   "fieldtype": "Float",
+   "label": "Sick Leave (Working Days in Three Years)",
+   "default": "30",
+   "description": "At least 30 in each three-year cycle from the date of joining."
+  },
+  {
+   "fieldname": "compassionate_days",
+   "fieldtype": "Float",
+   "label": "Compassionate Leave (Working Days a Year)",
+   "default": "5",
+   "description": "At least 5."
+  },
+  {
+   "fieldname": "maternity_days",
+   "fieldtype": "Float",
+   "label": "Maternity Leave (Calendar Days)",
+   "default": "84",
+   "description": "At least 84 (twelve weeks)."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1
+  }
+ ]
+}

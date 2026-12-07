@@ -160,6 +160,14 @@ def lecturer(name: str) -> dict:
 		employee = frappe.db.get_value(
 			"Employee", row["employee"], ["name", "employee_name", "designation", "date_of_joining", "status"], as_dict=True
 		)
+		if employee:
+			# the qualifications HR verified (educore.staff.details): for the department and accreditation
+			employee["qualifications"] = frappe.get_all(
+				"Employee Education",
+				filters={"parent": row["employee"], "parenttype": "Employee"},
+				fields=["qualification", "school_univ", "level", "year_of_passing"],
+				order_by="year_of_passing desc",
+			)
 	user = frappe.db.get_value("User", row["user"], ["name", "full_name", "enabled", "last_login"], as_dict=True) if row["user"] else None
 	positions = (
 		frappe.get_all("Has Role", filters={"parent": row["user"], "parenttype": "User"}, pluck="role") if row["user"] else []

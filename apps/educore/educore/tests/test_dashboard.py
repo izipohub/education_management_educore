@@ -92,6 +92,8 @@ class TestWaitingForYou(IntegrationTestCase):
 	def test_each_position_sees_its_own_queues_only(self):
 		hr = self._work("hr-manager@educore.localhost")
 		self.assertIn("Lecturers without an HR staff record", hr)
+		self.assertIn("Staff detail changes to verify", hr)  # the demo's bank change (educore.setup.demo_staff)
+		self.assertIn("Leave applications to decide", self._work("head-of-department.comp@educore.localhost"))
 		self.assertNotIn("Transcripts to issue", hr)
 		for item in self._work("registrar@educore.localhost").values():
 			self.assertGreater(item["count"], 0)  # nothing waiting is not listed

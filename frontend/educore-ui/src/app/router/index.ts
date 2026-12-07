@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
+import { HR_ROLES } from "@/modules/hr/api";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
@@ -370,6 +371,18 @@ export const router = createRouter({
           meta: { title: "Marks", roles: ["Lecturer"] },
         },
         {
+          path: "my-hr",
+          name: "my-hr",
+          component: () => import("@/modules/hr/MyHrView.vue"),
+          meta: { title: "My HR", roles: [], flag: "staff_record" },
+        },
+        {
+          path: "staff-leave",
+          name: "staff-leave",
+          component: () => import("@/modules/hr/StaffLeaveView.vue"),
+          meta: { title: "Staff leave", roles: HR_ROLES, flag: "manages_staff" },
+        },
+        {
           path: "approval-matrix",
           name: "approval-matrix",
           component: () => import("@/modules/setup/ApprovalMatrixView.vue"),
@@ -528,7 +541,8 @@ router.beforeEach(async (to) => {
     return { name: "login", query: to.fullPath !== "/" ? { redirect: to.fullPath } : {} };
   }
   // a screen for other roles: home instead (the server refuses its data anyway)
-  if (to.meta.roles && !session.hasRole(...to.meta.roles) && !session.holds(...(to.meta.approvals ?? []))) {
+  const flagged = Boolean(to.meta.flag && session.me?.[to.meta.flag]);
+  if (to.meta.roles && !session.hasRole(...to.meta.roles) && !session.holds(...(to.meta.approvals ?? [])) && !flagged) {
     return { name: "home" };
   }
   // a student's home is their own studies; an applicant's, their application
@@ -553,6 +567,8 @@ declare module "vue-router" {
     roles?: string[];
     /** …or holding any of these approvals (the approval matrix, educore.access.approvals) */
     approvals?: string[];
+    /** …or of whom the session says this: a staff record, staff who report to them */
+    flag?: "staff_record" | "manages_staff";
     /** a split view: fills the window, list and record side by side (core/ui/SplitView; setup lists) */
     fill?: boolean;
   }

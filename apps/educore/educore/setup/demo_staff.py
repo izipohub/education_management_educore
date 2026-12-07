@@ -1,0 +1,199 @@
+"""Demo staff records (development only): a staff record for every staff demo user, with their department,
+position, campus and line manager, lecturers' qualifications, and some leave and a bank change for the queues.
+
+    bench --site educore.localhost execute educore.setup.demo_staff.create
+
+Run after the demo users (educore.access.demo_users, educore.access.test_users); adds what is missing.
+
+Line managers: a lecturer reports to the Head of Department, a Head to the Dean, a faculty officer to the Dean, a
+Dean or the Registrar's and quality offices to the Pro-Vice-Chancellor; a campus officer to the Campus Director;
+the university-wide officers to the head of their office (Registrar, Bursar, HR Manager, Procurement Manager); the
+heads of office and campus directors to the Vice-Chancellor, who reports to Council (HR decides their leave).
+"""
+
+import frappe
+from frappe.utils import add_days, getdate
+from frappe.utils.pdf import get_pdf
+
+D = "@educore.localhost"
+COMPANY = "EduCore Demo University"
+OUTSIDE = ("Student", "Applicant", "Guardian", "Sponsor", "External Examiner")
+
+#: position: department (an academic position's is its own unit)
+DEPARTMENTS = {
+	"Registrar": "Registry", "Registry Officer": "Registry", "Admissions Officer": "Registry",
+	"Examinations Officer": "Examinations", "Timetable Officer": "Examinations",
+	"Quality Assurance Officer": "Academic Affairs", "Student Affairs Officer": "Academic Affairs", "Accommodation Officer": "Academic Affairs",
+	"Bursar": "Finance", "Finance Officer": "Finance", "Student Fees Officer": "Finance", "Cashier": "Finance",
+	"Financial Aid Officer": "Finance", "Internal Auditor": "Finance and Administration",
+	"HR Manager": "Human Resources", "HR Officer": "Human Resources", "Payroll Officer": "Human Resources",
+	"Procurement Manager": "Procurement", "Procurement Officer": "Procurement", "Stores Officer": "Procurement",
+	"Facilities Manager": "Facilities", "ICT Administrator": "Information and Communication Technology",
+	"Vice-Chancellor": "Academic Affairs", "Pro-Vice-Chancellor": "Academic Affairs", "Campus Director": "Academic Affairs",
+}
+#: university-wide position: the position it reports to (campus officers report to their campus's director)
+REPORTS_TO = {
+	"Pro-Vice-Chancellor": "vice-chancellor", "Campus Director": "vice-chancellor", "Bursar": "vice-chancellor",
+	"HR Manager": "vice-chancellor", "ICT Administrator": "vice-chancellor", "Internal Auditor": "vice-chancellor",
+	"Facilities Manager": "vice-chancellor", "Registrar": "pro-vice-chancellor", "Dean": "pro-vice-chancellor",
+	"Quality Assurance Officer": "pro-vice-chancellor", "Procurement Manager": "bursar",
+	"Registry Officer": "registrar", "Admissions Officer": "registrar", "Examinations Officer": "registrar",
+	"Timetable Officer": "registrar", "Student Affairs Officer": "registrar", "Accommodation Officer": "registrar",
+	"Finance Officer": "bursar", "Student Fees Officer": "bursar", "Cashier": "bursar", "Financial Aid Officer": "bursar",
+	"HR Officer": "hr-manager", "Payroll Officer": "hr-manager", "Procurement Officer": "procurement-manager",
+	"Stores Officer": "procurement-manager", "Head of Department": "dean", "Faculty Officer": "dean", "Lecturer": "head-of-department",
+}
+QUALIFICATIONS = {
+	"Lecturer": [("Master of Science", "University of Namibia", "Post Graduate", 2016), ("Bachelor of Science", "Namibia University of Science and Technology", "Graduate", 2012)],
+	"Head of Department": [("Doctor of Philosophy", "University of Cape Town", "Post Graduate", 2014), ("Master of Science", "University of Namibia", "Post Graduate", 2009)],
+}
+
+
+def _staff() -> list[tuple[str, list[str], str, str]]:
+	"""(login, positions, first name, last name) of every enabled staff demo user"""
+	rows = frappe.db.sql(
+		"""select u.name, group_concat(p.role_profile), u.first_name, u.last_name from tabUser u
+		join `tabUser Role Profile` p on p.parent = u.name where u.enabled = 1 and u.name like %s group by u.name""",
+		f"%{D}",
+	)
+	return [(r[0], r[1].split(","), r[2], r[3] or "") for r in rows if not set(r[1].split(",")) & set(OUTSIDE)]
+
+
+def _department(name: str) -> str | None:
+	return frappe.db.get_value("Department", {"department_name": name, "company": COMPANY})
+
+
+def _unit(login: str, kind: str) -> str | None:
+	"""The faculty or department a scoped academic login names (dean.fst, lecturer.comp.whk)"""
+	units = frappe.get_all("User Permission", filters={"user": login, "allow": "Department"}, pluck="for_value")
+	if not units:
+		return None
+	unit = units[0]
+	if kind == "faculty":
+		parent = frappe.db.get_value("Department", unit, ["educore_unit_type", "parent_department"])
+		return unit if parent and parent[0] == "Faculty" else (parent[1] if parent else None)
+	return unit
+
+
+def _campus(login: str) -> str | None:
+	campuses = frappe.get_all("User Permission", filters={"user": login, "allow": "Campus"}, pluck="for_value")
+	return campuses[0] if campuses else None
+
+
+def _position(positions: list[str]) -> str:
+	# a head of department who also lectures is managed as a head
+	for p in ("Head of Department", "Dean"):
+		if p in positions:
+			return p
+	return positions[0]
+
+
+def _manager_login(login: str, position: str) -> str | None:
+	if position == "Vice-Chancellor":
+		return None
+	local, _at, _domain = login.partition("@")
+	parts = local.split(".")
+	campus_code = parts[-1] if len(parts) > 1 and parts[-1] in ("whk", "osh", "kmp") else None
+	if position in ("Lecturer", "Head of Department", "Faculty Officer", "Dean"):
+		if len(parts) == 1:
+			return REPORTS_TO[position] + D
+		unit = _unit(login, "unit")
+		if position == "Lecturer":
+			code = frappe.db.get_value("Department", unit, "educore_unit_code") if unit else None
+			return f"head-of-department.{(code or parts[1]).lower()}{D}"
+		if position == "Dean":
+			return "pro-vice-chancellor" + D
+		faculty = _unit(login, "faculty")
+		code = frappe.db.get_value("Department", faculty, "educore_unit_code") if faculty else None
+		return f"dean.{code.lower()}{D}" if code else "dean" + D
+	if campus_code and position != "Campus Director":
+		return f"campus-director.{campus_code}{D}"
+	return REPORTS_TO.get(position, "vice-chancellor") + D
+
+
+def _designation(position: str) -> str:
+	if not frappe.db.exists("Designation", position):
+		frappe.get_doc({"doctype": "Designation", "designation_name": position}).insert(ignore_permissions=True)
+	return position
+
+
+def create() -> int:
+	if not (frappe.local.site or "").endswith(".localhost"):
+		frappe.throw("Demo data is only for a *.localhost development site")
+	frappe.set_user("Administrator")
+	staff = _staff()
+	made = {}
+	for n, (login, positions, first, last) in enumerate(sorted(staff)):
+		position = _position(positions)
+		employee = frappe.db.get_value("Employee", {"user_id": login})
+		if not employee and positions == ["Lecturer"]:
+			# lecturers' records come from the teaching demo; one without is HR's to link (the Academic staff demo)
+			continue
+		campus = _campus(login)
+		if position in ("Lecturer", "Head of Department"):
+			department = _unit(login, "unit")
+		elif position in ("Dean", "Faculty Officer"):
+			department = _unit(login, "faculty")
+		else:
+			department = _department(DEPARTMENTS.get(position, "Academic Affairs"))
+		doc = frappe.get_doc("Employee", employee) if employee else frappe.new_doc("Employee")
+		if not employee:
+			doc.update(
+				{
+					"first_name": first,
+					"last_name": last,
+					"company": COMPANY,
+					"gender": "Female" if n % 2 == 0 else "Male",
+					"date_of_birth": "1984-03-10",
+					"date_of_joining": "2021-02-01",
+					"status": "Active",
+					"user_id": login,
+					"employment_type": "Full-time",
+				}
+			)
+		doc.designation = doc.designation or _designation(position)
+		doc.department = doc.department or department
+		if campus and not doc.branch:
+			doc.branch = frappe.db.get_value("Campus", campus, "branch")
+		if not doc.education and position in QUALIFICATIONS:
+			for qualification, school, level, year in QUALIFICATIONS[position]:
+				doc.append("education", {"qualification": qualification, "school_univ": school, "level": level, "year_of_passing": year})
+		doc.flags.ignore_permissions = True
+		doc.save()
+		made[login] = (doc.name, position)
+
+	# the line managers, once everyone has a record
+	for login, (employee, position) in made.items():
+		manager = _manager_login(login, position)
+		if manager and manager in made and made[manager][0] != employee:
+			if frappe.db.get_value("Employee", employee, "reports_to") != made[manager][0]:
+				frappe.db.set_value("Employee", employee, "reports_to", made[manager][0])
+
+	_leave(made)
+	return len(made)
+
+
+def _leave(made: dict):
+	from educore.staff import details, leave
+
+	def employee(login):
+		return made.get(login + D, (None,))[0]
+
+	lecturer, registry = employee("lecturer.comp.whk"), employee("registry-officer.whk")
+	if lecturer and not frappe.db.exists("Leave Application", {"employee": lecturer}):
+		# waiting for the head of department
+		start = getdate("2027-01-11")
+		leave.apply(lecturer, leave.ANNUAL, start, add_days(start, 2), "Family visit in Rundu")
+	if registry and not frappe.db.exists("Leave Application", {"employee": registry}):
+		doc = leave.apply(registry, leave.ANNUAL, "2026-11-16", "2026-11-17", "Moving house")
+		manager = doc.leave_approver
+		if manager:
+			frappe.set_user(manager)
+			leave.decide(doc.name, True, "Enjoy the move")
+			frappe.set_user("Administrator")
+	maths = employee("lecturer.math.whk")
+	if maths and not frappe.db.exists("Staff Detail Change", {"employee": maths}):
+		letter = get_pdf("<h2>First National Bank Namibia</h2><p>Confirmation of account: cheque account 62 1234 5678, branch 280172.</p>")
+		frappe.set_user("lecturer.math.whk" + D)
+		details.request(maths, details.BANK, {"bank_name": "First National Bank Namibia", "bank_ac_no": "62123456789"}, (letter, "bank-letter.pdf"))
+		frappe.set_user("Administrator")

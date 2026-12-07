@@ -15,6 +15,10 @@ export interface Me {
   student: string | null;
   /** The approvals this user may give (the approval matrix, educore.access.approvals) */
   approvals: string[];
+  /** Has a staff record (HRMS Employee): leave, payslips and details on My HR */
+  staff_record?: boolean;
+  /** Decides the leave of staff who report to them */
+  manages_staff?: boolean;
   csrf_token: string;
 }
 

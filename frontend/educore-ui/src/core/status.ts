@@ -5,7 +5,7 @@
  */
 
 export type Severity = "success" | "info" | "warn" | "danger" | "secondary" | "contrast";
-export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy";
+export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail";
 
 type Entry = [label: string, severity: Severity];
 
@@ -167,6 +167,18 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Scheduled: ["Scheduled", "info"],
     Held: ["Held", "success"],
     Cancelled: ["Cancelled", "secondary"],
+  },
+  leave: {
+    Open: ["Waiting", "warn"],
+    Approved: ["Approved", "success"],
+    Rejected: ["Not approved", "danger"],
+    Cancelled: ["Withdrawn", "secondary"],
+  },
+  detail: {
+    Requested: ["With HR", "warn"],
+    Approved: ["Made", "success"],
+    Rejected: ["Not made", "danger"],
+    Withdrawn: ["Withdrawn", "secondary"],
   },
   policy: {
     Active: ["In force", "success"],

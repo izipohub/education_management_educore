@@ -909,6 +909,25 @@ CUSTOM_FIELDS = {
 			"description": "Not offered for new timetable slots.",
 		},
 	],
+	# staff self-service (educore.staff)
+	"Employee": [
+		{
+			"fieldname": "educore_national_id",
+			"label": "National ID Number",
+			"fieldtype": "Data",
+			"insert_after": "passport_number",
+			"description": "Changed by the staff member through HR, who verifies it.",
+		},
+	],
+	"Leave Application": [
+		{
+			"fieldname": "educore_decision_note",
+			"label": "Decision Note",
+			"fieldtype": "Small Text",
+			"insert_after": "leave_approver_name",
+			"description": "Why the application was rejected, or a note with the approval.",
+		},
+	],
 }
 
 

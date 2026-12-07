@@ -249,6 +249,10 @@ def _work() -> list[dict]:
 		items += _safely(_hr_work)
 	if _has(("Student Affairs Officer",)):
 		items += _safely(_discipline_work)
+	from educore.staff import leave as staff_leave
+
+	if staff_leave.is_hr() or staff_leave.manages():
+		items += _safely(_staff_leave_work)
 	from educore.academics.service_requests import offices_of
 
 	if offices_of():
@@ -419,6 +423,16 @@ def _finance_work() -> list:
 	from educore.api.v1 import student_payments
 
 	return [_item(_("Payments to assign"), len(student_payments._waiting()), "/student-payments")]
+
+
+def _staff_leave_work() -> list:
+	from educore.api.v1 import staff_leave
+
+	data = staff_leave.queue()
+	return [
+		_item(_("Leave applications to decide"), data["to_decide"], "/staff-leave"),
+		_item(_("Staff detail changes to verify"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
+	]
 
 
 def _hr_work() -> list:

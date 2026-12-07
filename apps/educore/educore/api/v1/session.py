@@ -4,6 +4,7 @@ import frappe
 from frappe.sessions import get_csrf_token
 
 from educore.access import approvals
+from educore.staff import leave
 
 
 @frappe.whitelist(methods=["GET"])
@@ -33,5 +34,8 @@ def me() -> dict:
 		"student": frappe.db.get_value("Student", {"user": user.name}),
 		# the approvals this user holds (educore.access.approvals): screens follow them as well as roles
 		"approvals": approvals.mine(user.name),
+		# staff self-service (educore.staff): a staff record, and staff whose leave they decide
+		"staff_record": bool(leave.employee_of(user.name)),
+		"manages_staff": leave.manages(user.name),
 		"csrf_token": get_csrf_token(),
 	}

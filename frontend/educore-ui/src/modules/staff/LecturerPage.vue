@@ -218,6 +218,17 @@ async function link() {
           <div><dt>Staff number</dt><dd>{{ lecturer.staff_record.name }}</dd></div>
           <div v-if="lecturer.staff_record.designation"><dt>Designation</dt><dd>{{ lecturer.staff_record.designation }}</dd></div>
           <div v-if="lecturer.staff_record.date_of_joining"><dt>Joined</dt><dd>{{ formatDate(lecturer.staff_record.date_of_joining) }}</dd></div>
+          <div>
+            <dt>Qualifications</dt>
+            <dd>
+              <template v-if="lecturer.staff_record.qualifications?.length">
+                <span v-for="(q, i) in lecturer.staff_record.qualifications" :key="i" class="qualification">
+                  {{ q.qualification }}, {{ q.school_univ }}<template v-if="q.year_of_passing"> ({{ q.year_of_passing }})</template>
+                </span>
+              </template>
+              <template v-else>None recorded</template>
+            </dd>
+          </div>
         </dl>
         <p v-else class="none ec-muted">Not linked</p>
       </EcPanel>
@@ -243,6 +254,10 @@ async function link() {
 </template>
 
 <style scoped>
+.qualification {
+  display: block;
+}
+
 .none {
   margin: 0;
 }
