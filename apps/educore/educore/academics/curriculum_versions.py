@@ -25,6 +25,8 @@ from frappe.utils import cint, getdate, now_datetime, nowdate
 DRAFT, SUBMITTED, RETURNED, RECOMMENDED, APPROVED, SUPERSEDED = (
 	"Draft", "Submitted", "Returned", "Recommended", "Approved", "Superseded"
 )
+#: a draft the faculty dropped: kept, out of the picker
+DISCARDED = "Discarded"
 #: a new version being prepared or approved: one at a time per programme
 OPEN = (DRAFT, SUBMITTED, RETURNED, RECOMMENDED)
 
@@ -422,7 +424,8 @@ def discard(version: str):
 	doc = frappe.get_doc("Curriculum Version", version)
 	if doc.status not in (DRAFT, RETURNED):
 		frappe.throw(_("Only a draft can be discarded"))
-	frappe.delete_doc("Curriculum Version", version, ignore_permissions=True)
+	# kept, as Discarded (records are retired, not deleted): out of the picker, its number not used again
+	doc.db_set({"status": DISCARDED, "review_note": doc.review_note})
 
 
 def _mirror(program: str):

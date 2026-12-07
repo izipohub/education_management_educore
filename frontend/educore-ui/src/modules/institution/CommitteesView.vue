@@ -61,6 +61,8 @@ const shown = computed(
     >[],
 );
 const row = (r: Record<string, unknown>) => r as unknown as CommitteeRow;
+/** "Council, Council": the kind is left out where the name says it */
+const sameAsName = (r: CommitteeRow) => r.name.toLowerCase().includes(r.kind.toLowerCase());
 const columns: Column[] = [
   { key: "name", label: "Committee" },
   { key: "chair", label: "Chair", wide: true },
@@ -123,7 +125,7 @@ async function store() {
       </template>
       <template #cell-name="{ row: r }">
         <span class="who">{{ row(r).name }}</span>
-        <span class="sub">{{ [row(r).kind, row(r).faculty, row(r).active ? "" : "No longer meets"].filter(Boolean).join(" · ") }}</span>
+        <span class="sub">{{ [sameAsName(row(r)) ? "" : row(r).kind, row(r).faculty, row(r).active ? "" : "No longer meets"].filter(Boolean).join(" · ") }}</span>
       </template>
       <template #cell-chair="{ row: r }">{{ row(r).chair ?? "" }}</template>
       <template #cell-secretary="{ row: r }">{{ row(r).secretary ?? "" }}</template>

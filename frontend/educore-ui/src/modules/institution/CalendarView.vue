@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil } from "@lucide/vue";
+import { ChevronLeft, ChevronRight, Pencil } from "@lucide/vue";
 import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
 import InputText from "primevue/inputtext";
@@ -7,16 +7,17 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { fromIsoDate, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
+import EcSegmented from "@/core/ui/EcSegmented.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type CalendarDate, type CalendarYear, type Category, deleteDate, getYear, monthOf, saveDate, saveYear, when } from "./calendar";
+import { type CalendarDate, type CalendarYear, type Category, cancelDate, getYear, monthOf, saveDate, saveYear, when } from "./calendar";
 
 /**
  * The university calendar for an academic year, month by month: the semesters, registration and examinations (kept
@@ -33,6 +34,7 @@ async function load(year?: string | null) {
   loading.value = true;
   try {
     data.value = await getYear(year);
+    showMonth(data.value);
     error.value = "";
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -83,6 +85,86 @@ function detail(d: CalendarDate) {
     .join(" · ");
 }
 
+// the month view: a grid of weeks, Monday first; remembered on this browser
+type View = "list" | "month";
+const VIEW_KEY = "ec-calendar-view";
+const view = ref<View>((() => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "month" ? "month" : "list";
+  } catch {
+    return "list";
+  }
+})());
+watch(view, (v) => {
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    // private browsing: for this visit
+  }
+});
+const views = [
+  { value: "list" as View, label: "List" },
+  { value: "month" as View, label: "Month" },
+];
+const month = ref(new Date());
+const iso = (d: Date) => toIsoDate(d);
+const firstOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
+function showMonth(y: CalendarYear | null) {
+  if (!y?.starts_on || !y.ends_on) return;
+  const today = y.today;
+  month.value = firstOf(fromIsoDate(today >= y.starts_on && today <= y.ends_on ? today : y.starts_on));
+}
+const bounds = computed(() => {
+  const d = data.value;
+  if (!d?.starts_on || !d.ends_on) return null;
+  const first = [d.starts_on, ...d.dates.map((x) => x.starts_on)].sort()[0]!;
+  return { min: firstOf(fromIsoDate(first)), max: new Date(fromIsoDate(d.ends_on).getFullYear(), 11, 1) };
+});
+const canStep = (step: number) => {
+  const b = bounds.value;
+  if (!b) return false;
+  const next = new Date(month.value.getFullYear(), month.value.getMonth() + step, 1);
+  return next >= b.min && next <= b.max;
+};
+function step(by: number) {
+  if (canStep(by)) month.value = new Date(month.value.getFullYear(), month.value.getMonth() + by, 1);
+}
+const monthTitle = computed(() => monthOf(iso(month.value)));
+/** a date shown on a day: a long span (a semester) only on its first and last day */
+function onDay(day: string) {
+  return shown.value
+    .filter((d) => d.starts_on <= day && day <= (d.ends_on ?? d.starts_on))
+    .flatMap((d) => {
+      const days = d.ends_on ? (fromIsoDate(d.ends_on).getTime() - fromIsoDate(d.starts_on).getTime()) / 86400000 + 1 : 1;
+      if (days <= 14) return [{ date: d, label: d.title }];
+      if (day === d.starts_on) return [{ date: d, label: `${d.title} starts` }];
+      if (day === d.ends_on) return [{ date: d, label: `${d.title} ends` }];
+      return [];
+    });
+}
+const weeks = computed(() => {
+  const first = firstOf(month.value);
+  const start = new Date(first);
+  start.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+  const rows: { iso: string; day: number; inMonth: boolean; items: ReturnType<typeof onDay> }[][] = [];
+  const cursor = new Date(start);
+  do {
+    const week = [];
+    for (let i = 0; i < 7; i++) {
+      const day = iso(cursor);
+      week.push({ iso: day, day: cursor.getDate(), inMonth: cursor.getMonth() === first.getMonth(), items: onDay(day) });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    rows.push(week);
+  } while (cursor.getMonth() === first.getMonth());
+  return rows;
+});
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MAX_PER_DAY = 3;
+function openItem(d: CalendarDate) {
+  if (data.value?.can_edit && d.source === "event") startDate(d);
+}
+
 const saving = ref(false);
 async function run(action: () => Promise<CalendarYear>, done: string): Promise<boolean> {
   saving.value = true;
@@ -129,9 +211,10 @@ async function storeDate() {
   };
   if (await run(() => saveDate(year, editing.value ?? null, values), "Date saved")) editing.value = undefined;
 }
-async function removeDate() {
+// a date that will not happen: kept on record, off the calendar
+async function cancelIt() {
   const year = data.value?.academic_year;
-  if (year && editing.value && (await run(() => deleteDate(year, editing.value as string), "Date removed"))) editing.value = undefined;
+  if (year && editing.value && (await run(() => cancelDate(year, editing.value as string), "Date cancelled"))) editing.value = undefined;
 }
 
 // the academic year and its semesters
@@ -191,14 +274,53 @@ async function storeYear() {
           <EcButton label="Add a date" variant="primary" :disabled="!data.academic_year" @click="startDate()" />
         </template>
       </template>
+      <div v-if="data?.academic_year" class="filters">
+        <EcSegmented v-model="view" :options="views" label="Show as" />
       <Select v-if="data?.academic_year" v-model="category" :options="categoryOptions" option-label="label" option-value="value" placeholder="All dates" show-clear size="small" aria-label="Show" class="show" />
+      </div>
     </PageHeader>
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <EcSkeleton v-if="loading && !data" :rows="6" />
     <Message v-else-if="data && !data.academic_year" severity="info" :closable="false">No academic year is set up yet. The Registrar adds it here.</Message>
 
-    <EcPanel v-for="m in months" :key="m.month" :title="m.month" flush>
+    <EcPanel v-if="view === 'month' && data?.academic_year" :title="monthTitle" flush>
+      <template #note>
+        <div class="steps">
+          <EcButton :icon="ChevronLeft" size="sm" variant="ghost" aria-label="Previous month" :disabled="!canStep(-1)" @click="step(-1)" />
+          <EcButton :icon="ChevronRight" size="sm" variant="ghost" aria-label="Next month" :disabled="!canStep(1)" @click="step(1)" />
+        </div>
+      </template>
+      <div class="month" role="grid" :aria-label="monthTitle">
+        <div v-for="w in WEEKDAYS" :key="w" class="weekday" role="columnheader">{{ w }}</div>
+        <template v-for="(week, wi) in weeks" :key="wi">
+          <div
+            v-for="d in week"
+            :key="d.iso"
+            class="day"
+            :class="{ out: !d.inMonth, today: d.iso === data.today, weekend: week.indexOf(d) > 4 }"
+            role="gridcell"
+            :aria-label="d.iso"
+          >
+            <span class="num">{{ d.day }}</span>
+            <button
+              v-for="item in d.items.slice(0, MAX_PER_DAY)"
+              :key="`${item.date.source}-${item.date.name}-${item.label}`"
+              type="button"
+              class="chip"
+              :class="[`c-${item.date.category.toLowerCase()}`, { editable: data.can_edit && item.date.source === 'event' }]"
+              :title="[item.label, detail(item.date)].filter(Boolean).join(' · ')"
+              @click="openItem(item.date)"
+            >
+              {{ item.label }}
+            </button>
+            <span v-if="d.items.length > MAX_PER_DAY" class="more" :title="d.items.slice(MAX_PER_DAY).map((i) => i.label).join(', ')">+{{ d.items.length - MAX_PER_DAY }} more</span>
+          </div>
+        </template>
+      </div>
+    </EcPanel>
+
+    <EcPanel v-for="m in view === 'list' ? months : []" :key="m.month" :title="m.month" flush>
       <table class="ec-table dates">
         <colgroup>
           <col class="c-when" />
@@ -222,7 +344,7 @@ async function storeYear() {
         </tbody>
       </table>
     </EcPanel>
-    <p v-if="data?.academic_year && !months.length" class="ec-muted">Nothing on the calendar{{ category ? " of this kind" : "" }} yet.</p>
+    <p v-if="view === 'list' && data?.academic_year && !months.length" class="ec-muted">Nothing on the calendar{{ category ? " of this kind" : "" }} yet.</p>
   </section>
 
   <EcModal :open="editing !== undefined" :title="editing ? 'Change the date' : 'Add a date'" @update:open="(v: boolean) => !v && (editing = undefined)">
@@ -252,7 +374,7 @@ async function storeYear() {
       <label for="d-students">Shown to students</label>
     </div>
     <template #footer>
-      <EcButton v-if="editing" label="Remove" variant="quiet-danger" class="remove" :disabled="saving" @click="removeDate" />
+      <EcButton v-if="editing" label="Cancel the date" variant="quiet-danger" class="remove" :disabled="saving" @click="cancelIt" />
       <EcButton label="Cancel" variant="ghost" @click="editing = undefined" />
       <EcButton label="Save" variant="primary" :disabled="!form.title.trim() || !form.starts_on" :loading="saving" @click="storeDate" />
     </template>
@@ -297,6 +419,119 @@ async function storeYear() {
 
 .year {
   min-width: 6.5rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.steps {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekday {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--ec-border);
+  color: var(--ec-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 6.5rem;
+  min-width: 0;
+  padding: 0.35rem 0.4rem 0.5rem;
+  border-right: 1px solid var(--ec-border-soft);
+  border-bottom: 1px solid var(--ec-border-soft);
+}
+
+.day:nth-child(7n + 7) {
+  border-right: 0;
+}
+
+.day.weekend {
+  background: var(--ec-surface-muted);
+}
+
+.day.out .num,
+.day.out .chip {
+  opacity: 0.45;
+}
+
+.num {
+  align-self: flex-end;
+  min-width: 1.6rem;
+  padding: 0.05rem 0.3rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.day.today .num {
+  background: var(--ec-accent);
+  color: var(--ec-surface);
+  font-weight: 700;
+}
+
+.chip {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.15rem 0.4rem;
+  border: 0;
+  border-left: 3px solid var(--ec-border);
+  border-radius: 4px;
+  background: var(--ec-surface-muted);
+  color: var(--ec-ink);
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.chip.editable {
+  cursor: pointer;
+}
+
+.chip.c-holiday {
+  border-left-color: var(--ec-warn);
+  background: color-mix(in srgb, var(--ec-warn) 12%, var(--ec-surface));
+}
+
+.chip.c-teaching {
+  border-left-color: var(--ec-accent);
+  background: var(--ec-accent-soft);
+}
+
+.chip.c-registration,
+.chip.c-graduation {
+  border-left-color: var(--ec-success);
+  background: color-mix(in srgb, var(--ec-success) 10%, var(--ec-surface));
+}
+
+.chip.c-examinations {
+  border-left-color: var(--ec-ink);
+  background: color-mix(in srgb, var(--ec-ink) 8%, var(--ec-surface));
+}
+
+.more {
+  color: var(--ec-muted);
+  font-size: 0.7rem;
 }
 
 .show {

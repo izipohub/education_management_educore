@@ -40,6 +40,9 @@ export interface Resolution {
   meeting: string | null;
   /** the record it decided, if any */
   subject: { doctype: string; name: string; programme?: string } | null;
+  status: "In force" | "Rescinded";
+  rescinded_on: string | null;
+  rescinded_reason: string | null;
 }
 
 export interface Committee {
@@ -76,7 +79,7 @@ export const saveResolution = (
   name: string | null,
   values: { reference: string; resolved_on: string; title: string; decision: string; meeting: string | null },
 ) => post<Committee>(`${API}.save_resolution`, { committee_name, ...(name ? { name } : {}), ...values });
-export const deleteResolution = (name: string) => post<Committee>(`${API}.delete_resolution`, { name });
+export const rescindResolution = (name: string, reason: string) => post<Committee>(`${API}.rescind_resolution`, { name, reason });
 export const listResolutions = (committee_name: string) =>
   get<{ value: string; label: string; resolved_on: string }[]>(`${API}.resolutions`, { committee_name });
 

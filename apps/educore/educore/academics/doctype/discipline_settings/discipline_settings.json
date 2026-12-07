@@ -26,8 +26,8 @@
    "fieldname": "appeal_body",
    "fieldtype": "Data",
    "label": "Appeals Are Decided By",
-   "default": "Appeals Committee",
-   "description": "The committee or office whose decision the Registrar records, e.g. Appeals Committee or the Vice-Chancellor."
+   "default": "Senate Disciplinary Appeals Committee",
+   "description": "The committee whose decision the Registrar records (one of the university's committees)."
   }
  ],
  "field_order": [

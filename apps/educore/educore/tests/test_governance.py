@@ -56,8 +56,10 @@ class TestInstitution(IntegrationTestCase):
 		data = calendar.save_date("2027", title="Open day", category="Other", starts_on="2027-05-15", for_students=True)
 		row = next(d for d in data["dates"] if d["title"] == "Open day")
 		self.assertRaises(frappe.ValidationError, calendar.save_date, "2027", name=row["name"], ends_on="2027-05-01")
-		data = calendar.delete_date("2027", row["name"])
+		# a date that will not happen is cancelled: kept, off the calendar
+		data = calendar.cancel_date("2027", row["name"])
 		self.assertNotIn("Open day", {d["title"] for d in data["dates"]})
+		self.assertTrue(frappe.db.get_value("Calendar Event", row["name"], "cancelled"))
 
 	def test_the_registrar_sets_the_year_and_its_semesters(self):
 		frappe.set_user(REGISTRAR)
@@ -129,8 +131,8 @@ class TestInstitution(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Committee Resolution", name, "reference_name"), "BCS-V2")
 		# another committee's reference is refused
 		self.assertRaises(frappe.ValidationError, com.resolution, "Council", "SEN/2026/15", "2026-11-20", "x")
-		# a resolution another record cites stays
-		self.assertRaises(frappe.ValidationError, committees.delete_resolution, name)
+		# a resolution another record cites stays in force
+		self.assertRaises(frappe.ValidationError, committees.rescind_resolution, name, "Recorded in error")
 
 	# --- policies ------------------------------------------------------------------------------------
 
@@ -198,3 +200,40 @@ class TestInstitution(IntegrationTestCase):
 		self.assertIn("v2.0", frappe.local.response.filename)
 		leave = frappe.db.get_value("Institutional Policy", {"code": "HR-003"})
 		self.assertRaises(frappe.PermissionError, policies.document, leave)
+
+	def test_a_resolution_is_rescinded_not_deleted(self):
+		frappe.set_user(SECRETARY)
+		data = committees.save_resolution(BOARD, "FB-FST/2026/10", "2026-11-05", "Recorded against the wrong meeting")
+		name = next(r["name"] for r in data["resolutions"] if r["reference"] == "FB-FST/2026/10")
+		self.assertRaises(frappe.ValidationError, committees.rescind_resolution, name, " ")
+		data = committees.rescind_resolution(name, "Recorded in error")
+		row = next(r for r in data["resolutions"] if r["name"] == name)
+		self.assertEqual(row["status"], com.RESCINDED)
+		# no longer offered to cite, nor reused
+		self.assertNotIn(name, [r["value"] for r in committees.resolutions(BOARD)])
+		self.assertRaises(frappe.ValidationError, com.resolution, BOARD, "FB-FST/2026/10", "2026-11-05", "x")
+
+	def test_a_members_term_ends_they_are_not_removed(self):
+		frappe.set_user(REGISTRAR)
+		data = committees.committee(BOARD)
+		members = data["members"]
+		self.assertRaises(frappe.ValidationError, committees.save_committee, BOARD, kind="Faculty board", faculty=data["faculty"], members=members[1:])
+		ended = [{**members[-1], "until": "2026-11-30"}, *members[:-1]]
+		data = committees.save_committee(BOARD, kind="Faculty board", faculty=data["faculty"], members=ended)
+		self.assertEqual(len(data["members"]), len(members))
+		self.assertFalse(next(m for m in data["members"] if m["name"] == members[-1]["name"])["in_office"])
+
+	def test_an_accreditation_record_entered_in_error_is_kept(self):
+		from educore.academics import accreditation as acc
+		from educore.api.v1 import accreditation
+
+		frappe.set_user(QA)
+		programme = "Bachelor of Computer Science"
+		data = accreditation.save_record(programme, body="Namibia Qualifications Authority", status=acc.WITHDRAWN, valid_from="2026-12-01", reference="NQA/W/9")
+		self.assertEqual(data["state"], acc.LAPSED)
+		wrong = next(r["name"] for r in data["records"] if r["reference"] == "NQA/W/9")
+		self.assertRaises(frappe.ValidationError, accreditation.void_record, wrong, "")
+		data = accreditation.void_record(wrong, "Another programme's letter")
+		self.assertNotIn(wrong, [r["name"] for r in data["records"]])
+		self.assertEqual(data["state"], acc.CURRENT)
+		self.assertTrue(frappe.db.exists("Programme Accreditation", wrong))

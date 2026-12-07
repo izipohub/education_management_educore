@@ -19,7 +19,7 @@ import {
   type Meeting,
   type Member,
   type Resolution,
-  deleteResolution,
+  rescindResolution,
   getCommittee,
   listFaculties,
   listStaff,
@@ -68,7 +68,7 @@ async function run(action: () => Promise<Committee>, done: string): Promise<bool
   }
 }
 
-const subtitle = computed(() => (data.value ? [data.value.kind === data.value.name ? "" : data.value.kind, data.value.faculty_name, data.value.active ? "" : "No longer meets"].filter(Boolean).join(" · ") : ""));
+const subtitle = computed(() => (data.value ? [data.value.name.toLowerCase().includes(data.value.kind.toLowerCase()) ? "" : data.value.kind, data.value.faculty_name, data.value.active ? "" : "No longer meets"].filter(Boolean).join(" · ") : ""));
 const current = computed(() => (data.value?.members ?? []).filter((m) => m.in_office));
 const former = computed(() => (data.value?.members ?? []).filter((m) => !m.in_office));
 const term = (m: Member) => (m.until ? `until ${formatDate(m.until)}` : m.from_date ? `since ${formatDate(m.from_date)}` : "");
@@ -107,8 +107,15 @@ async function storeResolution() {
   if (await run(() => saveResolution(data.value!.name, editingResolution.value ?? null, values), "Resolution recorded")) editingResolution.value = undefined;
 }
 const editedResolution = computed(() => data.value?.resolutions.find((r) => r.name === editingResolution.value));
-async function removeResolution() {
-  if (editingResolution.value && (await run(() => deleteResolution(editingResolution.value as string), "Resolution removed"))) editingResolution.value = undefined;
+// set aside: kept in the register, marked Rescinded (never deleted)
+const rescinding = ref<Resolution | null>(null);
+const rescindReason = ref("");
+async function storeRescind() {
+  const r = rescinding.value;
+  if (r && rescindReason.value.trim() && (await run(() => rescindResolution(r.name, rescindReason.value), "Resolution rescinded"))) {
+    rescinding.value = null;
+    editingResolution.value = undefined;
+  }
 }
 
 // meetings
@@ -148,7 +155,7 @@ watch(
     if (s) member.value.member_name = s.label;
   },
 );
-const plain = (m: Member): Member => ({ member_name: m.member_name, user: m.user, role: m.role, from_date: m.from_date, until: m.until });
+const plain = (m: Member): Member => ({ name: m.name, member_name: m.member_name, user: m.user, role: m.role, from_date: m.from_date, until: m.until });
 function input(members: Member[]) {
   const d = data.value!;
   return { kind: d.kind, faculty: d.faculty, active: d.active, terms_of_reference: d.terms_of_reference ?? "", members: members.map(plain) };
@@ -159,13 +166,15 @@ async function storeMember() {
   const row: Member = { member_name: m.member_name.trim(), user: m.user, role: m.role, from_date: m.from_date ? toIsoDate(m.from_date) : null, until: m.until ? toIsoDate(m.until) : null };
   const members = [...data.value.members];
   if (editingMember.value === null || editingMember.value === undefined) members.push(row);
-  else members[editingMember.value] = row;
+  else members[editingMember.value] = { ...row, name: members[editingMember.value]!.name };
   if (await run(() => saveCommittee(data.value!.name, input(members)), "Members saved")) editingMember.value = undefined;
 }
-async function removeMember() {
+// a member who no longer serves: their term ends today (they stay on record as a former member)
+async function endMembership() {
   if (!data.value || editingMember.value === null || editingMember.value === undefined) return;
-  const members = data.value.members.filter((_, i) => i !== editingMember.value);
-  if (await run(() => saveCommittee(data.value!.name, input(members)), "Member removed")) editingMember.value = undefined;
+  const today = toIsoDate(new Date());
+  const members = data.value.members.map((m, i) => (i === editingMember.value ? { ...m, until: today } : m));
+  if (await run(() => saveCommittee(data.value!.name, input(members)), "Membership ended")) editingMember.value = undefined;
 }
 
 // the committee itself
@@ -204,11 +213,12 @@ async function storeAbout() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in data.resolutions" :key="r.name">
+            <tr v-for="r in data.resolutions" :key="r.name" :class="{ rescinded: r.status === 'Rescinded' }">
               <td>{{ breakable(r.reference) }}</td>
               <td class="ec-nowrap">{{ formatDate(r.resolved_on) }}</td>
               <td>
                 <span class="what">{{ r.title }}</span>
+                <span v-if="r.status === 'Rescinded'" class="sub">Rescinded {{ formatDate(r.rescinded_on) }}: {{ r.rescinded_reason }}</span>
                 <span v-if="r.decision" class="sub">{{ r.decision }}</span>
                 <span v-if="subjectLink(r.subject)" class="sub">
                   <RouterLink v-if="subjectLink(r.subject)!.to" :to="subjectLink(r.subject)!.to">{{ subjectLink(r.subject)!.label }}</RouterLink>
@@ -216,7 +226,7 @@ async function storeAbout() {
                 </span>
               </td>
               <td v-if="data.can_record" class="num">
-                <EcButton :icon="Pencil" size="sm" variant="ghost" :aria-label="`Correct ${r.reference}`" @click="startResolution(r)" />
+                <EcButton v-if="r.status !== 'Rescinded'" :icon="Pencil" size="sm" variant="ghost" :aria-label="`Correct ${r.reference}`" @click="startResolution(r)" />
               </td>
             </tr>
             <tr v-if="!data.resolutions.length">
@@ -325,9 +335,19 @@ async function storeAbout() {
     </EcField>
     <p v-if="editedResolution && meetingLabel(editedResolution.meeting)" class="ec-muted hint">{{ meetingLabel(editedResolution.meeting) }}</p>
     <template #footer>
-      <EcButton v-if="editingResolution && !editedResolution?.subject" label="Remove" variant="quiet-danger" class="remove" :disabled="saving" @click="removeResolution" />
+      <EcButton v-if="editingResolution && editedResolution && !editedResolution.subject" label="Rescind" variant="quiet-danger" class="remove" :disabled="saving" @click="(rescinding = editedResolution), (rescindReason = '')" />
       <EcButton label="Cancel" variant="ghost" @click="editingResolution = undefined" />
       <EcButton label="Save" variant="primary" :disabled="!resolution.reference.trim() || !resolution.title.trim() || !resolution.resolved_on" :loading="saving" @click="storeResolution" />
+    </template>
+  </EcModal>
+
+  <EcModal :open="rescinding !== null" :title="`Rescind ${rescinding?.reference ?? ''}`" description="It stays in the register, marked Rescinded, and can no longer be cited." @update:open="(v: boolean) => !v && (rescinding = null)">
+    <EcField label="Why" for="rescind-reason">
+      <Textarea id="rescind-reason" v-model="rescindReason" rows="2" auto-resize placeholder="e.g. Recorded in error; rescinded by the committee on ..." fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="rescinding = null" />
+      <EcButton label="Rescind" variant="danger" :disabled="!rescindReason.trim()" :loading="saving" @click="storeRescind" />
     </template>
   </EcModal>
 
@@ -373,7 +393,7 @@ async function storeAbout() {
       </EcField>
     </div>
     <template #footer>
-      <EcButton v-if="editingMember !== null" label="Remove" variant="quiet-danger" class="remove" :disabled="saving" @click="removeMember" />
+      <EcButton v-if="editingMember !== null && !member.until" label="End membership" variant="quiet-danger" class="remove" :disabled="saving" @click="endMembership" />
       <EcButton label="Cancel" variant="ghost" @click="editingMember = undefined" />
       <EcButton label="Save" variant="primary" :disabled="!member.member_name.trim()" :loading="saving" @click="storeMember" />
     </template>
@@ -430,6 +450,15 @@ async function storeAbout() {
 
 .what {
   display: block;
+}
+
+.rescinded td,
+.rescinded .what {
+  color: var(--ec-muted);
+}
+
+.rescinded .what {
+  text-decoration: line-through;
 }
 
 .sub {

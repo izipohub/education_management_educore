@@ -78,7 +78,10 @@ def save_date(academic_year: str, name: str | None = None, **values) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_date(academic_year: str, name: str) -> dict:
+def cancel_date(academic_year: str, name: str) -> dict:
+	"""A date that will not happen: kept (records are retired, not deleted), off the calendar"""
 	_require_keep()
-	frappe.delete_doc("Calendar Event", name, ignore_permissions=True)
+	doc = frappe.get_doc("Calendar Event", name)
+	doc.update({"cancelled": 1, "cancelled_on": nowdate(), "no_classes": 0})
+	doc.save(ignore_permissions=True)
 	return year(academic_year)

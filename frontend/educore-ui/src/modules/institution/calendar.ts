@@ -56,7 +56,7 @@ export const saveYear = (academic_year: string, starts_on: string, ends_on: stri
   post<CalendarYear>(`${API}.save_year`, { academic_year, starts_on, ends_on, semesters });
 export const saveDate = (academic_year: string, name: string | null, values: DateInput) =>
   post<CalendarYear>(`${API}.save_date`, { academic_year, ...(name ? { name } : {}), ...values });
-export const deleteDate = (academic_year: string, name: string) => post<CalendarYear>(`${API}.delete_date`, { academic_year, name });
+export const cancelDate = (academic_year: string, name: string) => post<CalendarYear>(`${API}.cancel_date`, { academic_year, name });
 
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const parse = (iso: string) => {

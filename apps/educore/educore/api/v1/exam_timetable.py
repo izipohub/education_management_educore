@@ -159,6 +159,8 @@ def delete_paper(name: str) -> dict:
 	_require(EDIT_ROLES)
 	doc = frappe.get_doc("Examination Paper", name)
 	_in_scope(doc.campus)
+	if frappe.db.get_value("Examination Session", doc.session, "status") == "Published":
+		frappe.throw(_("Students and invigilators have this paper on their timetable: move it to another date or room instead"))
 	frappe.delete_doc("Examination Paper", name, ignore_permissions=True)
 	return page(None, doc.session, doc.campus)
 

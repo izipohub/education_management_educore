@@ -34,7 +34,7 @@ UPHELD, CHANGED, OVERTURNED = "Upheld", "Changed", "Overturned"
 SEEN_BY_STUDENT = (HEARING, DECIDED, APPEALED, CLOSED)
 FINE_ITEM = "Disciplinary Fine"
 DEFAULT_APPEAL_DAYS = 10
-DEFAULT_APPEAL_BODY = "Appeals Committee"
+DEFAULT_APPEAL_BODY = "Senate Disciplinary Appeals Committee"
 
 
 def ensure_defaults():

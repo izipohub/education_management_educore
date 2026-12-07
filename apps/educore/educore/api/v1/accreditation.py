@@ -10,7 +10,7 @@ import os
 
 import frappe
 from frappe import _
-from frappe.utils import cint, getdate
+from frappe.utils import cint, getdate, nowdate
 
 from educore.academics import accreditation as acc
 from educore.registration import rules
@@ -206,12 +206,15 @@ def save_record(programme_name: str, record: str | None = None, **values) -> dic
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_record(record: str) -> dict:
-	"""A record entered by mistake (a decision that was made stays, and a renewal is a new record)"""
+def void_record(record: str, reason: str) -> dict:
+	"""A record entered by mistake: kept, marked as entered in error, and no longer counted (a decision that was
+	made stays, and a renewal is a new record)"""
 	_require(EDIT_ROLES)
 	doc = frappe.get_doc("Programme Accreditation", record)
 	_program(doc.programme)
-	frappe.delete_doc("Programme Accreditation", record, ignore_permissions=True)
+	if not (reason or "").strip():
+		frappe.throw(_("Say what was wrong with it"))
+	doc.db_set({"entered_in_error": 1, "error_note": reason.strip(), "error_marked_by": frappe.session.user, "error_marked_on": nowdate()})
 	return programme(doc.programme)
 
 

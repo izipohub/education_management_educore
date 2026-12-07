@@ -34,7 +34,7 @@ def validate_event(doc):
 		frappe.throw(_("The end date is before the start date"))
 	if doc.category not in CATEGORIES:
 		frappe.throw(_("Choose the category from the list"))
-	if doc.category == HOLIDAY:
+	if doc.category == HOLIDAY and not doc.cancelled:
 		doc.no_classes = 1
 
 
@@ -43,7 +43,7 @@ def no_classes_on(day) -> str | None:
 	day = getdate(day)
 	for e in frappe.get_all(
 		"Calendar Event",
-		filters={"no_classes": 1, "starts_on": ("<=", day)},
+		filters={"no_classes": 1, "cancelled": 0, "starts_on": ("<=", day)},
 		fields=["title", "starts_on", "ends_on"],
 	):
 		if getdate(e.ends_on or e.starts_on) >= day:
@@ -148,7 +148,7 @@ def dates(year: str) -> list[dict]:
 			rows.append(_row(s.session_name, EXAMINATIONS, s.starts_on, s.ends_on, "examinations", s.name, draft=s.status != "Published"))
 	for e in frappe.get_all(
 		"Calendar Event",
-		filters={"starts_on": ("between", [start, end]), **({} if staff else {"for_students": 1})},
+		filters={"starts_on": ("between", [start, end]), "cancelled": 0, **({} if staff else {"for_students": 1})},
 		fields=["name", "title", "category", "starts_on", "ends_on", "no_classes", "for_students", "notes"],
 	):
 		rows.append(_row(e.title, e.category, e.starts_on, e.ends_on, "event", e.name, no_classes=bool(e.no_classes), for_students=bool(e.for_students), notes=e.notes))

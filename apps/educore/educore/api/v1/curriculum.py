@@ -120,7 +120,7 @@ def programme(name: str, version: str | None = None) -> dict:
 	doc = _program(name)
 	all_versions = frappe.get_all(
 		"Curriculum Version",
-		filters={"programme": name},
+		filters={"programme": name, "status": ("!=", versions.DISCARDED)},
 		fields=["name", "version_no", "first_intake", "status", "changes", "review_note", "prepared_by", "submitted_on", "recommended_by", "recommended_on", "senate_reference", "senate_date", "approved_by", "approved_on"],
 		order_by="version_no desc",
 	)

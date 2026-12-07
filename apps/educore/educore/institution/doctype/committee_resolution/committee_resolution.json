@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -86,6 +86,29 @@
    "label": "Recorded By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "In force\nRescinded",
+   "default": "In force",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "rescinded_on",
+   "fieldtype": "Date",
+   "label": "Rescinded On",
+   "read_only": 1,
+   "depends_on": "eval:doc.status=='Rescinded'"
+  },
+  {
+   "fieldname": "rescinded_reason",
+   "fieldtype": "Small Text",
+   "label": "Why Rescinded",
+   "read_only": 1,
+   "depends_on": "eval:doc.status=='Rescinded'"
   }
  ],
  "autoname": "format:RES-{YYYY}-{#####}",

@@ -53,7 +53,7 @@ test("a committee's secretary records its resolutions", async ({ page }) => {
 test("the Senate's register shows the curriculum and policy resolutions", async ({ page }) => {
   await signIn(page, "registrar");
   await page.getByRole("link", { name: "Committees" }).click();
-  await page.getByRole("link", { name: /^Senate Senate/ }).click();
+  await page.getByRole("link", { name: "Senate", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Senate", exact: true })).toBeVisible();
   await expect(tableRow(page, "SEN/").filter({ hasText: "Assessment Policy version 3.0 approved" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add a member" })).toBeVisible();
@@ -85,4 +85,18 @@ test("a student sees the policies for students only", async ({ page }) => {
 test("students have no committees", async ({ page }) => {
   await signIn(page, "student1.whk");
   await expect(page.getByRole("link", { name: "Committees" })).toHaveCount(0);
+});
+
+test("the calendar shows a month as a grid", async ({ page }) => {
+  await signIn(page, "registrar");
+  await page.goto("/calendar");
+  await page.getByRole("combobox", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2027", exact: true }).click();
+  await page.getByRole("button", { name: "Month" }).click();
+  // the year starts in February: step to August, Heroes' Day on the 26th
+  await expect(page.getByRole("heading", { name: "February 2027" })).toBeVisible();
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Next month" }).click();
+  await expect(page.getByRole("heading", { name: "August 2027" })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "2027-08-26" }).getByRole("button", { name: "Heroes' Day" })).toBeVisible();
+  await page.getByRole("button", { name: "List" }).click();
 });

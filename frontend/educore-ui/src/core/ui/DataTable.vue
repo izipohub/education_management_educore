@@ -200,6 +200,8 @@ function open(row: T, event: MouseEvent) {
 }
 
 .tile-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding-bottom: 0.65rem;
   border-bottom: 1px solid var(--ec-border-soft);
 }
@@ -225,6 +227,12 @@ function open(row: T, event: MouseEvent) {
 .tile-facts dd {
   margin: 0.1rem 0 0;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* a card cell is half a card wide: what a table keeps on one line wraps here, rather than run into its neighbour */
+.grid .tile :deep(*) {
+  white-space: normal;
 }
 
 .loading {

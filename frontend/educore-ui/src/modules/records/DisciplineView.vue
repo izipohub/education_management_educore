@@ -80,7 +80,7 @@ const columns = computed<Column[]>(() => [
 // the days to appeal (Registrar)
 const editing = ref(false);
 const days = ref(10);
-const appealBody = ref("Appeals Committee");
+const appealBody = ref("Senate Disciplinary Appeals Committee");
 const body = ref("");
 const committees = ref<string[]>([]);
 watch(editing, async (open) => {

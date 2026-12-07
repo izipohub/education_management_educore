@@ -42,7 +42,8 @@ def settings():
 def records(program: str) -> list:
 	return frappe.get_all(
 		"Programme Accreditation",
-		filters={"programme": program},
+		# a record entered in error is kept, but counts for nothing
+		filters={"programme": program, "entered_in_error": 0},
 		fields=["name", "body", "status", "reference", "nqf_level", "accredited_on", "valid_from", "valid_until", "conditions", "letter"],
 		order_by="valid_from desc, creation desc",
 	)

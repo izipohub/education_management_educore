@@ -19,7 +19,7 @@ import {
   DECISIONS,
   type Decision,
   type Programme,
-  deleteRecord,
+  voidRecord,
   getProgramme,
   letterUrl,
   saveQualification,
@@ -126,8 +126,14 @@ async function storeRecord() {
   );
   if (ok) editing.value = undefined;
 }
-async function removeRecord() {
-  if (editing.value && (await run(() => deleteRecord(editing.value as string), "Decision removed"))) editing.value = undefined;
+// a record entered by mistake: kept, marked as entered in error, no longer counted (never deleted)
+const voiding = ref(false);
+const voidReason = ref("");
+async function storeVoid() {
+  if (editing.value && voidReason.value.trim() && (await run(() => voidRecord(editing.value as string, voidReason.value), "Marked as entered in error"))) {
+    voiding.value = false;
+    editing.value = undefined;
+  }
 }
 
 // the qualification
@@ -280,7 +286,7 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
       <input id="r-letter" type="file" accept=".pdf,.jpg,.jpeg,.png" @change="(e) => (file = (e.target as HTMLInputElement).files?.[0] ?? null)" />
     </EcField>
     <template #footer>
-      <EcButton v-if="editing" label="Remove" variant="quiet-danger" :disabled="saving" class="remove" @click="removeRecord" />
+      <EcButton v-if="editing" label="Entered in error" variant="quiet-danger" :disabled="saving" class="remove" @click="(voidReason = ''), (voiding = true)" />
       <EcButton label="Cancel" variant="ghost" @click="editing = undefined" />
       <EcButton label="Save" variant="primary" :disabled="!form.body.trim()" :loading="saving" @click="storeRecord" />
     </template>
@@ -304,6 +310,16 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
     </template>
   </EcModal>
 
+
+  <EcModal :open="voiding" title="Entered in error" description="The record is kept, marked as entered in error, and no longer counts towards the programme's accreditation." @update:open="(v: boolean) => (voiding = v)">
+    <EcField label="What was wrong" for="void-reason">
+      <Textarea id="void-reason" v-model="voidReason" rows="2" auto-resize placeholder="e.g. Another programme's letter" fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="voiding = false" />
+      <EcButton label="Mark as entered in error" variant="danger" :disabled="!voidReason.trim()" :loading="saving" @click="storeVoid" />
+    </template>
+  </EcModal>
 </template>
 
 <style scoped>

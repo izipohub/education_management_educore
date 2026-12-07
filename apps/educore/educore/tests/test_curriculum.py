@@ -123,6 +123,16 @@ class TestCurriculum(IntegrationTestCase):
 		self._draft()
 		self.assertRaises(frappe.ValidationError, curriculum.new_version, PROGRAMME, NEW_INTAKE)
 
+	def test_a_discarded_draft_is_kept_out_of_the_picker(self):
+		data = curriculum.new_version(PROGRAMME, NEW_INTAKE, "Tried an elective")
+		draft = data["version"]["name"]
+		data = curriculum.discard(draft)
+		self.assertEqual(frappe.db.get_value("Curriculum Version", draft, "status"), versions.DISCARDED)
+		self.assertNotIn(draft, [v["name"] for v in data["versions"]])
+		# a new draft takes the next number
+		number = frappe.db.get_value("Curriculum Version", draft, "version_no")
+		self.assertEqual(curriculum.new_version(PROGRAMME, NEW_INTAKE)["version"]["number"], number + 1)
+
 	def test_a_year_or_semester_that_does_not_exist_is_refused(self):
 		data = curriculum.new_version(PROGRAMME, NEW_INTAKE)
 		version = data["version"]["name"]

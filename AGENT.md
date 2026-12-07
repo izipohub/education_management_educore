@@ -1048,6 +1048,13 @@ clear.
 -   Use migrations/patches for schema changes; never rely on manual
     production database edits.
 -   Review security and permissions as part of every feature.
+-   Retire, don't delete (Confirmed 2026-12-07): a record that other
+    records cite, or that has a history, is never deleted. It gets a
+    retired status or an end date (inactive committee, ended member
+    term, rescinded resolution, cancelled calendar date, discarded
+    curriculum draft, accreditation entered in error, superseded or
+    withdrawn policy), drops out of pickers and stays readable. Deleting
+    is kept only for drafts nothing points to.
 
 ------------------------------------------------------------------------
 

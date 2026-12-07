@@ -88,7 +88,7 @@ export const listProgrammes = () =>
 export const getProgramme = (name: string) => get<Programme>(`${API}.programme`, { name });
 export const saveQualification = (name: string, qualification: string | null, nqf_level: number | null, credits: number | null) =>
   post<Programme>(`${API}.save_qualification`, { name, qualification, nqf_level, credits });
-export const deleteRecord = (record: string) => post<Programme>(`${API}.delete_record`, { record });
+export const voidRecord = (record: string, reason: string) => post<Programme>(`${API}.void_record`, { record, reason });
 export const getSettings = () => get<AccreditationSettings>(`${API}.get_settings`);
 export const saveSettings = (intakes_need_accreditation: boolean, notice_months: number) =>
   post<AccreditationSettings>(`${API}.save_settings`, { intakes_need_accreditation, notice_months });

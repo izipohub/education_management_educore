@@ -58,7 +58,7 @@ def committees() -> dict:
 				"secretary": _who(current, com.SECRETARY),
 				"members": len(current),
 				"next_meeting": str(upcoming[0].meeting_date) if upcoming else None,
-				"resolutions": frappe.db.count("Committee Resolution", {"committee": c.name}),
+				"resolutions": frappe.db.count("Committee Resolution", {"committee": c.name, "status": ("!=", com.RESCINDED)}),
 			}
 		)
 	return {"rows": rows, "can_edit": com.can_keep(), "secretary_of": com.secretary_of()}
@@ -87,7 +87,7 @@ def committee(name: str) -> dict:
 	resolutions = frappe.get_all(
 		"Committee Resolution",
 		filters={"committee": name},
-		fields=["name", "reference", "resolved_on", "title", "decision", "meeting", "reference_doctype", "reference_name"],
+		fields=["name", "reference", "resolved_on", "title", "decision", "meeting", "reference_doctype", "reference_name", "status", "rescinded_on", "rescinded_reason"],
 		order_by="resolved_on desc, reference desc",
 	)
 	return {
@@ -119,6 +119,9 @@ def committee(name: str) -> dict:
 				"decision": r.decision,
 				"meeting": r.meeting,
 				"subject": _subject(r),
+				"status": r.status or com.IN_FORCE,
+				"rescinded_on": str(r.rescinded_on) if r.rescinded_on else None,
+				"rescinded_reason": r.rescinded_reason,
 			}
 			for r in resolutions
 		],
@@ -174,20 +177,27 @@ def save_committee(name: str | None = None, committee_name: str | None = None, k
 	doc.active = 1 if frappe.parse_json(active) else 0
 	doc.terms_of_reference = (terms_of_reference or "").strip() or None
 	if members is not None:
-		doc.members = []
-		for m in frappe.parse_json(members) or []:
+		# the whole list: a member's row changed or added; one no longer serving has their term ended, not removed,
+		# so the committee's past membership stays on record
+		given = frappe.parse_json(members) or []
+		kept = {m.get("name") for m in given if m.get("name")}
+		if any(row.name not in kept for row in doc.members):
+			frappe.throw(_("End a member's term instead of removing them"))
+		rows = {row.name: row for row in doc.members}
+		for m in given:
 			if m.get("role") not in ROLES:
 				frappe.throw(_("Choose each member's role from the list"))
-			doc.append(
-				"members",
-				{
-					"member_name": (m.get("member_name") or "").strip(),
-					"user": m.get("user") or None,
-					"role": m["role"],
-					"from_date": m.get("from_date") or None,
-					"until": m.get("until") or None,
-				},
-			)
+			values = {
+				"member_name": (m.get("member_name") or "").strip(),
+				"user": m.get("user") or None,
+				"role": m["role"],
+				"from_date": m.get("from_date") or None,
+				"until": m.get("until") or None,
+			}
+			if m.get("name") in rows:
+				rows[m["name"]].update(values)
+			else:
+				doc.append("members", values)
 	doc.flags.ignore_permissions = True
 	doc.save()
 	frappe.clear_document_cache("Committee", doc.name)
@@ -244,14 +254,18 @@ def save_resolution(committee_name: str, reference: str, resolved_on: str, title
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_resolution(name: str) -> dict:
-	"""A resolution recorded by mistake; one another record cites stays"""
+def rescind_resolution(name: str, reason: str) -> dict:
+	"""A resolution set aside (recorded in error, or rescinded by the committee): kept in the register, marked
+	Rescinded, no longer offered to cite. One another record cites stays in force: a new resolution changes it."""
 	_require()
 	doc = frappe.get_doc("Committee Resolution", name)
 	_require_record(doc.committee)
+	if not (reason or "").strip():
+		frappe.throw(_("Say why it is rescinded"))
 	if doc.reference_name or frappe.db.exists("Policy Version", {"resolution": name}):
-		frappe.throw(_("Resolution {0} is cited by {1}; correct it instead").format(doc.reference, doc.reference_name or _("a policy")))
-	frappe.delete_doc("Committee Resolution", name, ignore_permissions=True)
+		frappe.throw(_("Resolution {0} is cited by {1}; record a new resolution that changes it").format(doc.reference, doc.reference_name or _("a policy")))
+	doc.update({"status": com.RESCINDED, "rescinded_on": nowdate(), "rescinded_reason": reason.strip()})
+	doc.save(ignore_permissions=True)
 	return committee(doc.committee)
 
 
@@ -262,7 +276,7 @@ def resolutions(committee_name: str) -> list[dict]:
 	return [
 		{"value": r.name, "label": f"{r.reference} · {r.title}", "resolved_on": str(r.resolved_on)}
 		for r in frappe.get_all(
-			"Committee Resolution", filters={"committee": committee_name}, fields=["name", "reference", "title", "resolved_on"], order_by="resolved_on desc"
+			"Committee Resolution", filters={"committee": committee_name, "status": ("!=", com.RESCINDED)}, fields=["name", "reference", "title", "resolved_on"], order_by="resolved_on desc"
 		)
 	]
 

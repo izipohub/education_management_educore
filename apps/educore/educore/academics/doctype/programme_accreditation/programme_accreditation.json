@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -95,6 +95,38 @@
    "fieldname": "letter",
    "fieldtype": "Attach",
    "label": "Accreditation Letter"
+  },
+  {
+   "fieldname": "error_section",
+   "fieldtype": "Section Break",
+   "label": "Entered in error",
+   "collapsible": 1,
+   "depends_on": "entered_in_error"
+  },
+  {
+   "fieldname": "entered_in_error",
+   "fieldtype": "Check",
+   "label": "Entered In Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_note",
+   "fieldtype": "Small Text",
+   "label": "Why",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_marked_by",
+   "fieldtype": "Link",
+   "label": "Marked By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error_marked_on",
+   "fieldtype": "Date",
+   "label": "Marked On",
+   "read_only": 1
   }
  ],
  "permissions": [

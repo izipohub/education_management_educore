@@ -232,8 +232,9 @@ async function storeRules() {
 
 .review {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem 0.5rem;
   white-space: nowrap;
 }
 

@@ -14,6 +14,7 @@ from frappe.utils import getdate, nowdate
 KEEP_ROLES = ("Registrar", "System Manager")
 CHAIR, SECRETARY = "Chair", "Secretary"
 SCHEDULED, HELD, CANCELLED = "Scheduled", "Held", "Cancelled"
+IN_FORCE, RESCINDED = "In force", "Rescinded"
 
 #: the committees every university has; the Senate approves curricula, the appeals committee decides appeals
 DEFAULT_COMMITTEES = (
@@ -30,6 +31,22 @@ DEFAULT_COMMITTEES = (
 def ensure_defaults():
 	for name, kind, terms in DEFAULT_COMMITTEES:
 		ensure(name, kind, terms)
+	_retire_old_appeals_default()
+
+
+def _retire_old_appeals_default():
+	"""Before committees were kept, the appeals body defaulted to "Appeals Committee": where it is still that, and
+	that committee was never used, the rule moves to the Senate Disciplinary Appeals Committee and the empty one is
+	retired (kept, inactive)"""
+	old, new = "Appeals Committee", DEFAULT_COMMITTEES[2][0]
+	if frappe.db.get_single_value("Discipline Settings", "appeal_body") != old:
+		return
+	used = frappe.db.exists("Committee Resolution", {"committee": old}) or frappe.db.exists("Committee Member", {"parent": old, "parenttype": "Committee"})
+	if used:
+		return
+	frappe.db.set_single_value("Discipline Settings", "appeal_body", new)
+	if frappe.db.exists("Committee", old):
+		frappe.db.set_value("Committee", old, "active", 0)
 
 
 def ensure(name: str, kind: str = "Other", terms: str | None = None) -> str:
@@ -105,8 +122,10 @@ def resolution(
 		frappe.throw(_("{0} is not one of the university's committees; the Registrar adds it under Committees").format(committee or "?"))
 	if not on or getdate(on) > getdate(nowdate()):
 		frappe.throw(_("Give the date of the resolution (not in the future)"))
-	existing = frappe.db.get_value("Committee Resolution", {"reference": reference}, ["name", "committee", "reference_name"], as_dict=True)
+	existing = frappe.db.get_value("Committee Resolution", {"reference": reference}, ["name", "committee", "reference_name", "status"], as_dict=True)
 	if existing:
+		if existing.status == RESCINDED:
+			frappe.throw(_("Resolution {0} was rescinded").format(reference))
 		if existing.committee != committee:
 			frappe.throw(_("{0} is a resolution of {1}, not of {2}").format(reference, existing.committee, committee))
 		if doctype and name and existing.reference_name and existing.reference_name != name:
