@@ -87,6 +87,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Finance", "Asset disposals", "Approve writing off, selling or donating an asset",
 		("Bursar",),
 	),
+	"facility_booking": (
+		"Campus facilities", "Facility bookings", "Approve bookings of rooms that need approval and of pool vehicles",
+		("Facilities Manager",),
+	),
 }
 
 #: positions the matrix offers: EduCore's staff roles, not the building blocks every employee has

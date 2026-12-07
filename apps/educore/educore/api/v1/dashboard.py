@@ -257,6 +257,7 @@ def _work() -> list[dict]:
 		items += _safely(_staff_leave_work)
 		items += _safely(_attendance_work)
 	items += _safely(_purchase_work)
+	items += _safely(_facilities_work)
 	from educore.academics.service_requests import offices_of
 
 	if offices_of():
@@ -439,6 +440,34 @@ def _staff_leave_work() -> list:
 		_item(_("Leave applications to decide"), data["to_decide"], "/staff-leave"),
 		_item(_("Staff detail changes to verify"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
 	]
+
+
+def _facilities_work() -> list:
+	"""Bookings to approve, vehicles and equipment to hand out or overdue, faults to assign or fix"""
+	from frappe.utils import add_days, now_datetime
+
+	from educore.access import approvals
+	from educore.facilities import bookings, maintenance
+
+	user = frappe.session.user
+	items = []
+	if approvals.can(bookings.APPROVAL):
+		waiting = frappe.get_all("Facility Booking", filters={"status": bookings.WAITING}, fields=["name", "status", "booked_by", "campus"])
+		items.append(_item(_("Bookings to approve"), sum(1 for b in waiting if bookings.can_decide(b, user)), "/bookings", {"tab": "decide"}))
+	if _has(("Facilities Manager",)):
+		mine = list(bookings.campuses_of(user))
+		items.append(
+			_item(
+				_("Vehicles and equipment to hand out today"),
+				frappe.db.count("Facility Booking", {"campus": ("in", mine), "kind": ("!=", bookings.ROOM), "status": bookings.CONFIRMED, "starts_on": ("<=", add_days(now_datetime(), 1))}),
+				"/bookings",
+				{"tab": "campus"},
+			)
+		)
+		items.append(_item(_("Vehicles and equipment not returned"), len(bookings.overdue(mine)), "/bookings", {"tab": "campus"}))
+		items.append(_item(_("Faults to assign"), frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": maintenance.REPORTED}), "/maintenance", {"tab": "campus"}))
+	items.append(_item(_("Faults to fix"), frappe.db.count("Maintenance Request", {"technician_user": user, "status": maintenance.ASSIGNED}), "/maintenance", {"tab": "jobs"}))
+	return items
 
 
 def _purchase_work() -> list:

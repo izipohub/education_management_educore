@@ -920,6 +920,38 @@ CUSTOM_FIELDS = {
 			"insert_after": "seating_capacity",
 			"description": "Not offered for new timetable slots.",
 		},
+		# campus facilities (educore.facilities): what the room has, who looks after it, how it is booked
+		{"fieldname": "educore_facilities_section", "label": "Facilities", "fieldtype": "Section Break", "insert_after": "educore_disabled"},
+		{"fieldname": "educore_projector", "label": "Projector", "fieldtype": "Check", "insert_after": "educore_facilities_section"},
+		{"fieldname": "educore_computers", "label": "Computers", "fieldtype": "Int", "insert_after": "educore_projector"},
+		{"fieldname": "educore_whiteboard", "label": "Whiteboard", "fieldtype": "Check", "insert_after": "educore_computers"},
+		{"fieldname": "educore_air_conditioning", "label": "Air Conditioning", "fieldtype": "Check", "insert_after": "educore_whiteboard"},
+		{"fieldname": "educore_accessible", "label": "Wheelchair Access", "fieldtype": "Check", "insert_after": "educore_air_conditioning"},
+		{"fieldname": "educore_booking_column", "fieldtype": "Column Break", "insert_after": "educore_accessible"},
+		{
+			"fieldname": "educore_responsible",
+			"label": "Responsible",
+			"fieldtype": "Link",
+			"options": "Employee",
+			"insert_after": "educore_booking_column",
+			"description": "Told about the room's bookings and faults (a laboratory's technician).",
+		},
+		{
+			"fieldname": "educore_needs_approval",
+			"label": "Bookings Need Approval",
+			"fieldtype": "Check",
+			"insert_after": "educore_responsible",
+			"description": "Bookings wait for the campus's Facilities Manager.",
+		},
+		{
+			"fieldname": "educore_safety_rules",
+			"label": "Safety Rules",
+			"fieldtype": "Small Text",
+			"insert_after": "educore_needs_approval",
+			"description": "Shown to whoever books it, who confirms they have read them.",
+		},
+		{"fieldname": "educore_for_hire", "label": "Hired Out", "fieldtype": "Check", "insert_after": "educore_safety_rules"},
+		{"fieldname": "educore_hire_rate", "label": "Hire Rate an Hour", "fieldtype": "Currency", "options": "NAD", "insert_after": "educore_for_hire", "depends_on": "educore_for_hire"},
 	],
 	# staff self-service (educore.staff)
 	"Employee": [
@@ -997,6 +1029,9 @@ CUSTOM_FIELDS = {
 			"allow_on_submit": 1,
 		},
 		{"fieldname": "educore_last_verified", "label": "Last Verified", "fieldtype": "Date", "insert_after": "educore_acknowledged_on", "read_only": 1, "allow_on_submit": 1},
+		# bookable by staff (educore.facilities.bookings)
+		{"fieldname": "educore_pool_vehicle", "label": "Pool Vehicle", "fieldtype": "Check", "insert_after": "educore_last_verified", "allow_on_submit": 1, "read_only": 1},
+		{"fieldname": "educore_lendable", "label": "Lent Out to Staff", "fieldtype": "Check", "insert_after": "educore_pool_vehicle", "allow_on_submit": 1, "read_only": 1},
 	],
 	"Asset Movement": [
 		{"fieldname": "educore_approved_by", "label": "Approved By", "fieldtype": "Link", "options": "User", "insert_after": "reference_name", "read_only": 1, "allow_on_submit": 1},

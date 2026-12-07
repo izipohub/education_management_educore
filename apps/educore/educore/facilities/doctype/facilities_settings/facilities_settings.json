@@ -1,0 +1,86 @@
+{
+ "creation": "2026-12-08 08:00:00.000000",
+ "modified": "2026-12-08 08:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Facilities",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Facilities Settings",
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "Campus facilities: how soon faults are fixed by priority, and outside hire (educore.facilities)",
+ "fields": [
+  {
+   "fieldname": "urgent_hours",
+   "fieldtype": "Int",
+   "label": "Urgent: Fixed Within (Hours)",
+   "default": "4",
+   "reqd": 1
+  },
+  {
+   "fieldname": "high_hours",
+   "fieldtype": "Int",
+   "label": "High: Fixed Within (Hours)",
+   "default": "24",
+   "reqd": 1
+  },
+  {
+   "fieldname": "normal_hours",
+   "fieldtype": "Int",
+   "label": "Normal: Fixed Within (Hours)",
+   "default": "72",
+   "reqd": 1
+  },
+  {
+   "fieldname": "low_hours",
+   "fieldtype": "Int",
+   "label": "Low: Fixed Within (Hours)",
+   "default": "336",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reopen_days",
+   "fieldtype": "Int",
+   "label": "Reporter May Reopen Within (Days)",
+   "default": "7",
+   "reqd": 1
+  },
+  {
+   "fieldname": "hire_item",
+   "fieldtype": "Link",
+   "label": "Item Invoiced for Outside Hire",
+   "options": "Item"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Facilities Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ]
+}

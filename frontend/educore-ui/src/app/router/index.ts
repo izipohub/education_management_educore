@@ -3,6 +3,7 @@ import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { HR_ROLES } from "@/modules/hr/api";
+import { ROOM_ROLES } from "@/modules/facilities/api";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
@@ -498,9 +499,20 @@ export const router = createRouter({
         {
           path: "rooms",
           name: "rooms",
-          component: () => import("@/modules/teaching/TimetableView.vue"),
-          props: { view: "rooms" },
-          meta: { title: "Rooms", roles: TIMETABLE_ROLES },
+          component: () => import("@/modules/facilities/RoomsView.vue"),
+          meta: { title: "Rooms", roles: ROOM_ROLES },
+        },
+        {
+          path: "bookings",
+          name: "bookings",
+          component: () => import("@/modules/facilities/BookingsView.vue"),
+          meta: { title: "Bookings", roles: ["University Staff", "System Manager"] },
+        },
+        {
+          path: "maintenance",
+          name: "maintenance",
+          component: () => import("@/modules/facilities/MaintenanceView.vue"),
+          meta: { title: "Maintenance", roles: ["University Staff", "Student", "System Manager"] },
         },
         {
           path: "sponsors",

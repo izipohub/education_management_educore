@@ -239,6 +239,9 @@ def create():
 	from educore.setup import demo_procurement
 
 	print(demo_procurement.create())
+	from educore.setup import demo_facilities
+
+	print(demo_facilities.create())
 	from educore import notifications
 
 	# the morning summary of what waits, so each inbox has something in it

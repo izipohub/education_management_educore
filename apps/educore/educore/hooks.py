@@ -88,6 +88,9 @@ doc_events = {
 		"before_submit": "educore.finance.student_fees.before_submit_fee_structure",
 	},
 	"Payment Entry": {"validate": "educore.finance.student_fees.validate_payment"},
+	# no examination or class in a room closed or booked then (educore.facilities.rooms)
+	"Examination Paper": {"validate": "educore.facilities.rooms.check_paper"},
+	"Timetable Slot": {"validate": "educore.facilities.rooms.check_slot"},
 	# each campus's asset location and stores
 	"Campus": {"on_update": "educore.procurement.assets.ensure_campus"},
 	# buying from an approved purchase request with its quotations (educore.procurement.orders)

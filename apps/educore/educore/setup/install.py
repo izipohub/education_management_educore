@@ -10,6 +10,7 @@ from educore.institution import committees, policies
 from educore.registration import rules as registration
 from educore.setup import custom_fields, permissions, workflows
 from educore.staff import leave as staff_leave
+from educore.facilities import maintenance as facilities_maintenance
 from educore.procurement import assets as procurement_assets
 from educore.procurement import requests as purchase_requests
 from educore.staff import attendance as staff_attendance
@@ -42,6 +43,7 @@ def after_migrate():
 	staff_attendance.ensure_defaults()
 	purchase_requests.ensure_defaults()
 	procurement_assets.ensure_defaults()
+	facilities_maintenance.ensure_defaults()
 	_fee_setup()
 	_lecturers()
 	_funding()

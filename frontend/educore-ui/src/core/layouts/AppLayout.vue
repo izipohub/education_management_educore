@@ -34,6 +34,8 @@ import {
   CalendarClock,
   ClipboardList,
   DoorOpen,
+  CalendarPlus,
+  Wrench,
   Gauge,
   Gavel,
   Inbox,
@@ -57,6 +59,7 @@ import Button from "primevue/button";
 import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
+import { ROOM_ROLES } from "@/modules/facilities/api";
 import { HR_ROLES } from "@/modules/hr/api";
 import InstallApp from "@/core/pwa/InstallApp.vue";
 import NotificationBell from "@/core/notifications/NotificationBell.vue";
@@ -125,7 +128,7 @@ interface NavItem {
   /** a record opened from this item's list keeps it marked (the record's address carries ?from=) */
   from?: string;
 }
-type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Institution" | "Setup";
+type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
 const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner", "System Manager"];
@@ -146,6 +149,7 @@ const NAV: NavItem[] = [
   { label: "Registration", icon: ClipboardCheck, to: "/registration", roles: STUDENT, section: "Studies" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: STUDENT, section: "Studies" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: STUDENT, section: "Studies" },
+  { label: "Report a fault", icon: Wrench, to: "/maintenance", roles: STUDENT, section: "Studies" },
   { label: "University policies", icon: BookMarked, to: "/policies", roles: ["Applicant"] },
   { label: "My modules", icon: GraduationCap, to: "/my-modules", roles: LECTURER, section: "Teaching" },
   { label: "Attendance", icon: ClipboardList, to: "/attendance", roles: LECTURER, section: "Teaching", from: "my-attendance" },
@@ -163,7 +167,6 @@ const NAV: NavItem[] = [
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },
   { label: "Timetable", icon: CalendarDays, to: "/timetable", roles: TIMETABLE_ROLES, section: "Academic" },
-  { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ["Timetable Officer", "Facilities Manager", "System Manager"], section: "Academic" },
   { label: "Academic staff", icon: Contact, to: "/academic-staff", roles: STAFF_ROLES, section: "Academic" },
   { label: "Workload", icon: Gauge, to: "/workload", roles: ["Head of Department", "Dean", "System Manager"], section: "Academic", from: "workload" },
   { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"], section: "Examinations", from: "approvals" },
@@ -182,6 +185,9 @@ const NAV: NavItem[] = [
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
+  { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff", "System Manager"], approvals: ["facility_booking"], section: "Campus" },
+  { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff", "System Manager"], section: "Campus" },
+  { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ROOM_ROLES, section: "Campus" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: ["University Staff", "System Manager"], section: "Institution" },
