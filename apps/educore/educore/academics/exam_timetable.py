@@ -150,6 +150,36 @@ def publish(session: str):
 	if not frappe.db.exists("Examination Paper", {"session": session}):
 		frappe.throw(_("No papers are scheduled in {0} yet").format(session))
 	doc.db_set({"status": PUBLISHED, "published_on": now_datetime()})
+	# students and invigilators hear of it (many emails: in the background)
+	frappe.enqueue("educore.academics.exam_timetable.notify_published", session=session, enqueue_after_commit=True)
+
+
+def notify_published(session: str):
+	"""Each student their papers, each invigilator their duties"""
+	from educore import notifications
+	from educore.academics import notify
+
+	doc = frappe.get_doc("Examination Session", session)
+	all_papers = papers({"session": session})
+	students: dict[str, list[str]] = {}
+	duties: dict[str, list[str]] = {}
+	for p in all_papers:
+		when = f"{p['code']} on {notify.date(p['exam_date'])} at {p['start_time']}"
+		for student in sitters(p["student_group"], doc.kind):
+			students.setdefault(student, []).append(when)
+		for i in p["invigilators"]:
+			duties.setdefault(i["user"], []).append(when)
+	for student, mine in students.items():
+		notify.send(student, "exam_timetable_published", doc, session=session, count=len(mine), papers="; ".join(mine))
+	for user, mine in duties.items():
+		notifications.email(
+			user,
+			_("Invigilation: {0}").format(session),
+			[_("The timetable for {0} is published. You invigilate {1}: {2}.").format(session, len(mine), "; ".join(mine)), _("Your duties are on your home page and timetable.")],
+			"",
+			doc,
+			_("Examinations Office"),
+		)
 
 
 # --- reading ---------------------------------------------------------------------------------------------

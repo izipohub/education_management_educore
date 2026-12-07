@@ -218,12 +218,34 @@ def save_meeting(committee_name: str, name: str | None = None, meeting_date: str
 	doc = frappe.get_doc("Committee Meeting", name) if name else frappe.new_doc("Committee Meeting")
 	if name and doc.committee != committee_name:
 		frappe.throw(_("{0} is not a meeting of {1}").format(name, committee_name))
+	before = (str(doc.meeting_date or ""), doc.venue, doc.status) if name else None
 	doc.update({"committee": committee_name, "meeting_date": meeting_date, "status": status, "venue": (venue or "").strip() or None, "notes": (notes or "").strip() or None})
 	if not name:
 		doc.recorded_by = frappe.session.user
 	doc.flags.ignore_permissions = True
 	doc.save()
+	if status in (com.SCHEDULED, com.CANCELLED) and getdate(meeting_date) >= getdate(nowdate()):
+		now = (str(getdate(meeting_date)), doc.venue, doc.status)
+		if before != now and not (before is None and status == com.CANCELLED):
+			_tell_members(doc, changed=before is not None)
 	return committee(committee_name)
+
+
+def _tell_members(doc, changed: bool):
+	"""The members in office hear of a meeting called, moved or cancelled"""
+	from educore import notifications
+	from educore.academics.notify import date
+
+	when = date(doc.meeting_date) + (f", {doc.venue}" if doc.venue else "")
+	if doc.status == com.CANCELLED:
+		subject, line = _("Meeting cancelled: {0}").format(doc.committee), _("The meeting of {0} on {1} is cancelled.").format(doc.committee, when)
+	elif changed:
+		subject, line = _("Meeting changed: {0}").format(doc.committee), _("The meeting of {0} is now on {1}.").format(doc.committee, when)
+	else:
+		subject, line = _("Meeting: {0}").format(doc.committee), _("{0} meets on {1}.").format(doc.committee, when)
+	for m in com.members(doc.committee, doc.meeting_date):
+		if m.user and m.user != frappe.session.user:
+			notifications.email(m.user, subject, [line], f"committees/{doc.committee}", doc, _("Secretary, {0}").format(doc.committee))
 
 
 @frappe.whitelist(methods=["POST"])

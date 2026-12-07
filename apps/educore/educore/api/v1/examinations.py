@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 
+from educore import notifications
 from educore.access import approvals
 from educore.academics import gradebook, notify, results
 from educore.api.v1.teaching import _instructors
@@ -464,6 +465,7 @@ def approve_plan(group: str) -> dict:
 	gradebook.approve(doc)
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Assessment plan approved"))
+	notifications.to_lecturers(group, _("Assessment plan approved: {0}").format(group), [_("Your assessment plan for {0} is approved; you can enter scores.").format(group)], doc, by_email=False, page="gradebook")
 	return sheet(group)
 
 
@@ -474,6 +476,13 @@ def return_plan(group: str, note: str) -> dict:
 	gradebook.return_plan(doc, note)
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Assessment plan returned: {0}").format(note.strip()))
+	notifications.to_lecturers(
+		group,
+		_("Assessment plan returned: {0}").format(group),
+		[_("{0} has returned your assessment plan for {1} to change it: {2}").format(frappe.utils.get_fullname(frappe.session.user), group, note.strip())],
+		doc,
+		page="gradebook",
+	)
 	return sheet(group)
 
 
@@ -489,6 +498,8 @@ def moderate(group: str, entries: list | str | None = None, note: str | None = N
 	doc.update({"status": "Moderated", "moderated_by": frappe.session.user, "moderated_on": now_datetime()})
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Marks moderated") + (f": {note.strip()}" if note else ""))
+	changed = _(" Some marks were changed: {0}").format(note.strip()) if entries else ""
+	notifications.to_lecturers(group, _("Marks moderated: {0}").format(group), [_("The marks for {0} are moderated.").format(group) + changed], doc, by_email=bool(entries))
 	return sheet(group)
 
 
@@ -510,6 +521,14 @@ def return_sheet(group: str, note: str) -> dict:
 	doc.return_note = note.strip()
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Marks returned: {0}").format(note.strip()))
+	if doc.status == "Draft":
+		# back with the lecturer, who must act on it
+		notifications.to_lecturers(
+			group,
+			_("Marks returned: {0}").format(group),
+			[_("{0} has returned the marks for {1}: {2}").format(frappe.utils.get_fullname(frappe.session.user), group, note.strip()), _("Please correct them and submit them again.")],
+			doc,
+		)
 	return sheet(group)
 
 

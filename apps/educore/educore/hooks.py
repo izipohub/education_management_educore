@@ -40,6 +40,10 @@ scheduler_events = {
 		# annual leave carried over: a written warning a month before it lapses (Labour Act s23(5))
 		"educore.staff.leave.warn_carried_leave",
 	],
+	"cron": {
+		# working mornings: what waits for each member of staff (educore.notifications)
+		"30 6 * * 1-5": ["educore.notifications.morning_summary"],
+	},
 }
 
 # Only back-office positions (Desk Access) and System Managers open the Desk; others go to the Vue app

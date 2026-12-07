@@ -56,6 +56,8 @@ import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { HR_ROLES } from "@/modules/hr/api";
+import InstallApp from "@/core/pwa/InstallApp.vue";
+import NotificationBell from "@/core/notifications/NotificationBell.vue";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
@@ -239,6 +241,8 @@ async function signOut() {
         <img :src="branding.logo_on_dark || branding.logo" :alt="branding.institution_name" />
       </RouterLink>
       <div class="user">
+        <InstallApp />
+        <NotificationBell />
         <div class="who">
           <span class="name">{{ session.me?.full_name }}</span>
           <span class="positions">{{ session.me?.positions.join(", ") }}</span>

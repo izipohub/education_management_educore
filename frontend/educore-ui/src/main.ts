@@ -4,8 +4,13 @@ import ToastService from "primevue/toastservice";
 import { createApp } from "vue";
 import App from "@/app/App.vue";
 import { router } from "@/app/router";
+import { listenForInstall, registerServiceWorker } from "@/core/pwa/install";
 import { EduCorePreset } from "@/styles/preset";
 import "@/styles/main.css";
+
+// installing as an app on a computer or phone (the browser's offer comes early: caught before the app mounts)
+listenForInstall();
+registerServiceWorker();
 
 createApp(App)
   .use(createPinia())

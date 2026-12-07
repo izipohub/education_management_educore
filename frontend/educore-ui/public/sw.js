@@ -1,0 +1,59 @@
+/*
+ * EduCore's service worker: the app opens fast and installs as an app on a computer or phone.
+ * - Pages: from the network; offline, the saved app shell (which then says it cannot reach the server).
+ * - Scripts, styles, fonts and images (/assets): from the cache at once, refreshed in the background.
+ * - Never cached: the API, uploaded and private files, the realtime socket. A person's records are never kept on
+ *   the device, which may be shared.
+ */
+const SHELL = "educore-shell-v1";
+const STATIC = "educore-static-v1";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(SHELL).then((cache) => cache.add("/")));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== SHELL && k !== STATIC).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+const PRIVATE = ["/api/", "/files/", "/private/", "/socket.io/", "/app/", "/desk"];
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || PRIVATE.some((p) => url.pathname.startsWith(p))) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(SHELL).then((cache) => cache.put("/", copy));
+          return response;
+        })
+        .catch(() => caches.match("/")),
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(
+      caches.open(STATIC).then(async (cache) => {
+        const cached = await cache.match(request);
+        const fresh = fetch(request)
+          .then((response) => {
+            if (response.ok) cache.put(request, response.clone());
+            return response;
+          })
+          .catch(() => cached);
+        return cached || fresh;
+      }),
+    );
+  }
+});

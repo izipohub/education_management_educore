@@ -154,10 +154,15 @@ def can_send() -> bool:
 
 
 def _deliver(recipient: str, subject: str, body: str, doc):
-	"""Queued; without an outgoing email account (e.g. a fresh site) it is noted on the timeline instead, so a
-	missing mail setup never blocks a decision"""
+	"""Queued, and a notice in the person's EduCore inbox (educore.notifications); without an outgoing email
+	account (e.g. a fresh site) it is noted on the timeline instead, so a missing mail setup never blocks a
+	decision, and the inbox notice still arrives"""
+	from educore import notifications
+
 	if not can_send():
 		doc.add_comment("Info", _("Email not sent (no outgoing email account is set up): {0}").format(subject))
+		# the person still sees it in EduCore
+		notifications.from_email(recipient, subject, body, doc, emailed=False)
 		return
 	frappe.sendmail(
 		recipients=[recipient],
@@ -166,6 +171,7 @@ def _deliver(recipient: str, subject: str, body: str, doc):
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
 	)
+	notifications.from_email(recipient, subject, body, doc, emailed=True)
 
 
 # --- from the application's on_update ------------------------------------------------------------------

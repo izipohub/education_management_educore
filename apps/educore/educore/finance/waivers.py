@@ -71,7 +71,9 @@ def approve(name: str, note: str | None = None) -> str | None:
 	"""Approve the waiver; the credit note when the year is invoiced already"""
 	doc = _decide(name)
 	doc.db_set({"status": APPROVED, "decided_by": frappe.session.user, "decided_on": nowdate(), "decision_note": (note or "").strip()})
-	return apply(name)
+	out = apply(name)
+	_tell(frappe.get_doc("Fee Waiver", name))
+	return out
 
 
 def reject(name: str, note: str):
@@ -79,6 +81,27 @@ def reject(name: str, note: str):
 		frappe.throw(_("Say why the waiver is rejected"))
 	doc = _decide(name)
 	doc.db_set({"status": REJECTED, "decided_by": frappe.session.user, "decided_on": nowdate(), "decision_note": note.strip()})
+	_tell(doc)
+
+
+def _tell(doc):
+	"""The student when it is approved (by email, if the university emails students); the person who asked for
+	it in their inbox either way"""
+	from educore import notifications
+	from educore.academics import notify
+
+	if doc.status == APPROVED:
+		amount = frappe.format(doc.amount or doc.value, {"fieldtype": "Currency", "options": "NAD"})
+		notify.send(doc.student, "fee_waiver_approved", doc, amount=amount, reason=doc.reason)
+	if doc.requested_by:
+		verdict = _("approved") if doc.status == APPROVED else _("rejected")
+		notifications.post(
+			doc.requested_by,
+			_("Fee waiver {0}: {1}").format(verdict, doc.student_name or doc.student),
+			(_("The waiver you asked for is {0}.").format(verdict) + (f" {doc.decision_note}" if doc.decision_note else "")).strip(),
+			"/waivers",
+			doc,
+		)
 
 
 def withdraw(name: str, note: str):

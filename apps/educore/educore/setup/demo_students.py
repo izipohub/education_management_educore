@@ -236,6 +236,10 @@ def create():
 	from educore.setup import demo_staff
 
 	print(f"{demo_staff.create()} staff records, with their line managers and leave")
+	from educore import notifications
+
+	# the morning summary of what waits, so each inbox has something in it
+	notifications._summaries()
 	frappe.db.commit()
 	print(
 		f"{enrolled} students enrolled for 2026; for 2027: {len(APPLICANTS)} applications pending, "

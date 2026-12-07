@@ -1,0 +1,95 @@
+{
+ "creation": "2026-12-07 18:00:00.000000",
+ "modified": "2026-12-07 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "EduCore Notification",
+ "autoname": "hash",
+ "description": "A notice in a person's EduCore inbox (the bell in the app): every email EduCore sends them, and what waits for them (educore.notifications)",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "title_field": "subject",
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "For",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "reqd": 1,
+   "in_list_view": 1,
+   "length": 240
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message"
+  },
+  {
+   "fieldname": "link",
+   "fieldtype": "Data",
+   "label": "Page in the App",
+   "description": "Where the notice opens, e.g. /my-hr"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "options": "DocType",
+   "label": "Record Type"
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "options": "reference_doctype",
+   "label": "Record"
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "options": "Message\nWaiting",
+   "default": "Message",
+   "label": "Kind",
+   "description": "Waiting: the morning summary of what waits (replaced each morning)"
+  },
+  {
+   "fieldname": "emailed",
+   "fieldtype": "Check",
+   "label": "Also Emailed"
+  },
+  {
+   "fieldname": "read",
+   "fieldtype": "Check",
+   "label": "Read",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "read_on",
+   "fieldtype": "Datetime",
+   "label": "Read On"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "write": 1,
+   "delete": 1
+  }
+ ]
+}

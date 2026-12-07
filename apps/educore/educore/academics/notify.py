@@ -149,6 +149,22 @@ TEMPLATES = {
 		"my-studies",
 		"Examinations Office",
 	),
+	"exam_timetable_published": (
+		"Your examination timetable: {session}",
+		[
+			"Dear {first_name},",
+			"The timetable for {session} is published. You write {count}: {papers}.",
+			"Your rooms and times are on My studies; check them again before each paper.",
+		],
+		"my-studies",
+		"Examinations Office",
+	),
+	"fee_waiver_approved": (
+		"Fee waiver approved",
+		["Dear {first_name},", "A waiver of {amount} on your fees is approved: {reason}.", "It is on your fee statement."],
+		"my-studies",
+		"Finance Office",
+	),
 	"programme_completed": (
 		"Programme completed: {programme}",
 		[

@@ -343,6 +343,16 @@ def return_draft(version: str, reason: str):
 	doc.status = RETURNED
 	doc.review_note = reason.strip()
 	doc.save(ignore_permissions=True)
+	if doc.prepared_by and doc.prepared_by != frappe.session.user:
+		from educore import notifications
+
+		notifications.email(
+			doc.prepared_by,
+			_("Curriculum version returned: {0}").format(doc.name),
+			[_("{0} has returned curriculum version {1} to change it: {2}").format(frappe.utils.get_fullname(frappe.session.user), doc.name, doc.review_note)],
+			"curriculum",
+			doc,
+		)
 
 
 def approve(version: str):
@@ -360,8 +370,17 @@ def approve(version: str):
 	if needs_senate():
 		doc.status = RECOMMENDED
 		doc.save(ignore_permissions=True)
+		_tell_preparer(doc, _("Curriculum version recommended: {0}").format(doc.name), _("{0} is recommended to the {1}.").format(doc.name, approving_body()))
 		return
 	_take_effect(doc)
+	_tell_preparer(doc, _("Curriculum version approved: {0}").format(doc.name), _("{0} is approved and takes effect.").format(doc.name))
+
+
+def _tell_preparer(doc, subject: str, line: str):
+	from educore import notifications
+
+	if doc.prepared_by and doc.prepared_by != frappe.session.user:
+		notifications.post(doc.prepared_by, subject, line, "/curriculum", doc)
 
 
 def record_senate(version: str, reference: str, on: str):
