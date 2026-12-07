@@ -1,5 +1,5 @@
 """Demo staff records (development only): a staff record for every staff demo user, with their department,
-position, campus and line manager, lecturers' qualifications, and some leave and a bank change for the queues.
+position, campus and line manager, lecturers' qualifications, some leave and a bank change for the queues, and last week's check-ins.
 
     bench --site educore.localhost execute educore.setup.demo_staff.create
 
@@ -182,6 +182,7 @@ def create() -> int:
 
 	_leave(made)
 	_payroll()
+	_attendance()
 	return len(made)
 
 
@@ -248,3 +249,65 @@ def _payroll():
 		frappe.set_user("bursar" + D)
 		payroll.decide(run.name, True)
 	frappe.set_user("Administrator")
+
+
+#: the campuses' points for check-in (approximate)
+CAMPUS_POINTS = {"Windhoek Campus": (-22.5609, 17.0658), "Oshakati Campus": (-17.7883, 15.7044), "Keetmanshoop Campus": (-26.5733, 18.1356)}
+
+
+def _attendance():
+	"""Campus points; checking in since last Monday; everyone who checks in arrived and left on time last week,
+	except the Windhoek registry officer: late on Tuesday (explained), early on Wednesday, absent on Thursday and
+	at the Ministry on Friday"""
+	from frappe.utils import get_datetime, now_datetime
+
+	from educore.staff import attendance
+
+	for campus, (lat, lon) in CAMPUS_POINTS.items():
+		if frappe.db.exists("Campus", campus) and not frappe.db.get_value("Campus", campus, "latitude"):
+			frappe.db.set_value("Campus", campus, {"latitude": lat, "longitude": lon, "check_in_radius": 300})
+	monday = add_days(getdate(), -getdate().weekday() - 7)
+	settings = frappe.get_single(attendance.SETTINGS)
+	if getdate(settings.checking_from) <= monday:
+		return  # done before
+	settings.checking_from = monday
+	settings.flags.ignore_permissions = True
+	settings.save()
+	registry = frappe.db.get_value("Employee", {"user_id": "registry-officer.whk" + D})
+	staff = attendance.checking(frappe.get_all("Employee", filters={"status": "Active"}, pluck="name", limit=0))
+	leave_days = attendance._leave(list(staff), monday, getdate())
+	special = {1: ("08:41", "17:10", None), 2: ("07:58", "15:20", None), 3: None, 4: ("07:55", "17:00", "Meeting at the Ministry of Higher Education")}
+
+	def log(employee, day, at, kind, away=None):
+		campus = frappe.db.get_value("Employee", employee, "branch")
+		campus = campus if campus in CAMPUS_POINTS else "Windhoek Campus"
+		lat, lon = CAMPUS_POINTS[campus]
+		doc = frappe.get_doc(
+			{
+				"doctype": "Employee Checkin", "employee": employee, "log_type": kind, "time": get_datetime(f"{day} {at}:00"),
+				"device_id": attendance.DEVICE, "latitude": lat + (0.05 if away else 0.0004), "longitude": lon,
+				"educore_campus": campus, "educore_distance": 5560 if away else 45, "educore_accuracy": 20,
+				"educore_off_campus": 1 if away else 0, "educore_reason": away,
+			}
+		)
+		doc.flags.ignore_permissions = True
+		doc.insert()
+
+	for n, employee in enumerate(sorted(staff)):
+		for offset in range(5):
+			day = add_days(monday, offset)
+			if (employee, day) in leave_days:
+				continue
+			times = (f"07:{40 + (n + offset) % 15:02d}", f"17:{(n * 3 + offset) % 25:02d}", None)
+			if employee == registry and offset in special:
+				times = special[offset]
+				if times is None:
+					continue
+			log(employee, day, times[0], attendance.IN, times[2])
+			log(employee, day, times[1], attendance.OUT, times[2])
+		if getdate().weekday() < 5 and now_datetime().hour >= 9:
+			log(employee, getdate(), f"07:{40 + n % 15:02d}", attendance.IN)
+	if registry:
+		frappe.set_user("registry-officer.whk" + D)
+		attendance.explain(registry, add_days(monday, 1), "The taxi broke down on the way in.")
+		frappe.set_user("Administrator")

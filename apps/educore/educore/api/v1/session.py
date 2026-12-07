@@ -4,7 +4,7 @@ import frappe
 from frappe.sessions import get_csrf_token
 
 from educore.access import approvals
-from educore.staff import leave
+from educore.staff import attendance, leave
 
 
 @frappe.whitelist(methods=["GET"])
@@ -37,5 +37,7 @@ def me() -> dict:
 		# staff self-service (educore.staff): a staff record, and staff whose leave they decide
 		"staff_record": bool(leave.employee_of(user.name)),
 		"manages_staff": leave.manages(user.name),
+		# staff check-in (educore.staff.attendance): administrative staff check in and out
+		"checks_in": attendance.checks_in(leave.employee_of(user.name)),
 		"csrf_token": get_csrf_token(),
 	}

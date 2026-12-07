@@ -10,6 +10,7 @@ from educore.institution import committees, policies
 from educore.registration import rules as registration
 from educore.setup import custom_fields, permissions, workflows
 from educore.staff import leave as staff_leave
+from educore.staff import attendance as staff_attendance
 from educore.staff import payroll
 
 
@@ -36,6 +37,7 @@ def after_migrate():
 	accreditation.ensure_defaults()
 	staff_leave.ensure_defaults()
 	payroll.ensure_defaults()
+	staff_attendance.ensure_defaults()
 	_fee_setup()
 	_lecturers()
 	_funding()

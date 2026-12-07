@@ -1,0 +1,78 @@
+{
+ "creation": "2026-12-07 18:00:00.000000",
+ "modified": "2026-12-07 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Staff Attendance Settings",
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "Staff check-in: the working day, the grace allowed, and the positions that do not check in (educore.staff.attendance)",
+ "fields": [
+  {
+   "fieldname": "checking_from",
+   "fieldtype": "Date",
+   "label": "Checking In From",
+   "description": "Days before this are not judged."
+  },
+  {
+   "fieldname": "starts_at",
+   "fieldtype": "Time",
+   "label": "Working Day Starts",
+   "default": "08:00:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ends_at",
+   "fieldtype": "Time",
+   "label": "Working Day Ends",
+   "default": "17:00:00",
+   "reqd": 1
+  },
+  {
+   "fieldname": "grace_minutes",
+   "fieldtype": "Int",
+   "label": "Grace (Minutes)",
+   "default": "15",
+   "non_negative": 1,
+   "description": "Arriving within this after the start, or leaving within this before the end, is not flagged."
+  },
+  {
+   "fieldname": "exempt_positions",
+   "fieldtype": "Table MultiSelect",
+   "label": "Positions That Do Not Check In",
+   "options": "Staff Attendance Exempt Position",
+   "description": "Their teaching shows in class registers and the timetable."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "write": 1,
+   "create": 1
+  }
+ ]
+}

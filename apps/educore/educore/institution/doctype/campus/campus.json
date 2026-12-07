@@ -95,6 +95,35 @@
    "label": "Address"
   },
   {
+   "fieldname": "check_in_section",
+   "fieldtype": "Section Break",
+   "label": "Staff Check-in",
+   "description": "Staff checking in are on campus when the browser places them within the radius of this point (educore.staff.attendance)."
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "column_break_check_in",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "check_in_radius",
+   "fieldtype": "Int",
+   "label": "Radius (Metres)",
+   "default": "300",
+   "non_negative": 1
+  },
+  {
    "fieldname": "accounting_section",
    "fieldtype": "Section Break",
    "label": "Accounting and HR"
@@ -122,7 +151,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-22 12:00:00.000000",
+ "modified": "2026-12-07 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Institution",
  "name": "Campus",

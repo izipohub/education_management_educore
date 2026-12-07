@@ -390,6 +390,18 @@ export const router = createRouter({
           meta: { title: "Staff leave", roles: HR_ROLES, flag: "manages_staff" },
         },
         {
+          path: "check-in",
+          name: "check-in",
+          component: () => import("@/modules/hr/CheckInView.vue"),
+          meta: { title: "Check in", roles: [], flag: "checks_in" },
+        },
+        {
+          path: "staff-attendance",
+          name: "staff-attendance",
+          component: () => import("@/modules/hr/StaffAttendanceView.vue"),
+          meta: { title: "Staff attendance", roles: HR_ROLES, flag: "manages_staff" },
+        },
+        {
           path: "payroll",
           name: "payroll",
           component: () => import("@/modules/hr/PayrollView.vue"),
@@ -581,7 +593,7 @@ declare module "vue-router" {
     /** …or holding any of these approvals (the approval matrix, educore.access.approvals) */
     approvals?: string[];
     /** …or of whom the session says this: a staff record, staff who report to them */
-    flag?: "staff_record" | "manages_staff";
+    flag?: "staff_record" | "manages_staff" | "checks_in";
     /** a split view: fills the window, list and record side by side (core/ui/SplitView; setup lists) */
     fill?: boolean;
   }

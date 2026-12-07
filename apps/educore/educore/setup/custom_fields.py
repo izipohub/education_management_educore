@@ -960,6 +960,20 @@ CUSTOM_FIELDS = {
 			"read_only": 1,
 		},
 	],
+	# staff check-in on campus, or away with a reason (educore.staff.attendance)
+	"Employee Checkin": [
+		{"fieldname": "educore_campus", "label": "Campus", "fieldtype": "Link", "options": "Campus", "insert_after": "longitude", "read_only": 1},
+		{
+			"fieldname": "educore_distance",
+			"label": "Distance from Campus (Metres)",
+			"fieldtype": "Int",
+			"insert_after": "educore_campus",
+			"read_only": 1,
+		},
+		{"fieldname": "educore_accuracy", "label": "Location Accuracy (Metres)", "fieldtype": "Int", "insert_after": "educore_distance", "read_only": 1},
+		{"fieldname": "educore_off_campus", "label": "Away from Campus", "fieldtype": "Check", "insert_after": "educore_accuracy", "read_only": 1},
+		{"fieldname": "educore_reason", "label": "Reason for Being Away", "fieldtype": "Small Text", "insert_after": "educore_off_campus", "read_only": 1},
+	],
 }
 
 

@@ -19,6 +19,8 @@ export interface Me {
   staff_record?: boolean;
   /** Decides the leave of staff who report to them */
   manages_staff?: boolean;
+  /** Checks in and out (administrative staff; educore.staff.attendance) */
+  checks_in?: boolean;
   csrf_token: string;
 }
 

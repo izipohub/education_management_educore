@@ -16,6 +16,8 @@ import {
   House,
   IdCard,
   CalendarCheck,
+  Clock,
+  MapPinCheck,
   ReceiptText,
   KeyRound,
   Landmark,
@@ -116,7 +118,7 @@ interface NavItem {
   /** …and to those holding any of these approvals (the approval matrix) */
   approvals?: string[];
   /** …and to those the session says this of: a staff record, staff who report to them */
-  flag?: "staff_record" | "manages_staff";
+  flag?: "staff_record" | "manages_staff" | "checks_in";
   /** the menu's sections: headed when a person sees more than one */
   section?: Section;
   /** a record opened from this item's list keeps it marked (the record's address carries ?from=) */
@@ -174,7 +176,9 @@ const NAV: NavItem[] = [
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
+  { label: "Check in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
+  { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },

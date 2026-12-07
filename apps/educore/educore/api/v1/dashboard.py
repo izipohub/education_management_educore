@@ -255,6 +255,7 @@ def _work() -> list[dict]:
 
 	if staff_leave.is_hr() or staff_leave.manages():
 		items += _safely(_staff_leave_work)
+		items += _safely(_attendance_work)
 	from educore.academics.service_requests import offices_of
 
 	if offices_of():
@@ -437,6 +438,12 @@ def _staff_leave_work() -> list:
 		_item(_("Leave applications to decide"), data["to_decide"], "/staff-leave"),
 		_item(_("Staff detail changes to verify"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
 	]
+
+
+def _attendance_work() -> list:
+	from educore.staff import attendance
+
+	return [_item(_("Staff attendance to review"), len(attendance.to_review()), "/staff-attendance")]
 
 
 def _payroll_work() -> list:
