@@ -49,6 +49,8 @@ import { type Component, computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
+import EcButton from "@/core/ui/EcButton.vue";
+import EcModal from "@/core/ui/EcModal.vue";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
@@ -186,9 +188,18 @@ const initials = computed(() =>
     .toUpperCase(),
 );
 
+// asked first, so a stray click does not end the session (and lose what is being typed)
+const confirmingSignOut = ref(false);
+const signingOut = ref(false);
 async function signOut() {
-  await session.logout();
-  await router.replace({ name: "login" });
+  signingOut.value = true;
+  try {
+    await session.logout();
+    confirmingSignOut.value = false;
+    await router.replace({ name: "login" });
+  } finally {
+    signingOut.value = false;
+  }
 }
 </script>
 
@@ -204,7 +215,7 @@ async function signOut() {
           <span class="positions">{{ session.me?.positions.join(", ") }}</span>
         </div>
         <Avatar :label="initials" shape="circle" :image="session.me?.user_image || undefined" />
-        <Button severity="secondary" text size="small" aria-label="Sign out" title="Sign out" @click="signOut">
+        <Button severity="secondary" text size="small" aria-label="Sign out" title="Sign out" @click="confirmingSignOut = true">
           <LogOut :size="18" aria-hidden="true" />
         </Button>
       </div>
@@ -246,6 +257,13 @@ async function signOut() {
       </main>
     </div>
   </div>
+
+  <EcModal :open="confirmingSignOut" title="Sign out?" description="Anything not saved on this page will be lost." @update:open="(v: boolean) => (confirmingSignOut = v)">
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" :disabled="signingOut" @click="confirmingSignOut = false" />
+      <EcButton label="Sign out" variant="primary" :loading="signingOut" @click="signOut" />
+    </template>
+  </EcModal>
 </template>
 
 <style scoped>

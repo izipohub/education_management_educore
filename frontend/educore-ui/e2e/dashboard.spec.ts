@@ -52,3 +52,18 @@ test("a student's studies open on what is coming up", async ({ page }) => {
   await signIn(page, "student1.kmp");
   await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
 });
+
+test("signing out asks first", async ({ page }) => {
+  await signIn(page, "registrar");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign out?" });
+  await expect(dialog).toBeVisible();
+  await page.screenshot({ path: "e2e/results/sign-out.png" });
+  // cancelled: still signed in
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("dialog", { name: "Sign out?" }).getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/login/);
+});
