@@ -23,7 +23,7 @@ APPLICATION_FIELDS = (
 )
 REGISTRATION_FIELDS = (
 	"max_outstanding", "deposit_type", "deposit_value", "clearance_max_owing", "graduation_needs_clearance", "transcript_fee",
-	"transcript_needs_clearance",
+	"transcript_needs_clearance", "card_replacement_fee",
 )
 
 
@@ -135,6 +135,10 @@ def save(data: dict | str) -> dict:
 			doc.transcript_fee = flt(registration["transcript_fee"], 2)
 			if doc.transcript_fee < 0:
 				frappe.throw(_("The transcript fee cannot be negative"))
+		if "card_replacement_fee" in registration:
+			doc.card_replacement_fee = flt(registration["card_replacement_fee"], 2)
+			if doc.card_replacement_fee < 0:
+				frappe.throw(_("The card replacement fee cannot be negative"))
 		if doc.deposit_value < 0 or (doc.deposit_type == "Percent of the year's fees" and doc.deposit_value > 100):
 			frappe.throw(_("The deposit must be between 0 and 100 percent of the year's fees"))
 		doc.save(ignore_permissions=True)

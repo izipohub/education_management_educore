@@ -1,4 +1,4 @@
-import { get } from "@/core/api/client";
+import { get, post } from "@/core/api/client";
 
 export interface Course {
   course: string;
@@ -126,3 +126,12 @@ export interface MyModuleAssessments {
 export function getAssessments() {
   return get<{ academic_year: string | null; modules: MyModuleAssessments[] }>("educore.api.v1.student.assessments");
 }
+
+/** the student's own contact details and next of kin (educore.academics.contact_details) */
+export interface MyDetails {
+  values: Record<string, string>;
+  relationships: string[];
+  changed?: string[];
+}
+export const getMyDetails = () => get<MyDetails>("educore.api.v1.student.my_details");
+export const updateMyDetails = (values: Record<string, string>) => post<MyDetails>("educore.api.v1.student.update_my_details", { values });

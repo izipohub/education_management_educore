@@ -13,6 +13,7 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import NotificationSettings from "./NotificationSettings.vue";
+import MyContactDetails from "@/modules/student/MyContactDetails.vue";
 import { type Profile, changePassword, getProfile, removePhoto, setPhoto } from "./api";
 
 /**
@@ -115,9 +116,11 @@ async function savePassword() {
         </dl>
         <p class="ec-muted hint">
           <template v-if="profile.employee">Your contact and bank details are on <RouterLink to="/my-hr">My HR</RouterLink>.</template>
-          <template v-else-if="profile.student">To change your contact details, ask the registry through <RouterLink to="/my-studies">My studies</RouterLink>.</template>
+          <template v-else-if="profile.student">Your contact details and next of kin are below.</template>
         </p>
       </EcPanel>
+
+      <MyContactDetails v-if="profile.student" />
 
       <EcPanel title="Password" :note="profile.last_password_reset ? `Last changed ${formatDate(profile.last_password_reset)}` : undefined">
         <form class="password" @submit.prevent="ready && savePassword()">

@@ -805,7 +805,7 @@ def fee_statement(student: str):
 	_send(f"Statement {doc.name}.pdf", _page("Student Accounts", body))
 
 
-#: who prints student cards: the Registry, which keeps the photograph
+#: who prints student cards (educore.academics.cards)
 CARD_ROLES = ("Registrar", "Registry Officer")
 
 CARD_STYLE = """<style>
@@ -828,6 +828,8 @@ CARD_STYLE = """<style>
   .qr { width: 15mm; padding-right: 3.5mm; text-align: right; }
   .qr img { width: 14mm; height: 14mm; }
   .foot { position: absolute; bottom: 0; left: 0; right: 0; height: 3mm; background: %(accent)s; }
+  .number { position: absolute; bottom: 4mm; right: 3.5mm; font-size: 5pt; color: #6b6f7a; }
+  .card + .card { page-break-before: always; }
 </style>"""
 
 
@@ -853,31 +855,14 @@ def _card_pdf(html: str) -> bytes:
 	)
 
 
-@frappe.whitelist(methods=["GET"])
-def student_card(student: str):
-	"""The student card, at bank-card size (85.6 × 54 mm): photograph, name, student number, programme, campus, the
-	academic year it is valid for, and a code that confirms it"""
-	if not set(frappe.get_roles()) & set(CARD_ROLES):
-		frappe.throw(_("Student cards are issued by the Registry"), frappe.PermissionError)
-	doc = frappe.get_doc("Student", student)
-	doc.check_permission("read")
-	if not doc.enabled:
-		frappe.throw(_("{0} is no longer a registered student").format(doc.student_name))
-	photo = doc.get("image")
-	if not photo:
-		frappe.throw(_("Add the student's photograph before printing the card"))
-	pe = frappe.db.get_value(
-		"Program Enrollment", {"student": student, "docstatus": 1}, ["program", "academic_year"], as_dict=True, order_by="academic_year desc"
-	)
-	if not pe:
-		frappe.throw(_("{0} is not registered for an academic year").format(doc.student_name))
-	until = frappe.db.get_value("Academic Year", pe.academic_year, "year_end_date")
-	brand = _brand()
-	picture = _file_bytes(photo)
+def _card_html(doc, card, brand: dict) -> str:
+	picture = _file_bytes(doc.get("image"))
 	photo_html = f"<img src='{_data_uri(*picture)}'>" if picture else "<div class='none'></div>"
 	mark = _file_bytes(brand.get("mark"))
 	logo_html = f"<img src='{_data_uri(*mark)}' width='24' height='24' alt=''>" if mark else ""
-	body = (
+	program = frappe.db.get_value("Program Enrollment", {"student": doc.name, "academic_year": card.academic_year, "docstatus": 1}, "program")
+	until = formatdate(card.valid_until, "dd-MM-yyyy") if card.valid_until else _e(card.academic_year)
+	return (
 		"<div class='card'>"
 		f"<div class='band'><table><tr><td>{logo_html} <span class='uni'>{_e(brand['name'])}</span></td><td class='kind'>Student</td></tr></table></div>"
 		"<table class='main'><tr>"
@@ -885,17 +870,59 @@ def student_card(student: str):
 		"<td class='facts'>"
 		f"<div class='name'>{_e(doc.student_name)}</div>"
 		f"<div class='label'>Student number</div><div class='value'><b>{_e(doc.name)}</b></div>"
-		f"<div class='label'>Programme</div><div class='value'>{_e(pe.program)}</div>"
-		f"<div class='label'>Campus · valid until</div><div class='value'>{_e((doc.get('campus') or '').replace(' Campus', ''))} · {formatdate(until, 'dd-MM-yyyy') if until else _e(pe.academic_year)}</div>"
+		f"<div class='label'>Programme</div><div class='value'>{_e(program)}</div>"
+		f"<div class='label'>Campus · valid until</div><div class='value'>{_e((doc.get('campus') or '').replace(' Campus', ''))} · {until}</div>"
 		"</td>"
 		f"<td class='qr'><img src='{_qr(_verify_url(doc.name))}'></td>"
-		"</tr></table><div class='foot'></div></div>"
+		f"</tr></table><div class='number'>Card {_e(card.name)}</div><div class='foot'></div></div>"
 	)
+
+
+def _cards_pdf(cards: list[tuple]) -> bytes:
+	brand = _brand()
+	body = "".join(_card_html(doc, card, brand) for doc, card in cards)
 	html = (
 		"<!DOCTYPE html><html><head><meta charset='utf-8'>"
 		+ CARD_STYLE % {"colour": _e(brand["colour"]), "accent": _e(brand["accent"])}
 		+ f"</head><body>{body}</body></html>"
 	)
-	frappe.local.response.filename = f"Student card {doc.name}.pdf"
-	frappe.local.response.filecontent = _card_pdf(html)
+	return _card_pdf(html)
+
+
+def _send_cards(filename: str, cards: list[tuple]):
+	from educore.academics import cards as card_rules
+
+	for _doc, card in cards:
+		card_rules.printed(card)
+	frappe.local.flags.commit = True  # the cards issued are kept, though the PDF is fetched with GET
+	frappe.local.response.filename = filename
+	frappe.local.response.filecontent = _cards_pdf(cards)
 	frappe.local.response.type = "pdf"
+
+
+@frappe.whitelist(methods=["GET"])
+def student_card(student: str):
+	"""The student card, at bank-card size (85.6 × 54 mm): photograph, name, student number, programme, campus, the
+	date it is valid until, the card number and a code that confirms it. Issues the card for the year if there is
+	none yet (educore.academics.cards); printing again reprints the same card."""
+	from educore.academics import cards
+
+	cards.require()
+	card = cards.issue(student)
+	_send_cards(f"Student card {student}.pdf", [(frappe.get_doc("Student", student), card)])
+
+
+@frappe.whitelist(methods=["GET"])
+def student_cards(students: str):
+	"""Cards for several students at once (comma-separated student numbers), one card a page, for the card printer.
+	A student who cannot have a card yet (no photograph) stops the batch with their name."""
+	from educore.academics import cards
+
+	cards.require()
+	names = [n.strip() for n in (students or "").split(",") if n.strip()]
+	if not names:
+		frappe.throw(_("Choose the students"))
+	if len(names) > 200:
+		frappe.throw(_("Print at most 200 cards at a time"))
+	batch = [(frappe.get_doc("Student", n), cards.issue(n)) for n in names]
+	_send_cards(f"Student cards {nowdate()}.pdf", batch)

@@ -10,7 +10,7 @@ import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { useSession } from "@/core/auth/session";
-import { CARD_ROLES, CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, feeStatementUrl, proofOfRegistrationUrl, studentCardUrl } from "@/core/documents";
+import { CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, feeStatementUrl, proofOfRegistrationUrl, studentCardUrl } from "@/core/documents";
 import CameraCapture from "@/core/ui/CameraCapture.vue";
 import { resumeStudies } from "./studiesRequests";
 import { formatDate, formatMoney } from "@/core/format";
@@ -18,7 +18,8 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type RecordHold, type RecordPart, type StudentRecord, getStudent, liftRecordHold, placeRecordHold, setStudentPhoto } from "./api";
+import { type RecordHold, type RecordPart, type StudentRecord, getStudent, liftRecordHold, placeRecordHold, replaceCard, setStudentPhoto } from "./api";
+import Checkbox from "primevue/checkbox";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import StatTile from "@/core/ui/StatTile.vue";
 
@@ -206,6 +207,31 @@ const initials = computed(() =>
 );
 const uploading = ref(false);
 const camera = ref(false);
+// student cards (the Registry): issue or reprint from the record, replace a lost or damaged one
+const activeCard = computed(() => record.value?.cards?.find((c) => c.status === "Active") ?? null);
+const replacing = ref(false);
+const replaceReason = ref("");
+const replaceLost = ref(true);
+const savingCard = ref(false);
+async function doReplace() {
+  if (!record.value) return;
+  savingCard.value = true;
+  try {
+    record.value = await replaceCard(record.value.name, replaceReason.value, replaceLost.value);
+    replacing.value = false;
+    toast.add({ severity: "success", summary: "Card replaced", detail: "Print the new card from this panel.", life: 3500 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not replaced", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    savingCard.value = false;
+  }
+}
+/** printing issues the card on the server: show it once the PDF has been made */
+function refreshSoon() {
+  window.setTimeout(async () => {
+    if (record.value) record.value = await getStudent(record.value.name);
+  }, 2500);
+}
 async function savePhoto(file: File) {
   if (!record.value) return;
   uploading.value = true;
@@ -251,9 +277,6 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
       </a>
       <a v-if="sees('fees')" class="pdf" :href="feeStatementUrl(record.name)" target="_blank" rel="noopener">
         <FileText :size="16" aria-hidden="true" /> Statement
-      </a>
-      <a v-if="record.photo && record.enabled && registered && session.hasRole(...CARD_ROLES)" class="pdf" :href="studentCardUrl(record.name)" target="_blank" rel="noopener">
-        <IdCard :size="16" aria-hidden="true" /> Student card
       </a>
       <EcButton label="Report misconduct" variant="ghost" size="sm" @click="reporting = true" />
     </template>
@@ -551,6 +574,29 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
         </template>
       </EcPanel>
 
+      <EcPanel v-if="record.cards" title="Student card" :flush="record.cards.length > 0">
+        <table v-if="record.cards.length" class="ec-table">
+          <tbody>
+            <tr v-for="c in record.cards" :key="c.name">
+              <td>
+                {{ c.name }}
+                <div class="ec-muted">{{ c.academic_year }} · issued {{ formatDate(c.issued_on) }}<template v-if="c.replacement_reason"> · {{ c.replacement_reason }}</template></div>
+              </td>
+              <td class="num"><span :class="{ fail: c.status === 'Lost' }">{{ c.status }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="none ec-muted">No card issued yet</p>
+        <template v-if="record.photo && record.enabled && registered" #footer>
+          <div class="photo-actions">
+            <a class="link" :href="studentCardUrl(record.name)" target="_blank" rel="noopener" @click="refreshSoon">
+              <IdCard :size="15" aria-hidden="true" /> {{ activeCard ? "Reprint card" : "Issue and print card" }}
+            </a>
+            <EcButton v-if="activeCard" label="Replace card" size="sm" variant="ghost" @click="(replacing = true), (replaceReason = ''), (replaceLost = true)" />
+          </div>
+        </template>
+      </EcPanel>
+
       <EcPanel v-if="record.holds.length || record.hold_office" title="Holds" :flush="record.holds.length > 0">
         <table v-if="record.holds.length" class="ec-table">
           <tbody>
@@ -605,6 +651,16 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="moving = false" />
       <EcButton label="Move" variant="primary" :disabled="!moveTo || !moveReason.trim()" :loading="savingMove" @click="move" />
+    </template>
+  </EcModal>
+  <EcModal :open="replacing" title="Replace the student card" :description="`${activeCard?.name ?? ''} is cancelled; the replacement fee, if any, is invoiced to the student's account.`" @update:open="(v: boolean) => (replacing = v)">
+    <EcField label="Reason" for="replace-reason">
+      <Textarea id="replace-reason" v-model="replaceReason" rows="2" auto-resize fluid />
+    </EcField>
+    <label class="check"><Checkbox v-model="replaceLost" binary input-id="replace-lost" /> <span>The card was lost (otherwise damaged)</span></label>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="replacing = false" />
+      <EcButton label="Replace card" :loading="savingCard" :disabled="!replaceReason.trim()" @click="doReplace" />
     </template>
   </EcModal>
   <CameraCapture v-model:open="camera" :saving="uploading" title="Student photograph" @capture="savePhoto" />
@@ -662,6 +718,13 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
 }
 .card-note {
   margin: 0.5rem 0 0;

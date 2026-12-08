@@ -4,7 +4,9 @@ Read from what Frappe already keeps, so nothing can be left out by the person ma
 - roles and positions: every change to a login's roles, its position (Role Profile) and whether it may sign in
   (the Version kept on each User);
 - the approval matrix: every approval given to or taken from a position (the Version kept on Approval Matrix);
-- View as: every time ICT viewed EduCore as someone, with the reason they gave (Activity Log, "Impersonate").
+- View as: every time ICT viewed EduCore as someone, with the reason they gave (Activity Log, "Impersonate");
+- student records: who opened which student's record, and which parts of it their role showed them (Student Record
+  Access, educore.access.record_access).
 
 A change someone made to their own login is flagged: ICT can give itself roles, so the auditor looks there first.
 Changes by the built-in Administrator account are the system's own set-up.
@@ -20,7 +22,7 @@ from frappe.utils import add_days, get_datetime, getdate, nowdate
 #: the Internal Auditor position holds ERPNext's Auditor role (educore.access.roles)
 AUDIT_ROLES = ("Auditor",)
 
-ROLES, APPROVALS, VIEW_AS = "Roles", "Approvals", "View as"
+ROLES, APPROVALS, VIEW_AS, RECORDS = "Roles", "Approvals", "View as", "Student records"
 #: roles every login has or that Frappe and ERPNext add and take away by themselves: not a decision anyone made
 AUTOMATIC = {"All", "Guest", "Desk User", "Employee", "Employee Self Service"}
 
@@ -128,14 +130,32 @@ def _view_as(since: str) -> list[dict]:
 	return events
 
 
+def _record_openings(since: str) -> list[dict]:
+	events = []
+	for a in frappe.get_all(
+		"Student Record Access",
+		filters={"viewed_at": (">=", since)},
+		fields=["student", "student_name", "viewer", "viewed_at", "parts", "viewing_by"],
+		order_by="viewed_at desc",
+		limit=2000,
+	):
+		detail = f"{a.student_name} ({a.student})" + (f" · {a.parts}" if a.parts else "")
+		if a.viewing_by:
+			# ICT looking through someone's eyes: the auditor sees who really looked
+			events.append({**_event(a.viewed_at, RECORDS, a.viewing_by, a.viewer, _("Opened a student record using View as"), detail), "own": False})
+		else:
+			events.append({**_event(a.viewed_at, RECORDS, a.viewer, None, _("Opened a student record"), detail)})
+	return events
+
+
 def events(since: str | None = None) -> dict:
 	"""Every change of access since the date given (90 days back by default), newest first"""
 	since = str(getdate(since)) if since else add_days(nowdate(), -90)
-	rows = _role_changes(since) + _approval_changes(since) + _view_as(since)
+	rows = _role_changes(since) + _approval_changes(since) + _view_as(since) + _record_openings(since)
 	rows.sort(key=lambda e: get_datetime(e["at"]), reverse=True)
 	return {
 		"since": since,
 		"rows": rows,
-		"kinds": [ROLES, APPROVALS, VIEW_AS],
+		"kinds": [ROLES, APPROVALS, VIEW_AS, RECORDS],
 		"own": sum(1 for r in rows if r["own"]),
 	}

@@ -11,6 +11,7 @@
   "clearance_max_owing",
   "graduation_needs_clearance",
   "transcript_fee",
+  "card_replacement_fee",
   "transcript_needs_clearance",
   "rules_column",
   "max_credits",
@@ -93,6 +94,13 @@
    "description": "Invoiced when a student requests an official transcript; the Registry issues it once paid. 0: free."
   },
   {
+   "fieldname": "card_replacement_fee",
+   "fieldtype": "Currency",
+   "label": "Student Card Replacement Fee",
+   "default": "0",
+   "description": "Invoiced when a lost or damaged student card is replaced; the first card is free. 0: free."
+  },
+  {
    "fieldname": "transcript_needs_clearance",
    "fieldtype": "Check",
    "label": "Transcripts Need Financial Clearance",
@@ -102,7 +110,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Academics",
  "name": "Registration Settings",

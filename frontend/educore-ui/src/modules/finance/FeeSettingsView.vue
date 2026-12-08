@@ -204,6 +204,9 @@ const transcriptNeedsClearance = computed({
         <SettingRow label="Transcript fee" help="Per copy, invoiced when a student asks; 0 for free" for="transcript-fee">
           <InputNumber v-model="form.registration.transcript_fee" input-id="transcript-fee" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
         </SettingRow>
+        <SettingRow label="Student card replacement fee" help="Invoiced when a lost or damaged card is replaced; the first card and yearly renewals are free" for="card-fee">
+          <InputNumber v-model="form.registration.card_replacement_fee" input-id="card-fee" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+        </SettingRow>
       </EcPanel>
 
       <EcPanel title="Late registration fee" note="Per academic year; the dates are the Registrar's">

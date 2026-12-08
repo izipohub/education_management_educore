@@ -3,7 +3,7 @@ import { get } from "@/core/api/client";
 /** who reads the access audit: the Internal Auditor (educore.access.audit.AUDIT_ROLES) */
 export const AUDIT_ROLES = ["Auditor"];
 
-export type AuditKind = "Roles" | "Approvals" | "View as";
+export type AuditKind = "Roles" | "Approvals" | "View as" | "Student records";
 
 export interface AuditEvent {
   at: string;

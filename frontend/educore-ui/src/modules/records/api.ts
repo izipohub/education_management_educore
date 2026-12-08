@@ -42,6 +42,8 @@ export interface StudentRecord {
   /** the official photo (the Registry's), else the student's own profile photo */
   photo: string | null;
   may_set_photo: boolean;
+  /** cards issued, newest first; only for the Registry (educore.academics.cards) */
+  cards: StudentCard[] | null;
   enabled: boolean;
   campus: string | null;
   joining_date: string | null;
@@ -95,6 +97,27 @@ export async function setStudentPhoto(student: string, file: File): Promise<Stud
     throw toApiError(error);
   }
 }
+export const replaceCard = (student: string, reason: string, lost: boolean) =>
+  post<StudentRecord>(`${API}.replace_card`, { student_id: student, reason, lost: lost ? 1 : 0 });
+export interface StudentCard {
+  name: string;
+  academic_year: string;
+  valid_until: string;
+  status: "Active" | "Replaced" | "Lost" | "Withdrawn";
+  issued_on: string;
+  issued_by: string;
+  replaces: string | null;
+  replacement_reason: string | null;
+  fee_invoice: string | null;
+  printed: number;
+}
+export interface CardsWaiting {
+  academic_year: string | null;
+  ready: { name: string; student_name: string; campus: string; program: string }[];
+  no_photo: { name: string; student_name: string; campus: string; program: string }[];
+  campuses: string[];
+}
+export const cardsWaiting = (campus?: string) => get<CardsWaiting>("educore.api.v1.cards.waiting", campus ? { campus } : {});
 export const liftRecordHold = (hold: string, note: string) => post<StudentRecord>(`${API}.lift_hold`, { hold, note });
 
 export type RecordPart = "results" | "attendance" | "fees" | "requests" | "discipline" | "particulars" | "documents" | "support";

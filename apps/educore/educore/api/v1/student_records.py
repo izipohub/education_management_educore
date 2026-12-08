@@ -163,6 +163,9 @@ def student(name: str) -> dict:
 		})
 
 	sees = parts_seen()
+	from educore.access import record_access
+
+	record_access.record(doc.name, doc.student_name, sees)
 	invoices = (
 		frappe.get_all(
 			"Sales Invoice",
@@ -208,6 +211,8 @@ def student(name: str) -> dict:
 		# the official photo the Registry keeps, else the one the student gave their profile
 		"photo": doc.get("image") or (frappe.db.get_value("User", doc.user, "user_image") if doc.user else None),
 		"may_set_photo": bool(set(frappe.get_roles()) & set(PHOTO_ROLES)),
+		# student cards issued, for the Registry that issues them (educore.academics.cards)
+		"cards": _cards(doc.name),
 		"enabled": bool(doc.enabled),
 		"campus": doc.get("campus"),
 		"joining_date": str(doc.joining_date) if doc.joining_date else None,
@@ -479,4 +484,22 @@ def set_photo(student_id: str) -> dict:
 		}
 	).insert(ignore_permissions=True)
 	frappe.db.set_value("Student", student_id, "image", file.file_url)
+	return student(student_id)
+
+
+def _cards(student: str) -> list[dict] | None:
+	from educore.academics import cards
+
+	if not set(frappe.get_roles()) & set(cards.CARD_ROLES):
+		return None
+	return cards.of_student(student)
+
+
+@frappe.whitelist(methods=["POST"])
+def replace_card(student_id: str, reason: str, lost: int | str = 1) -> dict:
+	"""A new card for a lost or damaged one; the replacement fee is invoiced. Print it from the record."""
+	from educore.academics import cards
+
+	cards.require()
+	cards.replace(student_id, reason, bool(int(lost)))
 	return student(student_id)

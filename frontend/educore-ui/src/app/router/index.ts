@@ -1,3 +1,4 @@
+import { CARD_ROLES } from "@/core/documents";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "@/core/auth/session";
@@ -440,6 +441,12 @@ export const router = createRouter({
           name: "integrations",
           component: () => import("@/modules/integrations/IntegrationsView.vue"),
           meta: { title: "Integrations", roles: ICT_ROLES },
+        },
+        {
+          path: "student-cards",
+          name: "student-cards",
+          component: () => import("@/modules/records/StudentCardsView.vue"),
+          meta: { title: "Student cards", roles: CARD_ROLES },
         },
         {
           path: "access-audit",

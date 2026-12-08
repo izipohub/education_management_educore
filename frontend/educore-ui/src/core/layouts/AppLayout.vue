@@ -85,6 +85,7 @@ import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
 import { AUDIT_ROLES } from "@/modules/audit/api";
+import { CARD_ROLES } from "@/core/documents";
 import { ICT_ROLES } from "@/modules/integrations/api";
 import { RETURN_ROLES } from "@/modules/institution/returns";
 import { ALLOCATION_ROLES } from "@/modules/teaching/allocation";
@@ -168,6 +169,7 @@ const NAV: NavItem[] = [
   { label: "Admissions", icon: UserPlus, to: "/admissions", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION, section: "Academic" },
   { label: "Registration", icon: UserCheck, to: "/registrations", roles: REGISTRATION_ROLES, approvals: ["registration"], section: "Academic" },
   { label: "Students", icon: Users, to: "/students", roles: RECORD_ROLES, section: "Academic" },
+  { label: "Student cards", icon: IdCard, to: "/student-cards", roles: CARD_ROLES, section: "Academic" },
   { label: "Changes to studies", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },

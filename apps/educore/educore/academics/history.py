@@ -82,6 +82,14 @@ def of_student(student: str) -> list[dict]:
 		if h.status == "Lifted":
 			events.append(_event(h.lifted_on, _("{0} hold lifted").format(_(h.office)), h.lift_note, "info"))
 
+	# what the student changed in their own contact details (educore.academics.contact_details)
+	for c in frappe.get_all(
+		"Comment",
+		filters={"reference_doctype": "Student", "reference_name": student, "comment_type": "Info", "content": ("like", "Contact details updated%")},
+		fields=["creation", "content"],
+	):
+		events.append(_event(c.creation, _("Contact details updated"), c.content.split(": ", 1)[-1], "info"))
+
 	if doc.get("educore_completed_on"):
 		events.append(
 			_event(

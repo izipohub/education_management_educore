@@ -222,3 +222,22 @@ def _holds(student: str) -> list[dict]:
 		{"name": h.name, "office": h.office, "reason": h.reason, "placed_on": str(h.placed_on), "placed_by": frappe.db.get_value("User", h.placed_by, "full_name")}
 		for h in active_holds(student)
 	]
+
+
+@frappe.whitelist(methods=["GET"])
+def my_details() -> dict:
+	"""The signed-in student's contact details and next of kin, which they keep up to date themselves"""
+	from educore.academics import contact_details
+
+	return contact_details.of(_current_student().name)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_my_details(values: dict | str) -> dict:
+	from educore.academics import contact_details
+
+	if isinstance(values, str):
+		values = frappe.parse_json(values)
+	student = _current_student().name
+	changed = contact_details.update(student, values or {})
+	return {**contact_details.of(student), "changed": changed}
