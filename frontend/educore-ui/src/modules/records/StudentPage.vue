@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CURRICULUM_ROLES, type StudentVersion, getStudentVersion, moveStudent, semesterLabel } from "@/modules/curriculum/api";
-import { FileText } from "@lucide/vue";
+import { FileText, IdCard } from "@lucide/vue";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, ref, watch } from "vue";
@@ -10,7 +10,8 @@ import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { useSession } from "@/core/auth/session";
-import { CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, proofOfRegistrationUrl } from "@/core/documents";
+import { CARD_ROLES, CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, feeStatementUrl, proofOfRegistrationUrl, studentCardUrl } from "@/core/documents";
+import CameraCapture from "@/core/ui/CameraCapture.vue";
 import { resumeStudies } from "./studiesRequests";
 import { formatDate, formatMoney } from "@/core/format";
 import EcPanel from "@/core/ui/EcPanel.vue";
@@ -144,7 +145,17 @@ const tiles = computed(() => {
   const s = record.value?.snapshot;
   if (!s || !record.value) return [];
   const out: { label: string; value: string | number; hint?: string }[] = [
-    { label: "Year of study", value: s.year_of_study ?? "—", hint: s.academic_year ? `${s.academic_year}${s.registered ? ", registered" : ", not registered"}` : "Not registered" },
+    {
+      label: "Year of study",
+      value: s.year_of_study ? `Year ${s.year_of_study}${s.period.in_session ? ` · ${s.period.label}` : ""}` : "Not registered",
+      hint: !s.registered
+        ? "Not registered for the current year"
+        : s.period.in_session
+          ? `${s.period.academic_year}, semester ends ${formatDate(s.period.until ?? "")}`
+          : s.period.next
+            ? `Recess · ${s.period.next} begins ${formatDate(s.period.next_on ?? "")}`
+            : `Registered for ${s.academic_year}`,
+    },
     { label: "Academic standing", value: record.value.standing ?? "—" },
   ];
   if (s.credits_earned !== undefined)
@@ -178,6 +189,11 @@ const resultOf = (course: string, year: string) => {
   const r = record.value?.results?.find((x) => x.academic_year === year && (x.course === course));
   return r ? `${r.result}${r.final_mark !== null ? ` (${r.final_mark})` : ""}` : "Awaiting results";
 };
+/** a course is in session when the period's semester is its semester (or it runs all year) in that year */
+const inSession = (semester: string) => {
+  const p = record.value?.snapshot.period;
+  return Boolean(p?.in_session && p.academic_year === current.value?.academic_year && (semester === p.label || semester === "Year"));
+};
 const snapshotProgramme = computed(() => record.value?.snapshot.program ?? null);
 const initials = computed(() =>
   (record.value?.student_name ?? "")
@@ -189,20 +205,25 @@ const initials = computed(() =>
     .toUpperCase(),
 );
 const uploading = ref(false);
-async function uploadPhoto(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file || !record.value) return;
+const camera = ref(false);
+async function savePhoto(file: File) {
+  if (!record.value) return;
   uploading.value = true;
   try {
     record.value = await setStudentPhoto(record.value.name, file);
+    camera.value = false;
     toast.add({ severity: "success", summary: "Photograph updated", life: 2500 });
   } catch (e) {
     toast.add({ severity: "error", summary: "Photograph not saved", detail: e instanceof Error ? e.message : String(e), life: 8000 });
   } finally {
     uploading.value = false;
-    input.value = "";
   }
+}
+async function uploadPhoto(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (file) await savePhoto(file);
 }
 
 const identity = computed(() => p.value.educore_national_id || p.value.educore_passport_number);
@@ -227,6 +248,12 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
       </a>
       <a v-if="registered" class="pdf" :href="proofOfRegistrationUrl(registered.name)" target="_blank" rel="noopener">
         <FileText :size="16" aria-hidden="true" /> Proof of registration {{ registered.academic_year }}
+      </a>
+      <a v-if="sees('fees')" class="pdf" :href="feeStatementUrl(record.name)" target="_blank" rel="noopener">
+        <FileText :size="16" aria-hidden="true" /> Statement
+      </a>
+      <a v-if="record.photo && record.enabled && registered && session.hasRole(...CARD_ROLES)" class="pdf" :href="studentCardUrl(record.name)" target="_blank" rel="noopener">
+        <IdCard :size="16" aria-hidden="true" /> Student card
       </a>
       <EcButton label="Report misconduct" variant="ghost" size="sm" @click="reporting = true" />
     </template>
@@ -255,7 +282,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
             <tbody>
               <tr v-for="c in current.courses" :key="c.course">
                 <td class="ec-nowrap ec-muted">{{ semesterLabel(c.semester) }}</td>
-                <td>{{ c.course_name }}</td>
+                <td>{{ c.course_name }} <span v-if="inSession(c.semester)" class="now">In session</span></td>
                 <td class="num">{{ c.credits }}</td>
                 <td v-if="sees('results')">{{ resultOf(c.course, current.academic_year) }}</td>
               </tr>
@@ -513,10 +540,14 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
           <div v-if="record.personal.mobile"><dt>Mobile</dt><dd>{{ record.personal.mobile }}</dd></div>
         </dl>
         <template v-if="record.may_set_photo" #footer>
-          <label class="upload">
-            <input type="file" accept="image/jpeg,image/png" class="sr-only" :disabled="uploading" @change="uploadPhoto" />
-            {{ uploading ? "Uploading…" : record.photo ? "Replace photograph" : "Add photograph" }}
-          </label>
+          <div class="photo-actions">
+            <EcButton :label="record.photo ? 'Retake photograph' : 'Take photograph'" size="sm" variant="ghost" @click="camera = true" />
+            <label class="upload">
+              <input type="file" accept="image/jpeg,image/png" class="sr-only" :disabled="uploading" @change="uploadPhoto" />
+              {{ uploading ? "Uploading…" : "Upload file" }}
+            </label>
+          </div>
+          <p v-if="!record.photo" class="ec-muted card-note">A photograph is required to print the student card.</p>
         </template>
       </EcPanel>
 
@@ -576,6 +607,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
       <EcButton label="Move" variant="primary" :disabled="!moveTo || !moveReason.trim()" :loading="savingMove" @click="move" />
     </template>
   </EcModal>
+  <CameraCapture v-model:open="camera" :saving="uploading" title="Student photograph" @capture="savePhoto" />
   <ReportMisconductModal v-if="record" v-model:open="reporting" :students="[{ student: record.name, student_name: record.student_name }]" />
 </template>
 
@@ -624,6 +656,25 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
   color: var(--ec-accent);
   font-size: 2rem;
   font-weight: 700;
+}
+.photo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.card-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+}
+.now {
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ec-accent) 12%, transparent);
+  color: var(--ec-accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .upload {
   color: var(--ec-accent);

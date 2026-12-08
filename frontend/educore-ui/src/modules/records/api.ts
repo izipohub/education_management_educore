@@ -105,6 +105,8 @@ export interface Snapshot {
   program: string | null;
   registered: boolean;
   credits_needed: number | null;
+  /** where the academic calendar stands today: the semester in session, or the recess and what comes next */
+  period: { in_session: boolean; label: string; academic_year?: string; until?: string; next?: string | null; next_on?: string | null };
   credits_earned?: number;
   results?: { academic_year: string | null; passed: number; courses: number; average: number | null };
   attendance?: { average: number | null; below: number };

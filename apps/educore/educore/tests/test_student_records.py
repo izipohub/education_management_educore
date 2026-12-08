@@ -108,3 +108,37 @@ class TestStudentRecords(IntegrationTestCase):
 		_as("examinations-officer")
 		self.assertFalse(student_records.student(martha)["may_set_photo"])
 		self.assertRaises(frappe.PermissionError, student_records.set_photo, martha)
+
+	def test_the_statement_for_the_student_and_those_who_see_fees(self):
+		martha = frappe.db.get_value("Student", {"user": "student1.osh@educore.localhost"})
+		for login in ("student1.osh", "registrar", "financial-aid-officer"):
+			if frappe.db.exists("User", f"{login}@educore.localhost"):
+				_as(login)
+				documents.fee_statement(martha)
+				self.assertEqual(frappe.local.response.type, "pdf")
+		for login in ("student2.osh", "accommodation-officer.osh", "examinations-officer"):
+			_as(login)
+			self.assertRaises(frappe.PermissionError, documents.fee_statement, martha)
+
+	def test_the_student_card_needs_the_registry_and_a_photograph(self):
+		martha = frappe.db.get_value("Student", {"user": "student1.osh@educore.localhost"})
+		_as("accommodation-officer.osh")
+		self.assertRaises(frappe.PermissionError, documents.student_card, martha)
+		_as("registrar")
+		if not frappe.db.get_value("Student", martha, "image"):
+			self.assertRaises(frappe.ValidationError, documents.student_card, martha)
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("card")
+		frappe.db.set_value("Student", martha, "image", "/files/no-such-photo.jpg")
+		_as("registrar")
+		documents.student_card(martha)
+		self.assertEqual(frappe.local.response.type, "pdf")
+		self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="card")
+
+	def test_the_period_follows_the_academic_terms(self):
+		self.assertEqual(student_records.current_period("2026-08-10")["label"], "Semester 2")
+		recess = student_records.current_period("2026-12-08")
+		self.assertFalse(recess["in_session"])
+		self.assertEqual(recess["next_on"], "2027-02-01")

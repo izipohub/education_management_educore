@@ -126,7 +126,7 @@ class TestGraduation(IntegrationTestCase):
 		"""Each document is reachable over the web; the helpers that build them are not"""
 		from educore.api.v1 import documents
 
-		for name in ("award_certificate", "academic_record", "proof_of_registration", "offer_letter", "ceremony_list", "sponsor_statement"):
+		for name in ("award_certificate", "academic_record", "proof_of_registration", "offer_letter", "ceremony_list", "sponsor_statement", "fee_statement", "student_card"):
 			self.assertIn(getattr(documents, name), frappe.whitelisted, name)
-		for name in ("_faculty_of", "academic_record_html", "academic_record_pdf"):
+		for name in ("_faculty_of", "academic_record_html", "academic_record_pdf", "_card_pdf", "_own_or"):
 			self.assertNotIn(getattr(documents, name), frappe.whitelisted, name)

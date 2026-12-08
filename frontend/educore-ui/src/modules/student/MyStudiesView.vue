@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PayOnline from "@/core/payments/PayOnline.vue";
 import { payFees } from "@/core/payments/api";
-import { academicRecordUrl, proofOfRegistrationUrl } from "@/core/documents";
+import { academicRecordUrl, feeStatementUrl, proofOfRegistrationUrl } from "@/core/documents";
 import { BookOpen, CalendarCheck, GraduationCap, Wallet } from "@lucide/vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatTile from "@/core/ui/StatTile.vue";
@@ -289,7 +289,10 @@ const feeStatus = computed(() => {
       </template>
 
       <section v-if="view === 'fees'" class="block">
-        <h2>Fee statement</h2>
+        <div class="block-head">
+          <h2>Fee statement</h2>
+          <a class="pdf" :href="feeStatementUrl(data.student.number)" target="_blank" rel="noopener">Print statement (PDF)</a>
+        </div>
         <DataTable :value="data.fees.entries" data-key="reference" class="table" size="small">
           <template #empty><p class="empty">No fees charged yet.</p></template>
           <Column header="Date">
@@ -557,5 +560,11 @@ const feeStatus = computed(() => {
 }
 .hold {
   margin-bottom: 1rem;
+}
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
 </style>

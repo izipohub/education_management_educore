@@ -9,5 +9,9 @@ export const graduationListUrl = (year: number) => `${METHOD}.ceremony_list?year
 export const CERTIFICATE_ROLES = ["Registrar", "Registry Officer"];
 export const sponsorStatementUrl = (sponsor: string, year: string) =>
   `${METHOD}.sponsor_statement?sponsor=${encodeURIComponent(sponsor)}&academic_year=${encodeURIComponent(year)}`;
+export const feeStatementUrl = (student: string) => `${METHOD}.fee_statement?student=${encodeURIComponent(student)}`;
+export const studentCardUrl = (student: string) => `${METHOD}.student_card?student=${encodeURIComponent(student)}`;
+/** who prints student cards (educore.api.v1.documents.CARD_ROLES) */
+export const CARD_ROLES = ["Registrar", "Registry Officer"];
 export const proofOfRegistrationUrl = (enrollment: string) =>
   `${METHOD}.proof_of_registration?enrollment=${encodeURIComponent(enrollment)}`;

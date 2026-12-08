@@ -746,3 +746,156 @@ def sponsor_statement(sponsor: str, academic_year: str):
 		+ f"<p style='color:#6b6f7a'>Issued electronically by {_e(brand['name'])}, Finance.</p>"
 	)
 	_send(f"Sponsor statement {doc.name} {academic_year}.pdf", _page("Finance", body), orientation="Landscape")
+
+
+# --- the student's account statement and the student card ------------------------------------------------------
+
+
+def _own_or(student: str, part: str):
+	"""The student themselves, or staff whose role sees this part of the student's record (campus scope applies)"""
+	from educore.api.v1.student_records import parts_seen
+
+	doc = frappe.get_doc("Student", student)
+	if doc.user != frappe.session.user:
+		if part not in parts_seen():
+			frappe.throw(_("Not permitted"), frappe.PermissionError)
+		doc.check_permission("read")
+	return doc
+
+
+@frappe.whitelist(methods=["GET"])
+def fee_statement(student: str):
+	"""The student's account: every charge and payment in date order with the running balance, and how to pay"""
+	from educore.api.v1.student import _fee_statement
+
+	doc = _own_or(student, "fees")
+	st = _fee_statement(student)
+	money = lambda v: f"N$ {frappe.utils.fmt_money(v, precision=2)}"  # noqa: E731
+	date = lambda d: formatdate(d, "dd-MM-yyyy") if d else ""  # noqa: E731
+	program = frappe.db.get_value("Program Enrollment", {"student": student, "docstatus": 1}, "program", order_by="academic_year desc")
+	rows = "".join(
+		f"<tr><td>{date(e['date'])}</td><td>{_e(e['reference'])}</td><td>{_e(e['description'])}</td>"
+		f"<td class='num'>{money(e['amount']) if e['amount'] > 0 else ''}</td><td class='num'>{money(-e['amount']) if e['amount'] < 0 else ''}</td>"
+		f"<td class='num'>{money(e['balance'])}</td></tr>"
+		for e in st["entries"]
+	)
+	bank = st["how_to_pay"]["bank"]
+	body = (
+		"<table class='title-row'><tr>"
+		"<td><h1>STATEMENT OF ACCOUNT</h1></td>"
+		f"<td class='ref'>Student number <b>{_e(doc.name)}</b><br>Date issued <b>{formatdate(nowdate(), 'dd MMMM yyyy')}</b></td>"
+		"</tr></table>"
+		f"<div style='margin-bottom:10px'><div><b>{_e(doc.student_name)}</b></div><div>{_e(program)}</div><div>{_e(doc.get('campus'))}</div></div>"
+		"<table class='list'><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th class='num'>Charges</th>"
+		"<th class='num'>Payments</th><th class='num'>Balance</th></tr></thead>"
+		f"<tbody>{rows or '<tr><td colspan=6>No transactions recorded.</td></tr>'}</tbody>"
+		f"<tfoot><tr><td colspan='3'>Totals</td><td class='num'>{money(st['billed'])}</td><td class='num'>{money(st['paid'])}</td>"
+		f"<td class='num'>{money(st['owing'])}</td></tr></tfoot></table>"
+		+ (f"<p>Amount overdue: <b>{money(st['overdue'])}</b>.</p>" if st.get("overdue") else "")
+		+ (f"<p>Next payment due: <b>{money(st['next_amount'])}</b> by {formatdate(st['next_due'], 'dd MMMM yyyy')}.</p>" if st.get("next_due") and st.get("next_amount") else "")
+		+ (
+			"<div class='section'>Payment</div>"
+			f"<p>By EFT to {_e(bank['bank_name'])}, {_e(bank['account_name'])}, account {_e(bank['account_number'])}"
+			+ (f", branch {_e(bank['branch_code'])}" if bank.get("branch_code") else "")
+			+ f". Quote the student number <b>{_e(doc.name)}</b> as the reference.</p>"
+			if bank.get("account_number")
+			else ""
+		)
+	)
+	_send(f"Statement {doc.name}.pdf", _page("Student Accounts", body))
+
+
+#: who prints student cards: the Registry, which keeps the photograph
+CARD_ROLES = ("Registrar", "Registry Officer")
+
+CARD_STYLE = """<style>
+  @page { size: 85.6mm 54mm; margin: 0; }
+  body { margin: 0; font-family: "DejaVu Sans", sans-serif; color: #1f2430; }
+  .card { width: 85.6mm; height: 54mm; position: relative; overflow: hidden; }
+  .band { background: %(colour)s; color: #fff; height: 11mm; padding: 0 3.5mm; }
+  .band table { width: 100%%; height: 11mm; border-collapse: collapse; }
+  .band img { height: 7mm; vertical-align: middle; }
+  .band .uni { color: #fff; font-size: 7.4pt; font-weight: bold; letter-spacing: 0.4pt; text-transform: uppercase; }
+  .band .kind { font-size: 6pt; text-align: right; color: %(accent)s; font-weight: bold; text-transform: uppercase; }
+  .main { width: 100%%; border-collapse: collapse; margin-top: 2.5mm; }
+  .main td { vertical-align: top; }
+  .photo { width: 22mm; padding-left: 3.5mm; }
+  .photo img, .photo .none { width: 20mm; height: 26mm; object-fit: cover; border: 0.3mm solid #c9ccd3; }
+  .facts { padding-left: 2.5mm; padding-right: 3mm; }
+  .name { font-size: 9.5pt; font-weight: bold; line-height: 1.15; }
+  .label { font-size: 5pt; color: #6b6f7a; text-transform: uppercase; margin-top: 1.4mm; }
+  .value { font-size: 7pt; }
+  .qr { width: 15mm; padding-right: 3.5mm; text-align: right; }
+  .qr img { width: 14mm; height: 14mm; }
+  .foot { position: absolute; bottom: 0; left: 0; right: 0; height: 3mm; background: %(accent)s; }
+</style>"""
+
+
+def _card_pdf(html: str) -> bytes:
+	"""The card on a page of its own size with no margins. Frappe's get_pdf adds a header band and margins of its
+	own, which push a page this small onto three; the PDF tool is called directly instead."""
+	import pdfkit
+
+	return pdfkit.from_string(
+		html,
+		False,
+		options={
+			"page-width": "85.6mm",
+			"page-height": "54mm",
+			"margin-top": "0",
+			"margin-bottom": "0",
+			"margin-left": "0",
+			"margin-right": "0",
+			"disable-smart-shrinking": None,
+			"encoding": "UTF-8",
+			"quiet": None,
+		},
+	)
+
+
+@frappe.whitelist(methods=["GET"])
+def student_card(student: str):
+	"""The student card, at bank-card size (85.6 × 54 mm): photograph, name, student number, programme, campus, the
+	academic year it is valid for, and a code that confirms it"""
+	if not set(frappe.get_roles()) & set(CARD_ROLES):
+		frappe.throw(_("Student cards are issued by the Registry"), frappe.PermissionError)
+	doc = frappe.get_doc("Student", student)
+	doc.check_permission("read")
+	if not doc.enabled:
+		frappe.throw(_("{0} is no longer a registered student").format(doc.student_name))
+	photo = doc.get("image")
+	if not photo:
+		frappe.throw(_("Add the student's photograph before printing the card"))
+	pe = frappe.db.get_value(
+		"Program Enrollment", {"student": student, "docstatus": 1}, ["program", "academic_year"], as_dict=True, order_by="academic_year desc"
+	)
+	if not pe:
+		frappe.throw(_("{0} is not registered for an academic year").format(doc.student_name))
+	until = frappe.db.get_value("Academic Year", pe.academic_year, "year_end_date")
+	brand = _brand()
+	picture = _file_bytes(photo)
+	photo_html = f"<img src='{_data_uri(*picture)}'>" if picture else "<div class='none'></div>"
+	mark = _file_bytes(brand.get("mark"))
+	logo_html = f"<img src='{_data_uri(*mark)}' width='24' height='24' alt=''>" if mark else ""
+	body = (
+		"<div class='card'>"
+		f"<div class='band'><table><tr><td>{logo_html} <span class='uni'>{_e(brand['name'])}</span></td><td class='kind'>Student</td></tr></table></div>"
+		"<table class='main'><tr>"
+		f"<td class='photo'>{photo_html}</td>"
+		"<td class='facts'>"
+		f"<div class='name'>{_e(doc.student_name)}</div>"
+		f"<div class='label'>Student number</div><div class='value'><b>{_e(doc.name)}</b></div>"
+		f"<div class='label'>Programme</div><div class='value'>{_e(pe.program)}</div>"
+		f"<div class='label'>Campus · valid until</div><div class='value'>{_e((doc.get('campus') or '').replace(' Campus', ''))} · {formatdate(until, 'dd-MM-yyyy') if until else _e(pe.academic_year)}</div>"
+		"</td>"
+		f"<td class='qr'><img src='{_qr(_verify_url(doc.name))}'></td>"
+		"</tr></table><div class='foot'></div></div>"
+	)
+	html = (
+		"<!DOCTYPE html><html><head><meta charset='utf-8'>"
+		+ CARD_STYLE % {"colour": _e(brand["colour"]), "accent": _e(brand["accent"])}
+		+ f"</head><body>{body}</body></html>"
+	)
+	frappe.local.response.filename = f"Student card {doc.name}.pdf"
+	frappe.local.response.filecontent = _card_pdf(html)
+	frappe.local.response.type = "pdf"

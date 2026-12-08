@@ -299,6 +299,7 @@ def _snapshot(enrolments: list, results: list | None, attendance: list | None, o
 		"program": current.get("program") if current else None,
 		"registered": bool(current and current["status"] == "Registered"),
 		"credits_needed": flt(frappe.db.get_value("Program", current["program"], "educore_credits")) if current else None,
+		"period": current_period(),
 	}
 	if results is not None:
 		out["credits_earned"] = sum(flt(r.credits) for r in results if r.result == PASS)
@@ -317,6 +318,28 @@ def _snapshot(enrolments: list, results: list | None, attendance: list | None, o
 	if owing is not None:
 		out["owing"] = owing
 	return out
+
+
+def current_period(day: str | None = None) -> dict:
+	"""Where the academic calendar stands today (the Registrar's Academic Terms): the semester in session, or the
+	recess and when the next semester begins"""
+	from frappe.utils import getdate, nowdate
+
+	day = getdate(day or nowdate())
+	term = frappe.db.get_value(
+		"Academic Term", {"term_start_date": ("<=", day), "term_end_date": (">=", day)}, ["term_name", "academic_year", "term_end_date"], as_dict=True
+	)
+	if term:
+		return {"in_session": True, "label": term.term_name, "academic_year": term.academic_year, "until": str(term.term_end_date)}
+	upcoming = frappe.db.get_value(
+		"Academic Term", {"term_start_date": (">", day)}, ["term_name", "academic_year", "term_start_date"], as_dict=True, order_by="term_start_date asc"
+	)
+	return {
+		"in_session": False,
+		"label": _("Recess"),
+		"next": f"{upcoming.term_name} {upcoming.academic_year}" if upcoming else None,
+		"next_on": str(upcoming.term_start_date) if upcoming else None,
+	}
 
 
 def _alerts(holds: list, studies: dict, cases: list | None, attendance: list | None, results: list | None) -> list[str]:

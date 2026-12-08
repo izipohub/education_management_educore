@@ -28,7 +28,7 @@ withDefaults(
       <p class="label">{{ label }}</p>
       <span v-if="icon" class="icon" aria-hidden="true"><component :is="icon" :size="16" :stroke-width="2" /></span>
     </div>
-    <p class="value">{{ value }}</p>
+    <p class="value" :class="{ words: typeof value === 'string' && value.length > 9 }">{{ value }}</p>
     <p v-if="hint" class="hint">{{ hint }}</p>
     <RouterLink v-if="to" :to="to" class="action">{{ action ?? "Open" }} →</RouterLink>
   </article>
@@ -122,6 +122,15 @@ p {
 
 .highlight .label {
   color: var(--ec-loud);
+}
+
+/* a word or phrase rather than a figure: smaller, kept to one line */
+.value.words {
+  font-size: 1.3rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .highlight .value {
