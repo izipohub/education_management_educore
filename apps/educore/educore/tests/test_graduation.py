@@ -121,3 +121,12 @@ class TestGraduation(IntegrationTestCase):
 			frappe.set_user(user)
 			self.assertRaises(frappe.PermissionError, self._pdf, documents.award_certificate, student=self.student)
 			self.assertRaises(frappe.PermissionError, self._pdf, documents.ceremony_list)
+
+	def test_the_documents_can_be_downloaded_and_helpers_cannot(self):
+		"""Each document is reachable over the web; the helpers that build them are not"""
+		from educore.api.v1 import documents
+
+		for name in ("award_certificate", "academic_record", "proof_of_registration", "offer_letter", "ceremony_list", "sponsor_statement"):
+			self.assertIn(getattr(documents, name), frappe.whitelisted, name)
+		for name in ("_faculty_of", "academic_record_html", "academic_record_pdf"):
+			self.assertNotIn(getattr(documents, name), frappe.whitelisted, name)

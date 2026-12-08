@@ -584,7 +584,6 @@ def _require_certificate_role():
 		frappe.throw(_("Certificates are printed by the Office of the Registrar"), frappe.PermissionError)
 
 
-@frappe.whitelist(methods=["GET"])
 def _faculty_of(program: str) -> str | None:
 	"""The faculty a programme belongs to (its department's parent), as printed under the Dean's signature"""
 	department = frappe.db.get_value("Program", program, "department")
@@ -592,6 +591,7 @@ def _faculty_of(program: str) -> str | None:
 	return faculty.rsplit(" - ", 1)[0] if faculty else None
 
 
+@frappe.whitelist(methods=["GET"])
 def award_certificate(student: str):
 	"""The award certificate for a completed programme, as the Senate approved it; printed by the registry"""
 	_require_certificate_role()
