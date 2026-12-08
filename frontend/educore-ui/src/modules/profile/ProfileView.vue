@@ -12,11 +12,12 @@ import EcField from "@/core/ui/EcField.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
+import NotificationSettings from "./NotificationSettings.vue";
 import { type Profile, changePassword, getProfile, removePhoto, setPhoto } from "./api";
 
 /**
  * My profile, for everyone signed in: who they are in EduCore (positions, campuses, staff or student record),
- * their photo and their password. Contact details are kept on My HR (staff) or by the registry (students).
+ * their photo, their password, and what reaches them by email and push. Contact details are kept on My HR (staff) or by the registry (students).
  */
 const toast = useToast();
 const session = useSession();
@@ -86,7 +87,7 @@ async function savePassword() {
 
 <template>
   <section class="page">
-    <PageHeader title="My profile" subtitle="Your account, photo and password" />
+    <PageHeader title="My profile" subtitle="Your account, photo, password and notifications" />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!profile" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
     <template v-else>
@@ -135,6 +136,8 @@ async function savePassword() {
           </div>
         </form>
       </EcPanel>
+
+      <NotificationSettings />
     </template>
   </section>
 </template>

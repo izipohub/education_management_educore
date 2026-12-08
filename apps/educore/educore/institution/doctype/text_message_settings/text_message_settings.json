@@ -1,0 +1,56 @@
+{
+ "creation": "2026-12-08 14:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Text Message Settings",
+ "issingle": 1,
+ "description": "Formal notices also by SMS through Twilio (educore.sms): decisions about a person and legal deadlines, as a short text pointing to EduCore.",
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Texts On",
+   "default": "0"
+  },
+  {
+   "fieldname": "account_sid",
+   "fieldtype": "Data",
+   "label": "Twilio Account SID"
+  },
+  {
+   "fieldname": "auth_token",
+   "fieldtype": "Password",
+   "label": "Twilio Auth Token",
+   "length": 140
+  },
+  {
+   "fieldname": "sender",
+   "fieldtype": "Data",
+   "label": "Sent From",
+   "description": "The Twilio number (+264...) or Messaging Service SID (MG...)."
+  },
+  {
+   "fieldname": "country_code",
+   "fieldtype": "Data",
+   "label": "Country Code",
+   "default": "264",
+   "description": "For numbers written without it (081 123 4567)."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "report": 0
+  }
+ ],
+ "track_changes": 1
+}

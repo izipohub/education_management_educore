@@ -9,6 +9,10 @@
 - What waits for someone in their queues (applications, approvals, marks to moderate, ...) is not one email per
   item: each working morning a single summary, in the inbox and by email, and only when it has changed since the
   last one. The counts are the ones on their home page, so they follow the same campus and faculty scope.
+- Each notice has a topic (TOPICS: requests to decide, my leave and pay, my studies, ...). Staff and students
+  choose, per topic, whether it also comes by email and as a push notice (educore.push) on the devices where they
+  switched push on. Formal notices, decisions about the person and legal deadlines, are always emailed; the inbox
+  always gets everything. Applicants have no choices: their emails are all formal.
 """
 
 import hashlib
@@ -22,6 +26,49 @@ from frappe.utils import escape_html, get_fullname, now_datetime, strip_html_tag
 
 DOCTYPE = "EduCore Notification"
 WAITING = "Waiting"
+PREFERENCES = "Notification Preference"
+STAFF, STUDENT = "staff", "student"
+
+#: topic: (label, what it covers, who chooses it)
+TOPICS = {
+	"waiting": ("Work waiting for you", "The morning summary of what waits in your queues", (STAFF,)),
+	"approvals": ("Requests to decide", "Leave, purchases, bookings, payroll and other requests waiting for your decision", (STAFF,)),
+	"leave_pay": ("My leave, pay and attendance", "Your leave, your details and your check-in days", (STAFF,)),
+	"teaching": ("Teaching and examinations", "Assessment plans, marks, invigilation and curriculum", (STAFF,)),
+	"studies": ("My studies", "Registration, enquiries, changes to studies, transcripts and fees", (STUDENT,)),
+	"results": ("Results and examinations", "Results published and your examination timetable", (STUDENT,)),
+	"campus": ("Bookings and maintenance", "Your bookings, and faults you reported or are fixing", (STAFF, STUDENT)),
+	"purchasing": ("Purchases and assets", "Your purchase requests and the assets in your custody", (STAFF,)),
+	"institution": ("Committees and policies", "Meetings of the committees you sit on, and policies", (STAFF,)),
+}
+#: a record about the person themself goes under the first topic; to anyone else (who decides it), "approvals"
+PERSONAL = {
+	"Leave Application": ("leave_pay", "employee"),
+	"Leave Allocation": ("leave_pay", "employee"),
+	"Staff Detail Change": ("leave_pay", "employee"),
+	"Staff Attendance Note": ("leave_pay", "employee"),
+	"Employee": ("leave_pay", "name"),
+	"Purchase Request": ("purchasing", "requester"),
+	"Asset Disposal": ("purchasing", "requested_by"),
+	"Facility Booking": ("campus", "booked_by"),
+}
+FIXED = {
+	"Payroll Run": "approvals",
+	"Student Applicant": "approvals",
+	"Maintenance Request": "campus",
+	"Asset": "purchasing",
+	"Asset Verification": "purchasing",
+	"Curriculum Version": "teaching",
+	"Student Group": "teaching",
+	"Committee": "institution",
+	"Committee Meeting": "institution",
+	"Committee Resolution": "institution",
+	"Institutional Policy": "institution",
+	"Policy Version": "institution",
+	"Calendar Event": "institution",
+}
+#: for a student these are results; for staff, teaching
+EXAMS = ("Mark Sheet", "Examination Paper", "Examination Session", "Examination Invigilator")
 
 
 def _user(recipient: str | None) -> str | None:
@@ -30,6 +77,88 @@ def _user(recipient: str | None) -> str | None:
 	if frappe.db.exists("User", recipient):
 		return recipient
 	return frappe.db.get_value("User", {"email": recipient})
+
+
+# --- topics and each person's choices -------------------------------------------------------------------
+
+
+def is_student(user: str) -> bool:
+	return bool(frappe.db.exists("Student", {"user": user}))
+
+
+def audience(user: str) -> str | None:
+	"""Who chooses: staff or a student (applicants, sponsors and guardians do not)"""
+	if is_student(user):
+		return STUDENT
+	if "University Staff" in frappe.get_roles(user):
+		return STAFF
+	return None
+
+
+def topic_of(user: str, doctype: str | None, name: str | None = None, kind: str | None = None) -> str | None:
+	"""The topic of a notice to this person; None: no topic (always delivered)"""
+	if kind == WAITING:
+		return "waiting"
+	if not doctype:
+		return None
+	student = is_student(user)
+	if doctype in EXAMS:
+		return "results" if student else "teaching"
+	if student:
+		return "campus" if doctype in ("Maintenance Request", "Facility Booking") else "studies"
+	if doctype in FIXED:
+		return FIXED[doctype]
+	if doctype in PERSONAL:
+		topic, field = PERSONAL[doctype]
+		owner = frappe.db.get_value(doctype, name, field) if name and frappe.db.exists(doctype, name) else None
+		if field in ("employee", "name") and owner:
+			owner = frappe.db.get_value("Employee", owner, "user_id")
+		return topic if owner == user else "approvals"
+	if doctype in ("Fee Waiver", "Studies Request", "Course Change", "Program Enrollment", "Service Request", "Transcript Request", "Disciplinary Case"):
+		return "approvals"
+	return None
+
+
+def _lines(value: str | None) -> set[str]:
+	return {t.strip() for t in (value or "").splitlines() if t.strip()}
+
+
+def preferences(user: str) -> dict:
+	"""{"email_off": set, "push_off": set}: the topics this person turned off"""
+	cache = getattr(frappe.local, "educore_notification_prefs", None)
+	if cache is None:
+		cache = frappe.local.educore_notification_prefs = {}
+	if user not in cache:
+		row = frappe.db.get_value(PREFERENCES, {"user": user}, ["email_off", "push_off"], as_dict=True) or {}
+		cache[user] = {"email_off": _lines(row.get("email_off")), "push_off": _lines(row.get("push_off"))}
+	return cache[user]
+
+
+def wants(user: str, topic: str | None, channel: str) -> bool:
+	"""Whether this person wants a notice of this topic by "email" or "push" (no topic, no choice: yes)"""
+	if not topic or topic not in TOPICS or not audience(user):
+		return True
+	return topic not in preferences(user)[f"{channel}_off"]
+
+
+def save_preferences(user: str, email_off: list[str], push_off: list[str]):
+	valid = set(TOPICS)
+	doc = frappe.get_doc(PREFERENCES, {"user": user}) if frappe.db.exists(PREFERENCES, {"user": user}) else frappe.new_doc(PREFERENCES)
+	doc.user = user
+	doc.email_off = "\n".join(sorted(set(email_off) & valid))
+	doc.push_off = "\n".join(sorted(set(push_off) & valid))
+	doc.save(ignore_permissions=True)
+	(getattr(frappe.local, "educore_notification_prefs", None) or {}).pop(user, None)
+
+
+def topics_for(user: str) -> list[dict]:
+	who = audience(user)
+	prefs = preferences(user)
+	return [
+		{"key": k, "label": _(label), "description": _(about), "email": k not in prefs["email_off"], "push": k not in prefs["push_off"]}
+		for k, (label, about, audiences) in TOPICS.items()
+		if who in audiences
+	]
 
 
 def post(user: str, subject: str, message: str = "", link: str | None = None, record=None, emailed: bool = False, kind: str = "Message"):
@@ -51,6 +180,10 @@ def post(user: str, subject: str, message: str = "", link: str | None = None, re
 		}
 	).insert(ignore_permissions=True)
 	frappe.publish_realtime("educore_notification", {"subject": doc.subject}, user=user, after_commit=True)
+	if wants(user, topic_of(user, doc.reference_doctype, doc.reference_name, kind), "push"):
+		from educore import push
+
+		push.notify(user, doc.subject, message.split("\n")[0] if message else "", link, tag=doc.name)
 	return doc
 
 
@@ -73,7 +206,7 @@ def from_email(recipient: str, subject: str, body: str, record, emailed: bool):
 	post(recipient, subject, "\n\n".join(text), link, record, emailed)
 
 
-def email(user: str, subject: str, paragraphs: list[str], page: str, record, signed: str | None = None):
+def email(user: str, subject: str, paragraphs: list[str], page: str, record, signed: str | None = None, formal: bool = False):
 	"""An email to a member of staff (also in their inbox): a greeting, the paragraphs, the link, the signing"""
 	from educore.academics.notify import app_url
 	from educore.admissions.notify import _deliver, university
@@ -86,7 +219,7 @@ def email(user: str, subject: str, paragraphs: list[str], page: str, record, sig
 	body += "".join(f"<p>{escape_html(p)}</p>" for p in paragraphs)
 	body += f'<p><a href="{app_url(page)}">{_("Open EduCore")}</a></p>'
 	body += f"<p>{escape_html(signed or _('EduCore'))}<br>{escape_html(university())}</p>"
-	_deliver(user, subject, body, record)
+	_deliver(user, subject, body, record, formal=formal)
 
 
 # --- the inbox --------------------------------------------------------------------------------------------
@@ -159,8 +292,9 @@ def summarise(user: str) -> dict | None:
 		frappe.db.set_value(DOCTYPE, old, {"read": 1, "read_on": now_datetime()}, update_modified=False)
 	from educore.admissions.notify import can_send
 
-	doc = post(user, subject, "\n".join(lines), "/", None, emailed=can_send(), kind=WAITING)
-	if can_send() and doc:
+	by_email = can_send() and wants(user, "waiting", "email")
+	doc = post(user, subject, "\n".join(lines), "/", None, emailed=by_email, kind=WAITING)
+	if by_email and doc:
 		from educore.academics.notify import app_url
 		from educore.admissions.notify import university
 
