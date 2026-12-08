@@ -13,6 +13,8 @@ import re
 
 import frappe
 
+from educore.access.demo_names import name_for
+
 from educore.access.roles import all_positions
 
 DEFAULT_PASSWORD = "Campus-Demo-2026"
@@ -56,7 +58,8 @@ def _create_all(password: str, created: list[str]):
 				user.append("role_profiles", {"role_profile": position})
 				user.save(ignore_permissions=True)
 			continue
-		new_user(email=email, first_name=position, last_name="(demo)", password=password, positions=[position])
+		first, last = name_for(email, position, "(demo)")  # a person's name (educore.access.demo_names)
+		new_user(email=email, first_name=first, last_name=last, password=password, positions=[position])
 		created.append(email)
 
 

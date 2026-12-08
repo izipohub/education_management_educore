@@ -20,6 +20,8 @@ import re
 
 import frappe
 
+from educore.access.demo_names import name_for
+
 from educore.access.demo_users import DEFAULT_PASSWORD, DOMAIN, _assert_development_site, new_user
 from educore.setup.demo import CAMPUSES, UNITS
 
@@ -62,6 +64,7 @@ def plan() -> list[dict]:
 	users = []
 
 	def add(login, first, last, positions, campuses=(), units=()):
+		first, last = name_for(login, first, last)  # a person's name (educore.access.demo_names)
 		users.append(
 			{
 				"email": f"{login}@{DOMAIN}",

@@ -11,7 +11,7 @@ import PageHeader from "@/core/ui/PageHeader.vue";
 import { type Approval, type ApprovalMatrix, getMatrix, resetApproval, saveApproval } from "./approvalMatrix";
 
 /**
- * The approval matrix, for the System Manager: which positions give each approval. The rules that keep approvals
+ * The approval matrix, for the Registrar: which positions give each approval. The rules that keep approvals
  * honest are not set here: nobody approves their own request, and campus and faculty scope still apply.
  */
 const toast = useToast();
@@ -66,7 +66,7 @@ const reset = () => editing.value && run(() => resetApproval(editing.value!.key)
     <div v-else-if="!data" class="card"><EcSkeleton shape="lines" :rows="8" label="Loading" /></div>
     <template v-else>
       <p class="ec-muted rules">
-        Whoever holds an approval, nobody approves their own request, and campus and faculty scope still apply. The System Manager may give every approval.
+        Whoever holds an approval, nobody approves their own request, and campus and faculty scope still apply. ICT does not approve anything.
       </p>
       <EcPanel v-for="[area, rows] in areas" :key="area" :title="area" flush>
         <ul class="rows">

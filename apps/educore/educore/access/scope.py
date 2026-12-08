@@ -8,7 +8,7 @@ permission their teaching gives them must not narrow their department's classes 
 import frappe
 
 #: positions whose scope is a department or faculty on every campus
-UNIT_WIDE_ROLES = {"Head of Department", "Dean", "System Manager"}
+UNIT_WIDE_ROLES = {"Head of Department", "Dean"}
 
 
 def campuses() -> set[str]:

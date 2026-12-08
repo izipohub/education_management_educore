@@ -1,8 +1,9 @@
 """The approval matrix: which positions may give each approval.
 
-The System Manager chooses the positions for each approval (Approval Matrix, the Approvals screen in
+The Registrar chooses the positions for each approval (Approval Matrix, the Approval matrix screen in
 Setup). An approval nobody has configured uses its default below: the choices the university made when
-each process was built. The System Manager always holds every approval.
+each process was built. ICT (System Manager) holds none: it runs the system, it does not approve. Only the
+built-in Administrator account holds every approval, to put things right.
 
 What the matrix does not change (fixed in each process, whoever holds the approval):
 - nobody approves their own request: a waiver they asked for, a curriculum version they prepared, an
@@ -15,7 +16,7 @@ from frappe import _
 
 from educore.access.roles import ROLES, all_positions
 
-ALWAYS = "System Manager"
+ALWAYS = "Administrator"  # the role only the built-in Administrator account has
 
 #: key: (area, label, what it covers, default positions). The order is the order on screen.
 APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
@@ -32,7 +33,7 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		("Faculty Officer", "Registrar"),
 	),
 	"studies_request": (
-		"Registration", "Studies requests", "Approve interrupting or cancelling studies, or moving campus",
+		"Registration", "Changes to studies", "Approve interrupting or cancelling studies, or moving campus",
 		("Registrar", "Registry Officer"),
 	),
 	"curriculum_version": (
@@ -126,7 +127,7 @@ def _configured() -> dict[str, list[str]]:
 
 
 def holders(key: str) -> tuple[str, ...]:
-	"""The roles that may give this approval, the System Manager included"""
+	"""The roles that may give this approval, the built-in Administrator included"""
 	_check(key)
 	roles = _configured().get(key) or list(APPROVALS[key][3])
 	return (*roles, ALWAYS)
@@ -141,7 +142,7 @@ def can(key: str, user: str | None = None) -> bool:
 
 
 def users_holding(key: str) -> list[str]:
-	"""The enabled logins holding this approval through a position (not merely as System Manager)"""
+	"""The enabled logins holding this approval through a position (not merely as the built-in Administrator)"""
 	roles = [r for r in holders(key) if r != ALWAYS]
 	if not roles:
 		return []

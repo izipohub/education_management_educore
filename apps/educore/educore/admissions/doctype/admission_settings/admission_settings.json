@@ -222,7 +222,7 @@
    "fieldtype": "Link",
    "label": "Bank Account",
    "options": "Bank Account",
-   "description": "The university\u2019s ERPNext bank account: applicants pay into it, and deposits are matched from its statement. Its bank, number and branch are shown to applicants."
+   "description": "The university’s ERPNext bank account: applicants pay into it, and deposits are matched from its statement. Its bank, number and branch are shown to applicants."
   },
   {
    "fieldname": "fee_column",
@@ -266,12 +266,13 @@
    "label": "Card Payments (DPO)",
    "default": "0",
    "read_only": 1,
-   "description": "Switched on once the university's DPO merchant account is connected."
+   "hidden": 1,
+   "description": "No longer used: paying online is set on Integrations (Online Payment Settings)."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-22 16:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admissions",
  "name": "Admission Settings",
@@ -280,14 +281,14 @@
   {
    "role": "System Manager",
    "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
    "report": 1,
    "export": 1,
    "print": 1,
    "email": 1,
-   "share": 1
+   "share": 0
   },
   {
    "role": "Registrar",

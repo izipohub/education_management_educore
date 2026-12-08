@@ -1,4 +1,4 @@
-"""The approval matrix, for the System Manager: which positions may give each approval
+"""The approval matrix, for the Registrar: which positions may give each approval
 (educore.access.approvals). Integrity rules (nobody approves their own request; campus and faculty scope)
 are fixed in each process and not set here."""
 
@@ -9,8 +9,8 @@ from educore.access import approvals
 
 
 def _require():
-	if "System Manager" not in frappe.get_roles():
-		frappe.throw(_("The approval matrix is the System Manager's"), frappe.PermissionError)
+	if "Registrar" not in frappe.get_roles():
+		frappe.throw(_("The approval matrix is the Registrar's"), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["GET"])

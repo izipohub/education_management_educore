@@ -9,9 +9,9 @@
   {
    "role": "System Manager",
    "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
    "print": 1
   },
   {
@@ -68,7 +68,7 @@
  "links": [],
  "states": [],
  "creation": "2026-11-26 16:00:00.000000",
- "modified": "2026-11-26 16:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",

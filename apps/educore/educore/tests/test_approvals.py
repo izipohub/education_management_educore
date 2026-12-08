@@ -1,5 +1,5 @@
-"""The approval matrix (educore.access.approvals, educore.api.v1.approvals): the System Manager chooses which
-positions give each approval; the defaults are the university's original choices; the integrity rules stay."""
+"""The approval matrix (educore.access.approvals, educore.api.v1.approvals): the Registrar chooses which
+positions give each approval; ICT gives none; the defaults are the university's original choices; the integrity rules stay."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -15,6 +15,7 @@ D = "@educore.localhost"
 BURSAR = "bursar" + D
 FEES_KMP = "student-fees-officer.kmp" + D
 REGISTRAR = "registrar" + D
+ICT = "ict-administrator" + D
 STUDENT_KMP = "student1.kmp" + D
 
 
@@ -32,8 +33,8 @@ class TestApprovals(IntegrationTestCase):
 		workflows.sync()
 
 	def test_the_defaults_are_the_original_choices(self):
-		self.assertEqual(approvals.holders("fee_waiver"), ("Bursar", "System Manager"))
-		self.assertEqual(set(approvals.holders("admission_decision")), {"Admissions Officer", "Registrar", "System Manager"})
+		self.assertEqual(approvals.holders("fee_waiver"), ("Bursar", "Administrator"))
+		self.assertEqual(set(approvals.holders("admission_decision")), {"Admissions Officer", "Registrar", "Administrator"})
 		self.assertTrue(approvals.is_default("fee_waiver"))
 		self.assertTrue(approvals.can("fee_waiver", BURSAR))
 		self.assertFalse(approvals.can("fee_waiver", FEES_KMP))
@@ -81,12 +82,30 @@ class TestApprovals(IntegrationTestCase):
 		api.save("admission_decision", ["Registry Officer"])
 		wf = frappe.get_doc("Workflow", workflows.ADMISSION_WORKFLOW)
 		approvers = {t.allowed for t in wf.transitions if t.action == "Approve"}
-		self.assertEqual(approvers, {"Registry Officer", "System Manager"})
+		self.assertEqual(approvers, {"Registry Officer", "Administrator"})
 
-	def test_only_the_system_manager_keeps_the_matrix(self):
+	def test_only_the_registrar_keeps_the_matrix(self):
 		frappe.set_user(REGISTRAR)
+		self.assertTrue(api.matrix()["approvals"])
+		frappe.set_user(ICT)
 		self.assertRaises(frappe.PermissionError, api.matrix)
 		self.assertRaises(frappe.PermissionError, api.save, "graduation", ["Registry Officer"])
-		frappe.set_user("Administrator")
+		frappe.set_user(REGISTRAR)
 		self.assertRaises(frappe.ValidationError, api.save, "graduation", [])
 		self.assertRaises(frappe.ValidationError, api.save, "graduation", ["Student"])
+
+
+	def test_ict_runs_the_system_and_approves_nothing(self):
+		if not frappe.db.exists("User", ICT):
+			self.skipTest("run the demo setup first")
+		from educore.api.v1 import assessment_types, fee_settings, registration_setup
+
+		self.assertIn("System Manager", frappe.get_roles(ICT))
+		self.assertEqual(approvals.mine(ICT), [])
+		frappe.set_user(ICT)
+		self.assertRaises(frappe.PermissionError, assessment_types.save, "Faculty of Science and Technology - EDU", [])
+		self.assertRaises(frappe.PermissionError, fee_settings.save, {})
+		self.assertRaises(frappe.PermissionError, registration_setup.save_settings, {"max_credits": 160})
+		# nor around the app, in the Desk
+		self.assertFalse(frappe.has_permission("Assessment Type", "create", user=ICT))
+		self.assertFalse(frappe.has_permission("Mark Sheet", "write", user=ICT))

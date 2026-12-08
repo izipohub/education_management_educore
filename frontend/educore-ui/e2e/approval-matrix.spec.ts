@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./support";
 
-test("the System Manager gives an approval to another position, and takes it back", async ({ page, browser }) => {
-  await signIn(page, "ict-administrator");
-  await page.getByRole("link", { name: "Approval matrix" }).click();
+test("the Registrar gives an approval to another position, and takes it back", async ({ page, browser }) => {
+  await signIn(page, "registrar");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approval matrix" }).click();
   await expect(page.getByRole("heading", { name: "Approval matrix" })).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: "Graduation" });
   await expect(row).toContainText("Registrar");
@@ -39,7 +39,7 @@ test("the System Manager gives an approval to another position, and takes it bac
   await after.close();
 });
 
-test("only the System Manager keeps the approval matrix", async ({ page }) => {
-  await signIn(page, "registrar");
-  await expect(page.getByRole("link", { name: "Approval matrix" })).toHaveCount(0);
+test("ICT does not keep the approval matrix", async ({ page }) => {
+  await signIn(page, "ict-administrator");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approval matrix" })).toHaveCount(0);
 });
