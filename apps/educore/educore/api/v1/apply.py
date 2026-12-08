@@ -317,15 +317,16 @@ def _offer(doc) -> dict | None:
 
 
 def _fee(doc) -> dict:
-	"""What to pay and how: EFT with the application number as reference (card once DPO is connected)"""
-	settings = rules.settings()
+	"""What to pay and how: EFT with the application number as reference, or online once DPO is connected"""
+	from educore.finance import online_payments
+
 	return {
 		"amount": doc.get("educore_fee_amount"),
 		"status": doc.get("educore_fee_status") or "Unpaid",
 		"paid_on": str(doc.educore_fee_paid_on) if doc.get("educore_fee_paid_on") else None,
 		"reference": doc.name,
 		"bank": fees.bank_details(),
-		"card_payments": bool(settings.card_payments_enabled),
+		"card_payments": online_payments.enabled(),
 	}
 
 

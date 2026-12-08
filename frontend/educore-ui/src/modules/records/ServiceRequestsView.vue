@@ -61,7 +61,7 @@ const shown = computed(() => {
 const row = (r: Record<string, unknown>) => r as unknown as QueueRow;
 const columns = computed<Column[]>(() => [
   { key: "student_name", label: "Student" },
-  { key: "category", label: "Request" },
+  { key: "category", label: "Enquiry" },
   ...(offices.value.length > 1 ? [{ key: "office", label: "Office", wide: true }] : []),
   { key: "due_on", label: tab.value === "closed" ? "Asked" : "Due" },
   { key: "status", label: "Status" },
@@ -70,8 +70,8 @@ const columns = computed<Column[]>(() => [
 
 <template>
   <section class="list-page">
-    <PageHeader title="Service requests" subtitle="What students ask the offices for, and the answers">
-      <EcTabs v-model="tab" :tabs="tabs" label="Requests" class="tabs" />
+    <PageHeader title="Student enquiries" subtitle="What students ask the offices, and the answers">
+      <EcTabs v-model="tab" :tabs="tabs" label="Enquiries" class="tabs" />
     </PageHeader>
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
@@ -82,13 +82,13 @@ const columns = computed<Column[]>(() => [
       row-key="name"
       :to="(r) => ({ name: 'service-request', params: { name: String(r.name) }, query: route.query })"
       :loading="loading"
-      noun="requests"
+      noun="enquiries"
       :empty-title="tab === 'overdue' ? 'Nothing overdue' : tab === 'closed' ? 'Nothing closed yet' : 'Nothing waiting'"
     >
       <template #toolbar>
         <IconField class="search">
           <InputIcon><Search :size="15" /></InputIcon>
-          <InputText v-model="search" placeholder="Student or request" aria-label="Search requests" fluid size="small" />
+          <InputText v-model="search" placeholder="Student or enquiry" aria-label="Search enquiries" fluid size="small" />
         </IconField>
       </template>
       <template #cell-student_name="{ row: r }">

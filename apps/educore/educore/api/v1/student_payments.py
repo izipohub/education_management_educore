@@ -9,7 +9,7 @@ from educore.admissions.fees import references_in
 from educore.finance import student_payments
 
 #: the Cashier receipts payments: matching the bank statement and assigning deposits
-FINANCE_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Cashier", "System Manager")
+FINANCE_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Cashier")
 
 
 def _require_role():
@@ -40,7 +40,21 @@ def payments(view: str = "received", search: str | None = None) -> dict:
 	_require_role()
 	students = _student_by_customer()
 	waiting = _waiting()
-	if view == "waiting":
+	# paid online through DPO (educore.finance.online_payments); those with a note need Finance
+	attention = frappe.db.count("Online Payment", {"note": ("is", "set")})
+	if view == "online":
+		rows = frappe.get_all(
+			"Online Payment",
+			fields=["name", "creation", "purpose", "student", "applicant", "payer_name", "amount", "status", "voucher", "note", "test_mode"],
+			order_by="creation desc",
+			limit=500,
+		)
+		for r in rows:
+			r["creation"] = str(r.creation)
+		if search:
+			q = search.strip().lower()
+			rows = [r for r in rows if q in f"{r.name} {r.student or ''} {r.applicant or ''} {r.payer_name or ''}".lower()]
+	elif view == "waiting":
 		rows = waiting
 		if search:
 			q = search.strip().lower()
@@ -60,7 +74,7 @@ def payments(view: str = "received", search: str | None = None) -> dict:
 			if search and search.strip().lower() not in f"{row['student']} {row['student_name']} {p.reference_no}".lower():
 				continue
 			rows.append(row)
-	return {"rows": rows, "counts": {"waiting": len(waiting)}}
+	return {"rows": rows, "counts": {"waiting": len(waiting), "online_notes": attention}}
 
 
 @frappe.whitelist(methods=["POST"])

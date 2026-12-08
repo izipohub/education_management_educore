@@ -10,7 +10,7 @@ from educore.api.v1.clearance import _in_scope
 from educore.finance import waivers
 
 #: who requests fee waivers (the approval matrix's "fee_waiver" decides them, the Bursar by default)
-WAIVER_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "System Manager")
+WAIVER_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer")
 KINDS = (waivers.PERCENT, waivers.AMOUNT, waivers.LATE)
 FIELDS = [
 	"name", "student", "student_name", "campus", "academic_year", "waive", "value", "reason", "status", "amount",

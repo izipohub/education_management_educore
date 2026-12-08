@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("the bursar sets the fees and the account from ERPNext", async ({ page }) => {
   await signIn(page, "bursar");
-  await page.getByRole("link", { name: "Fee settings" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee settings" }).click();
   await expect(page.getByRole("heading", { name: "Fee settings" })).toBeVisible();
   const paper = page.getByLabel("Paper fee, local applicants");
   await expect(paper).toBeEnabled();
@@ -15,11 +15,11 @@ test("the bursar sets the fees and the account from ERPNext", async ({ page }) =
 
 test("a finance officer reads the fee settings only", async ({ page }) => {
   await signIn(page, "finance-officer");
-  await page.getByRole("link", { name: "Fee settings" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee settings" }).click();
   await expect(page.getByLabel("Paper fee, local applicants")).toBeDisabled();
 });
 
 test("the registrar has no fee settings", async ({ page }) => {
   await signIn(page, "registrar");
-  await expect(page.getByRole("link", { name: "Fee settings" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee settings" })).toHaveCount(0);
 });

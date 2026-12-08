@@ -6,7 +6,7 @@ export interface Approval {
   area: string;
   label: string;
   description: string;
-  /** the positions that give it now (the System Manager always does, and is not listed) */
+  /** the positions that give it now (the built-in Administrator account always does, and is not listed) */
   positions: string[];
   defaults: string[];
   is_default: boolean;

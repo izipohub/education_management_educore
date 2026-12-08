@@ -54,7 +54,7 @@ class TestProcurement(IntegrationTestCase):
 
 	def test_the_budget_holder_approves_returns_or_refuses(self):
 		row = self._send(OFFICER, 900)
-		self.assertEqual((row["status"], row["budget_holder_name"], row["quotes_needed"]), (requests.HOLDER, "Campus Director Windhoek", requests.ONE))
+		self.assertEqual((row["status"], row["budget_holder_name"], row["quotes_needed"]), (requests.HOLDER, "Bernadette Kruger", requests.ONE))
 		self.assertFalse(row["can_decide"])  # never one's own
 		left = requests.budget("Registry - EDU")["left"]
 

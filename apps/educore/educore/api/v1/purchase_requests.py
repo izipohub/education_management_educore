@@ -137,7 +137,7 @@ def bid_resolution(name: str, reference: str, resolved_on: str, title: str | Non
 	"""Procurement ties the bid committee's resolution to the request (recording it if its secretary has not)"""
 	from educore.institution import committees
 
-	if not set(frappe.get_roles()) & {*requests.PROCUREMENT_ROLES, "System Manager"}:
+	if not set(frappe.get_roles()) & {*requests.PROCUREMENT_ROLES}:
 		frappe.throw(_("Only Procurement records the bid committee's resolution here"), frappe.PermissionError)
 	doc = frappe.get_doc(requests.DOCTYPE, name)
 	if doc.status not in (requests.APPROVED, requests.ORDERED):

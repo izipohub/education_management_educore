@@ -9,7 +9,7 @@ from educore.academics import transcripts
 from educore.api.v1.registration import _student
 
 #: who issues transcripts
-ISSUE_ROLES = ("Registrar", "Registry Officer", "System Manager")
+ISSUE_ROLES = ("Registrar", "Registry Officer")
 STATUSES = (transcripts.REQUESTED, transcripts.ISSUED, transcripts.DECLINED)
 FIELDS = [
 	"name", "student", "student_name", "campus", "copies", "delivery", "recipient", "email", "postal_address", "status",

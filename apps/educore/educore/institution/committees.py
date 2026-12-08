@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate
 
-KEEP_ROLES = ("Registrar", "System Manager")
+KEEP_ROLES = ("Registrar",)
 CHAIR, SECRETARY = "Chair", "Secretary"
 SCHEDULED, HELD, CANCELLED = "Scheduled", "Held", "Cancelled"
 IN_FORCE, RESCINDED = "In force", "Rescinded"

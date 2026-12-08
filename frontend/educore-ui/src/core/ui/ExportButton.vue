@@ -2,7 +2,7 @@
 import { FileSpreadsheet } from "@lucide/vue";
 import { useToast } from "primevue/usetoast";
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { collectTables, downloadXlsx } from "@/core/export/tables";
+import { collectTables, downloadXlsx, hasTables } from "@/core/export/tables";
 
 /**
  * "Export to Excel" for the page it heads: shown only while the page has a table, it downloads every table on
@@ -18,7 +18,7 @@ let pending = 0;
 
 const root = () => (anchor.value?.closest("main") as HTMLElement | null) ?? document.body;
 function check() {
-  has.value = Boolean(root().querySelector("table"));
+  has.value = hasTables(root());
 }
 onMounted(() => {
   check();

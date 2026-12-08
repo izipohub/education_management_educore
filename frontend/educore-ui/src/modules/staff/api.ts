@@ -1,8 +1,8 @@
 import { get, post } from "@/core/api/client";
 
 /** who sets a lecturer's department and campuses; who links the HR staff record; who reads (educore.api.v1.academic_staff) */
-export const STAFF_EDIT_ROLES = ["Head of Department", "Dean", "System Manager"];
-export const STAFF_HR_ROLES = ["HR Manager", "HR User", "System Manager"];
+export const STAFF_EDIT_ROLES = ["Head of Department", "Dean"];
+export const STAFF_HR_ROLES = ["HR Manager", "HR User"];
 export const STAFF_ROLES = [
   ...STAFF_EDIT_ROLES,
   ...STAFF_HR_ROLES,

@@ -41,13 +41,15 @@ scheduler_events = {
 		"educore.staff.leave.warn_carried_leave",
 	],
 	"cron": {
+		# payments started on DPO's page and not yet known (educore.finance.online_payments)
+		"*/10 * * * *": ["educore.finance.online_payments.check_open"],
 		# working mornings: what waits for each member of staff (educore.notifications)
 		"30 6 * * 1-5": ["educore.notifications.morning_summary"],
 	},
 }
 
 # Only back-office positions (Desk Access) and System Managers open the Desk; others go to the Vue app
-before_request = ["educore.access.desk.redirect_from_desk"]
+before_request = ["educore.access.desk.redirect_from_desk", "educore.access.view_as.block_changes"]
 get_website_user_home_page = "educore.access.desk.website_user_home_page"
 
 # class attendance without a holiday list, and a friendlier holiday message (educore.academics.attendance)

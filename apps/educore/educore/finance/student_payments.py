@@ -83,23 +83,39 @@ def book_receipt(customer: str, bank_transaction: str, what: str) -> str | None:
 	their oldest unpaid invoices first, the bank line reconciled against it. Runs as the caller's user: callers
 	switch to the system first (student_fees._as_system)."""
 	from erpnext.accounts.doctype.bank_reconciliation_tool.bank_reconciliation_tool import _reconcile_vouchers
-	from erpnext.accounts.party import get_party_account
-
-	from educore.finance.student_fees import ensure_fiscal_year
 
 	txn = frappe.get_doc("Bank Transaction", bank_transaction)
 	amount = flt(txn.unallocated_amount)
 	if amount <= 0:
 		return None
 	bank_gl, company = frappe.db.get_value("Bank Account", txn.bank_account, ["account", "company"])
-	ensure_fiscal_year(txn.date, company)
+	entry = receive(
+		customer,
+		amount,
+		txn.date,
+		bank_gl,
+		company,
+		txn.reference_number or txn.name,
+		_("{0}: from the bank statement ({1})").format(what, txn.name),
+	)
+	_reconcile_vouchers(txn.name, [{"payment_doctype": "Payment Entry", "payment_name": entry.name, "amount": amount}])
+	return entry.name
 
+
+def receive(customer: str, amount: float, on, bank_gl: str, company: str, reference: str, remarks: str):
+	"""A submitted Payment Entry from this customer into bank_gl, set against their oldest unpaid invoices first;
+	what is left stays as an advance (the deposit towards a new year). From the bank statement or from DPO."""
+	from erpnext.accounts.party import get_party_account
+
+	from educore.finance.student_fees import ensure_fiscal_year
+
+	ensure_fiscal_year(on, company)
 	entry = frappe.new_doc("Payment Entry")
 	entry.update(
 		{
 			"payment_type": "Receive",
 			"company": company,
-			"posting_date": getdate(txn.date),
+			"posting_date": getdate(on),
 			"party_type": "Customer",
 			"party": customer,
 			"paid_from": get_party_account("Customer", customer, company),
@@ -109,12 +125,11 @@ def book_receipt(customer: str, bank_transaction: str, what: str) -> str | None:
 			# one currency (N$): the student's account, the bank and the company
 			"source_exchange_rate": 1,
 			"target_exchange_rate": 1,
-			"reference_no": (txn.reference_number or txn.name)[:140],
-			"reference_date": getdate(txn.date),
-			"remarks": _("{0}: from the bank statement ({1})").format(what, txn.name),
+			"reference_no": reference[:140],
+			"reference_date": getdate(on),
+			"remarks": remarks,
 		}
 	)
-	# the oldest unpaid invoices first; what is left stays as an advance (the deposit towards a new year)
 	left = amount
 	for invoice in frappe.get_all(
 		"Sales Invoice",
@@ -139,12 +154,11 @@ def book_receipt(customer: str, bank_transaction: str, what: str) -> str | None:
 		left -= allocated
 	entry.insert(ignore_permissions=True)
 	entry.submit()
-	_reconcile_vouchers(txn.name, [{"payment_doctype": "Payment Entry", "payment_name": entry.name, "amount": amount}])
-	return entry.name
+	return entry
 
 
 @frappe.whitelist(methods=["POST"])
 def match_now() -> int:
 	"""For Finance: match the bank statement without waiting for the hour"""
-	frappe.only_for(("Bursar", "Finance Officer", "Student Fees Officer", "Accounts Manager", "System Manager"))
+	frappe.only_for(("Bursar", "Finance Officer", "Student Fees Officer", "Accounts Manager"))
 	return match_bank_transactions()

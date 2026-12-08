@@ -477,6 +477,7 @@ def _tell(employee: str, on, doc):
 			"check-in",
 			doc,
 			_("Human Resources"),
+			formal=True,  # it is deducted from pay
 		)
 	else:
 		subject = (_("{0}: excused") if doc.outcome == EXCUSED else _("{0}: not excused")).format(when)

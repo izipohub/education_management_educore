@@ -27,7 +27,7 @@ class TestTeachingAPI(IntegrationTestCase):
 
 	def test_co_lecturers_see_each_other(self):
 		classes = self._classes("hod-lecturer.comp")["classes"]
-		self.assertIn("Lecturer COMP Windhoek", classes[0]["co_lecturers"])
+		self.assertIn("Tuhafeni Nghaamwa", classes[0]["co_lecturers"])
 
 	def test_a_lecturer_sees_no_one_elses_classes(self):
 		windhoek = {c["name"] for c in self._classes("lecturer.comp.whk")["classes"]}

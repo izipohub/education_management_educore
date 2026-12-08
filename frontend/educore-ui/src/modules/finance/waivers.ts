@@ -1,7 +1,7 @@
 import { get, post } from "@/core/api/client";
 
 /** who requests fee waivers (educore.api.v1.waivers.WAIVER_ROLES); the Bursar decides */
-export const WAIVER_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer", "System Manager"];
+export const WAIVER_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer"];
 export const WAIVE_KINDS = ["Percent of fees", "Amount", "Late registration fee"] as const;
 export type WaiveKind = (typeof WAIVE_KINDS)[number];
 

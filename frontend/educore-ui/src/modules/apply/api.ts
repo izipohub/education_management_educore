@@ -227,7 +227,7 @@ export interface Fee {
   /** the application number: the EFT reference */
   reference: string;
   bank: { bank_name: string | null; account_name: string | null; account_number: string | null; branch_code: string | null };
-  /** DPO card payments, once the university's merchant account is connected */
+  /** paying online through DPO, once ICT connects the university's DPO account */
   card_payments: boolean;
 }
 

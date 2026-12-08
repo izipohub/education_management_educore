@@ -4,7 +4,7 @@ import { get, http, post, toApiError } from "@/core/api/client";
  * Registrar, followed by the student from the hearing on */
 const API = "educore.api.v1.discipline";
 
-export const DISCIPLINE_ROLES = ["Student Affairs Officer", "Registrar", "System Manager"];
+export const DISCIPLINE_ROLES = ["Student Affairs Officer", "Registrar"];
 
 export type CaseStatus = "Reported" | "Investigating" | "Hearing" | "Decided" | "Appealed" | "Closed" | "Dismissed";
 export type Sanction = "Warning" | "Written warning" | "Fine" | "Suspension" | "Expulsion";

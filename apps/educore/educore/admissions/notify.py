@@ -5,6 +5,10 @@ Email Queue with the application as the reference (so each email also appears on
 applications captured by staff have no applicant login and get none.
 """
 
+import html
+import re
+from urllib.parse import urlparse
+
 import frappe
 from frappe import _
 from frappe.utils import escape_html, formatdate, get_url
@@ -146,19 +150,31 @@ def send(doc, event: str, **extra):
 	if not recipient or not enabled():
 		return
 	subject, body = render(event, doc, **extra)
-	_deliver(recipient, subject, body, doc)
+	_deliver(recipient, subject, body, doc, formal=True)  # applicants: every email is formal
 
 
 def can_send() -> bool:
 	return bool(frappe.db.exists("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}))
 
 
-def _deliver(recipient: str, subject: str, body: str, doc):
+def _deliver(recipient: str, subject: str, body: str, doc, formal: bool = False):
 	"""Queued, and a notice in the person's EduCore inbox (educore.notifications); without an outgoing email
 	account (e.g. a fresh site) it is noted on the timeline instead, so a missing mail setup never blocks a
-	decision, and the inbox notice still arrives"""
+	decision, and the inbox notice still arrives. A person who turned the topic off by email gets the inbox notice
+	only, unless the notice is formal (a decision about them, or a legal deadline); a formal notice also goes by
+	text when the university has texts on (educore.sms)."""
 	from educore import notifications
 
+	user = notifications._user(recipient)
+	if formal:
+		# formal notices also by text, when the university has texts on (educore.sms)
+		from educore import sms
+
+		href = re.search(r'href="([^"]+)"', body or "")
+		sms.formal(recipient, subject, urlparse(html.unescape(href.group(1))).path if href else None)
+	if not formal and user and not notifications.wants(user, notifications.topic_of(user, doc.doctype, doc.name), "email"):
+		notifications.from_email(recipient, subject, body, doc, emailed=False)
+		return
 	if not can_send():
 		doc.add_comment("Info", _("Email not sent (no outgoing email account is set up): {0}").format(subject))
 		# the person still sees it in EduCore

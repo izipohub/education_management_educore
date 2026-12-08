@@ -27,8 +27,8 @@ from educore.staff import leave
 
 DRAFT, SUBMITTED, APPROVED, RETURNED = "Draft", "Submitted", "Approved", "Returned"
 APPROVAL = "payroll"
-PREPARE_ROLES = ("Payroll Officer", "HR Manager", "System Manager")
-CONFIRM_ROLES = ("Bursar", "Finance Officer", "System Manager")
+PREPARE_ROLES = ("Payroll Officer", "HR Manager")
+CONFIRM_ROLES = ("Bursar", "Finance Officer")
 SETTINGS = "Staff Payroll Settings"
 
 #: PAYE for the 2026/27 tax year (unchanged since 2024/25): annual taxable income over, rate on the excess
@@ -95,7 +95,7 @@ def validate_settings(doc):
 		doc.confirmed_by = doc.confirmed_on = None
 	elif before is None or _signature(before) != _signature(doc):
 		# Finance's own change is its confirmation; anyone else's needs Finance to confirm it
-		if set(frappe.get_roles()) & set(CONFIRM_ROLES) - {"System Manager"}:
+		if set(frappe.get_roles()) & set(CONFIRM_ROLES):
 			doc.confirmed_by, doc.confirmed_on = frappe.session.user, now_datetime()
 		else:
 			doc.confirmed_by = doc.confirmed_on = None

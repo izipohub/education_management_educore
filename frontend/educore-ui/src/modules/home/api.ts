@@ -33,6 +33,11 @@ export interface DashboardStats {
   /** the campus shown; null: every campus the user may see */
   campus: string | null;
   campuses: string[];
+  /** the academic calendar's next dates and the committees' next meetings (staff) */
+  upcoming: {
+    events: { name: string; title: string; category: string; starts_on: string; ends_on: string | null }[];
+    meetings: { name: string; committee: string; meeting_date: string; venue: string | null }[];
+  } | null;
   sections: {
     students?: { total: number; by_campus: Count[]; by_gender: Count[] };
     admissions?: {
@@ -60,12 +65,31 @@ export interface DashboardStats {
       returned?: number;
       approved?: number;
     };
+    /** mark sheets of the latest year, by stage on the way to publication */
+    results?: { academic_year: string | null; total: number; published: number; by_status: Count[]; pass_rate: number | null };
+    /** active staff, by place of work (leaders, HR, campus directors) */
+    staff?: { total: number; by_campus: Count[] };
+    /** a Head of Department's or Dean's courses this year */
+    department?: { academic_year: string | null; classes: number; lecturers: number; students: number; results: { label: string; value: number; passed: number; sat: number }[] } | null;
+    /** a lecturer's classes this year */
+    teaching?: {
+      academic_year: string | null;
+      classes: { group: string; code: string; course: string; students: number; marks: string }[];
+      students: number;
+      marks_open: number;
+    } | null;
+    /** the registry's requests waiting */
+    records?: { transcripts: number; studies: number; total: number };
     fees?: {
       year: number;
       invoiced: number;
       collected: number;
       outstanding: number;
       by_campus: { label: string; invoiced: number; collected: number }[];
+      /** received per month, last twelve months */
+      by_month: Count[];
+      /** the students who owe most */
+      largest: { student: string; student_name: string; owed: number }[];
     };
   };
 }

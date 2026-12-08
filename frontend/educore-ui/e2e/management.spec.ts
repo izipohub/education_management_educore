@@ -51,8 +51,8 @@ test("a Campus Director sees their campus only; a Head of Department only result
 
 test("a list exports as it is shown; staff without a leading position see no Management", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await expect(page.getByRole("link", { name: "Management", exact: true })).toHaveCount(0);
-  await page.getByRole("link", { name: "Purchase requests", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Management", exact: true })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Purchase requests", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Paper and toner for the Registry counter" })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export to Excel" }).click();

@@ -16,7 +16,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_years, cint, flt, getdate, nowdate
 
-EXECUTIVE = ("Executive Management", "System Manager")
+EXECUTIVE = ("Executive Management",)
 SECTIONS = {
 	"enrolment": (*EXECUTIVE, "Registrar", "Campus Director", "Dean"),
 	"results": (*EXECUTIVE, "Registrar", "Campus Director", "Dean", "Head of Department"),

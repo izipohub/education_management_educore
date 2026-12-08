@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import PayOnline from "@/core/payments/PayOnline.vue";
+import { payFees } from "@/core/payments/api";
 import { academicRecordUrl, proofOfRegistrationUrl } from "@/core/documents";
+import { BookOpen, CalendarCheck, GraduationCap, Wallet } from "@lucide/vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
+import StatTile from "@/core/ui/StatTile.vue";
+import WelcomeHeader from "@/core/ui/WelcomeHeader.vue";
 import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Message from "primevue/message";
+import { officeName } from "@/modules/records/api";
 import ProgressSpinner from "primevue/progressspinner";
 import Tag from "primevue/tag";
 import { computed, onMounted, ref } from "vue";
@@ -61,6 +67,30 @@ const comingUp = computed(() => {
 });
 const totalCredits = computed(() => current.value?.courses.reduce((sum, c) => sum + (c.credits ?? 0), 0) ?? 0);
 
+/** the overview's header: the day, the greeting, and the four figures a student looks for */
+const day = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const greeting = computed(() => {
+  const hour = new Date().getHours();
+  const first = data.value?.student.name.split(" ")[0] ?? "";
+  return `${hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}, ${first}`;
+});
+const latestResults = computed(() => {
+  const year = resultYears.value[0];
+  const rows = results.value.filter((r) => r.academic_year === year && r.result);
+  const marks = rows.map((r) => r.final_mark).filter((m): m is number => m !== null);
+  return {
+    year,
+    sat: rows.length,
+    passed: rows.filter((r) => r.result === "Pass").length,
+    average: marks.length ? Math.round(marks.reduce((a, b) => a + b, 0) / marks.length) : null,
+  };
+});
+const attendanceRate = computed(() => {
+  const rows = (data.value?.attendance ?? []).filter((a) => a.rate !== null);
+  if (!rows.length) return null;
+  return { rate: Math.round(rows.reduce((n, a) => n + (a.rate ?? 0), 0) / rows.length), below: rows.filter((a) => a.below).length };
+});
+
 const feeStatus = computed(() => {
   const fees = data.value?.fees;
   if (!fees) return null;
@@ -76,9 +106,58 @@ const feeStatus = computed(() => {
     <div v-else-if="!data" class="loading"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" aria-label="Loading" /></div>
 
     <template v-else>
+      <Message v-for="h in data.holds" :key="h.name" severity="warn" :closable="false" class="hold">
+        <strong>{{ h.office === "Registry" ? "The Registry" : h.office }} placed a hold on your studies:</strong> {{ h.reason }}.
+        Registration waits until it is lifted. Contact {{ officeName(h.office) }}.
+      </Message>
+      <template v-if="view === 'studies'">
+        <WelcomeHeader
+          :eyebrow="day"
+          :title="greeting"
+          :chips="[current?.programme_code ?? 'Student', ...(current?.year_of_study ? [`Year ${current.year_of_study}`] : []), ...(current ? [current.mode_of_study] : [])]"
+          :note="[`Student number ${data.student.number}`, data.student.campus].filter(Boolean).join(' · ')"
+        />
+        <div class="tiles">
+          <StatTile
+            label="Fees"
+            :value="data.fees.owing > 0 ? formatMoney(data.fees.owing) : 'Paid up'"
+            :hint="data.fees.owing > 0 ? (feeStatus?.label ?? 'owing') : `of ${formatMoney(data.fees.billed)} billed`"
+            :to="{ name: 'my-fees' }"
+            :action="data.fees.owing > 0 ? 'Pay' : 'Fee statement'"
+            :icon="Wallet"
+            highlight
+          />
+          <StatTile
+            :label="`Courses ${current?.academic_year ?? ''}`"
+            :value="current?.courses.length ?? 0"
+            :hint="`${totalCredits} credits`"
+            :to="{ name: 'my-assessments' }"
+            action="Assessments"
+            :icon="BookOpen"
+            tone="blue"
+          />
+          <StatTile
+            :label="`Results ${latestResults.year ?? ''}`"
+            :value="latestResults.sat ? `${latestResults.passed} of ${latestResults.sat}` : '–'"
+            :hint="latestResults.sat ? `passed${latestResults.average !== null ? ` · average ${latestResults.average}%` : ''}` : 'none published yet'"
+            :icon="GraduationCap"
+            tone="blue"
+          />
+          <StatTile
+            label="Attendance"
+            :value="attendanceRate ? `${attendanceRate.rate}%` : '–'"
+            :hint="attendanceRate ? (attendanceRate.below ? `below the minimum in ${attendanceRate.below}` : 'of classes attended') : 'no registers yet'"
+            :to="{ name: 'my-study-timetable' }"
+            action="Timetable"
+            :icon="CalendarCheck"
+            tone="blue"
+          />
+        </div>
+      </template>
       <PageHeader
-        :title="view === 'studies' ? data.student.name : TITLES[view]"
-        :subtitle="[view === 'studies' ? null : data.student.name, `Student number ${data.student.number}`, view === 'studies' ? data.student.campus : null].filter(Boolean).join(' · ')"
+        v-else
+        :title="TITLES[view as Exclude<View, 'studies'>]"
+        :subtitle="`${data.student.name} · Student number ${data.student.number}`"
       />
 
       <div v-if="view === 'assessments'" class="assessments"><MyAssessments /></div>
@@ -144,7 +223,7 @@ const feeStatus = computed(() => {
           <p v-if="data.fees.instalments.length > 1" class="sub">
             Instalments: {{ data.fees.instalments.map((i) => `${formatMoney(i.left)} by ${formatDate(i.due_date)}`).join(" · ") }}
           </p>
-          <p v-for="h in data.holds" :key="h.reason" class="sub">Financial hold: {{ h.reason }}. Contact Finance.</p>
+          <PayOnline v-if="data.fees.how_to_pay.online" :start="payFees" :amount="data.fees.next_amount || data.fees.owing" class="pay-online" />
           <dl v-if="data.fees.how_to_pay.bank.account_number" class="pay">
             <div><dt>Pay by EFT to</dt><dd>{{ data.fees.how_to_pay.bank.bank_name }} · {{ data.fees.how_to_pay.bank.account_name }}</dd></div>
             <div><dt>Account number</dt><dd>{{ data.fees.how_to_pay.bank.account_number }}<template v-if="data.fees.how_to_pay.bank.branch_code"> · branch {{ data.fees.how_to_pay.bank.branch_code }}</template></dd></div>
@@ -413,6 +492,10 @@ const feeStatus = computed(() => {
   text-decoration: none;
 }
 
+.pay-online {
+  margin-top: 0.75rem;
+}
+
 .pay {
   display: grid;
   gap: 0.4rem;
@@ -464,5 +547,15 @@ const feeStatus = computed(() => {
 }
 .tabs {
   flex: 1;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.hold {
+  margin-bottom: 1rem;
 }
 </style>

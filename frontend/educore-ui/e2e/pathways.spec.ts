@@ -46,7 +46,7 @@ test("a mature age applicant enters work experience instead of school results", 
 
 test("an admissions officer sees a postgraduate applicant's qualifications and referees", async ({ page }) => {
   await signIn(page, "admissions-officer.whk");
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   await openRow(page, "Ndinelao Shikongo");
   const record = recordPage(page);
   await expect(record.getByText(/Postgraduate · 2027 Intake/)).toBeVisible();

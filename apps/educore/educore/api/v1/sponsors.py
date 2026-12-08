@@ -12,7 +12,7 @@ from frappe.utils import flt
 from educore.finance import sponsors as sponsorship
 
 #: who records sponsors and sponsorships
-SPONSOR_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer", "System Manager")
+SPONSOR_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer")
 SPONSOR_FIELDS = ("sponsor_name", "sponsor_type", "contact_person", "email", "phone", "address", "payment_days", "disabled")
 SPONSOR_TYPES = ("Government fund", "Bursary", "Scholarship", "Employer", "Other")
 COVER_TYPES = (sponsorship.FULL, sponsorship.PERCENT, sponsorship.AMOUNT)

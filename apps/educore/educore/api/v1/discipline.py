@@ -13,9 +13,9 @@ from frappe.utils import flt
 from educore.access import approvals
 from educore.academics import discipline as d
 
-HANDLE_ROLES = ("Student Affairs Officer", "System Manager")
+HANDLE_ROLES = ("Student Affairs Officer",)
 #: the Registrar sets the appeal rules and sees every campus's cases (appeals go to a university body)
-RULES_ROLES = ("Registrar", "System Manager")
+RULES_ROLES = ("Registrar",)
 #: who records the appeal body's decision: the approval matrix's "discipline_appeal" (the Registrar by default)
 APPEAL = "discipline_appeal"
 
@@ -37,7 +37,7 @@ def _upload() -> tuple[bytes, str] | None:
 
 
 def _may_report(student: str) -> bool:
-	if "University Staff" not in frappe.get_roles() and not _has(("System Manager",)):
+	if "University Staff" not in frappe.get_roles():
 		return False
 	if frappe.has_permission("Student", "read") and frappe.get_list("Student", filters={"name": student}, pluck="name", limit=1):
 		return True

@@ -22,7 +22,7 @@ class TestStudentNotify(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.db.savepoint("notify_test")
 		self.sent = []
-		patcher = patch.object(notify, "_deliver", lambda recipient, subject, body, doc: self.sent.append((recipient, subject, body, doc.doctype)))
+		patcher = patch.object(notify, "_deliver", lambda recipient, subject, body, doc, formal=False: self.sent.append((recipient, subject, body, doc.doctype)))
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		self._setting(1)
@@ -55,7 +55,7 @@ class TestStudentNotify(IntegrationTestCase):
 		frappe.set_user(REGISTRY_WHK)
 		studies_requests.decline(studies_requests.queue()["rows"][0]["name"], "Come & see us first")
 		recipient, subject, body, doctype = self.sent[-1]
-		self.assertEqual((subject, doctype), ("Request about your studies declined", "Studies Request"))
+		self.assertEqual((subject, doctype), ("Change to your studies declined", "Studies Request"))
 		self.assertIn("interrupt your studies is declined: Come &amp; see us first", body)
 
 	def test_nothing_is_sent_when_the_university_does_not_email_students(self):

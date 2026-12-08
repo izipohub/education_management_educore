@@ -3,7 +3,7 @@ import { record, signIn, tableRow } from "./support";
 
 test("the head of department sees the department's classes and allocates a lecturer", async ({ page }) => {
   await signIn(page, "hod-lecturer.comp");
-  await page.getByRole("link", { name: "Teaching", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Teaching", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Teaching", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Update class lists" })).toBeVisible();
   await page.getByRole("tab", { name: /^Semester 2/ }).click();
@@ -23,7 +23,7 @@ test("the head of department sees the department's classes and allocates a lectu
 
 test("the registrar reads the allocation only", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Teaching", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Teaching", exact: true }).click();
   await expect(tableRow(page, "Programming Fundamentals").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Update class lists" })).toHaveCount(0);
 });

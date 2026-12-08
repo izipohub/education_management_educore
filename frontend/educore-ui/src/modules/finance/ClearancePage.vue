@@ -125,12 +125,13 @@ async function lift() {
               <td>
                 {{ h.reason }}
                 <div class="ec-muted">
+                  <template v-if="h.office && h.office !== 'Finance'">{{ h.office }} hold · </template>
                   Placed {{ formatDate(h.placed_on) }} by {{ h.placed_by }}<template v-if="h.status === 'Lifted'"> · lifted {{ formatDate(h.lifted_on) }}: {{ h.lift_note }}</template>
                 </div>
               </td>
               <td class="num">
-                <EcButton v-if="h.status === 'Active'" label="Lift" size="sm" variant="ghost" @click="(lifting = h), (note = '')" />
-                <span v-else class="ec-muted">Lifted</span>
+                <EcButton v-if="h.status === 'Active' && (h.office ?? 'Finance') === 'Finance'" label="Lift" size="sm" variant="ghost" @click="(lifting = h), (note = '')" />
+                <span v-else class="ec-muted">{{ h.status === "Active" ? `${h.office}'s` : "Lifted" }}</span>
               </td>
             </tr>
           </tbody>

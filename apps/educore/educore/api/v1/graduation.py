@@ -14,7 +14,7 @@ from educore.access import approvals
 from educore.academics import graduation
 
 #: who confirms completions: the approval matrix's "graduation" (educore.access.approvals; the Registrar by default)
-READ_ROLES = ("Registrar", "System Manager", "Registry Officer", "Examinations Officer", "Faculty Officer", "Dean", "Head of Department", "Campus Director", "Executive Management")
+READ_ROLES = ("Registrar", "Registry Officer", "Examinations Officer", "Faculty Officer", "Dean", "Head of Department", "Campus Director", "Executive Management")
 
 
 def _has(roles) -> bool:

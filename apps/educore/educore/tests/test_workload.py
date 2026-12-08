@@ -84,8 +84,8 @@ class TestWorkload(IntegrationTestCase):
 		frappe.set_user(HOD_ACCF)
 		page = api.workload(YEAR, SEMESTER)
 		names = {r["instructor_name"] for r in page["rows"]}
-		self.assertIn("Lecturer ACCF Keetmanshoop", names)
-		self.assertNotIn("Lecturer COMP Windhoek", names)
+		self.assertIn("Jan Fredriksen", names)
+		self.assertNotIn("Tuhafeni Nghaamwa", names)
 		self.assertFalse(page["can_edit_rule"])
 
 	def test_only_the_registrar_sets_the_rule_and_it_must_make_sense(self):

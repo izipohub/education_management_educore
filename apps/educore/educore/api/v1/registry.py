@@ -91,7 +91,7 @@ def _admitted_row(row) -> dict:
 
 
 #: Enrolment is registry work; admissions officers also hold Academics User, but decide on applications only
-ENROL_ROLES = ("Registry Officer", "Registrar", "System Manager")
+ENROL_ROLES = ("Registry Officer", "Registrar")
 
 
 def can_enrol() -> bool:

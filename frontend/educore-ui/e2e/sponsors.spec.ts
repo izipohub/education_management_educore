@@ -5,7 +5,7 @@ const NSFAF = "Namibia Students Financial Assistance Fund";
 
 test("financial aid sees what each sponsor was invoiced and owes, and the students it pays for", async ({ page }) => {
   await signIn(page, "financial-aid-officer");
-  await page.getByRole("link", { name: "Sponsors", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sponsors", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sponsors", exact: true })).toBeVisible();
   await expect(tableRow(page, NSFAF)).toContainText("N$ 16,500.00");
   await page.screenshot({ path: "e2e/results/sponsors.png", fullPage: true });
@@ -26,7 +26,7 @@ test("financial aid sees what each sponsor was invoiced and owes, and the studen
 
 test("a new sponsor starts from a blank form", async ({ page }) => {
   await signIn(page, "bursar");
-  await page.getByRole("link", { name: "Sponsors", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sponsors", exact: true }).click();
   await page.getByRole("button", { name: "New sponsor" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "New sponsor" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add sponsor" })).toBeDisabled();
@@ -36,13 +36,14 @@ test("a new sponsor starts from a blank form", async ({ page }) => {
 
 test("the student record says who pays the fees", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Students", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Students", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Students", exact: true })).toBeVisible();
   await openRow(page, "Martha Shilongo");
+  await page.getByRole("tab", { name: "Financial" }).click();
   await expect(record(page).getByText(`${NSFAF} · Full fees`)).toBeVisible();
 });
 
 test("the registry does not see sponsors", async ({ page }) => {
   await signIn(page, "registry-officer");
-  await expect(page.getByRole("link", { name: "Sponsors", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sponsors", exact: true })).toHaveCount(0);
 });

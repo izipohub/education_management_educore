@@ -12,11 +12,11 @@ async function signIn(page: Page, login: string) {
 test("a student lands on their own studies: programme, courses and fees", async ({ page }) => {
   await signIn(page, "student1.kmp");
   await expect(page).toHaveURL(/\/my-studies$/);
-  await expect(page.getByRole("heading", { name: "Anna Beukes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Anna$/ })).toBeVisible();
   await expect(page.getByText("Bachelor of Accounting", { exact: true })).toBeVisible();
   await expect(page.getByText("NQF level 7")).toBeVisible();
   await expect(page.getByText("ACC1511").first()).toBeVisible();
-  await expect(page.getByText("N$ 10,150.00 overdue")).toBeVisible();
+  await expect(page.getByText("N$ 10,150.00 overdue").first()).toBeVisible();
   await page.screenshot({ path: "e2e/results/student-my-studies.png", fullPage: true });
   // the statement, on Fees: from the fees charged, through the payment, to what is owed
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fees", exact: true }).click();
@@ -25,14 +25,14 @@ test("a student lands on their own studies: programme, courses and fees", async 
 
 test("a student who has paid sees that they are paid up", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await expect(page.getByRole("heading", { name: "Ndapewa Amukoto" })).toBeVisible();
-  await expect(page.getByText("Paid up")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Ndapewa$/ })).toBeVisible();
+  await expect(page.locator(".stat.highlight")).toContainText("Paid up");
 });
 
 test("staff have no student page", async ({ page }) => {
   await signIn(page, "registrar");
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "My studies" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My studies" })).toHaveCount(0);
   await page.goto("/my-studies");
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
 });
@@ -40,7 +40,7 @@ test("staff have no student page", async ({ page }) => {
 test("a student asks the Registry to interrupt their studies", async ({ page }) => {
   await signIn(page, "student1.whk");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Requests", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Interrupting, cancelling or moving campus" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Changes to studies" })).toBeVisible();
   await page.getByRole("button", { name: "Ask the Registry" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Send" })).toBeDisabled();

@@ -136,7 +136,7 @@ def ask(student: str, category: str, details: str, upload: tuple[bytes, str] | N
 		frappe.throw(_("{0} needs a document: attach it").format(category))
 	_check_file(upload)
 	if frappe.db.exists("Service Request", {"student": student, "category": category, "status": ("in", OPEN)}):
-		frappe.throw(_("Your request for {0} is open already: write on it instead").format(category))
+		frappe.throw(_("Your enquiry about {0} is open already: write on it instead").format(category))
 	doc = frappe.get_doc(
 		{
 			"doctype": "Service Request",
@@ -157,7 +157,7 @@ def ask(student: str, category: str, details: str, upload: tuple[bytes, str] | N
 
 		doc.db_set(
 			"fee_invoice",
-			charges.invoice(doc.student, doc.campus, FEE_ITEM, category, c.fee, _("Service request {0}: {1}").format(doc.name, category)),
+			charges.invoice(doc.student, doc.campus, FEE_ITEM, category, c.fee, _("Enquiry {0}: {1}").format(doc.name, category)),
 		)
 	return doc
 
@@ -170,7 +170,7 @@ def write(doc, message: str, from_student: bool, upload: tuple[bytes, str] | Non
 	if not message:
 		frappe.throw(_("Write the message"))
 	if doc.status not in OPEN:
-		frappe.throw(_("This request is {0}").format(doc.status.lower()))
+		frappe.throw(_("This enquiry is {0}").format(doc.status.lower()))
 	attachment = _file(upload[0], upload[1], doc.name) if upload else None
 	doc.append(
 		"messages",
@@ -192,7 +192,7 @@ def write(doc, message: str, from_student: bool, upload: tuple[bytes, str] | Non
 
 def take(doc):
 	if doc.status != SUBMITTED:
-		frappe.throw(_("This request is {0}").format(doc.status.lower()))
+		frappe.throw(_("This enquiry is {0}").format(doc.status.lower()))
 	doc.update({"status": IN_PROGRESS, "assigned_to": frappe.session.user})
 	doc.save(ignore_permissions=True)
 
@@ -204,7 +204,7 @@ def close(doc, status: str, note: str):
 
 	note = (note or "").strip()
 	if doc.status not in OPEN:
-		frappe.throw(_("This request is {0}").format(doc.status.lower()))
+		frappe.throw(_("This enquiry is {0}").format(doc.status.lower()))
 	if status == DECLINED and not note:
 		frappe.throw(_("Tell the student why"))
 	if status == RESOLVED and charges.unpaid(doc.fee_invoice):

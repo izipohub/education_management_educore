@@ -5,7 +5,7 @@ const MINE = "educore.api.v1.my_hr";
 const TEAM = "educore.api.v1.staff_leave";
 
 /** HR, who see every application in their scope and verify detail changes (educore.staff.leave.HR_ROLES) */
-export const HR_ROLES = ["HR Manager", "HR User", "System Manager"];
+export const HR_ROLES = ["HR Manager", "HR User"];
 
 export type LeaveStatus = "Open" | "Approved" | "Rejected" | "Cancelled";
 export type ChangeKind = "Bank account" | "Identity" | "Qualification";

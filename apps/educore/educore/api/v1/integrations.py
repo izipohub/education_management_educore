@@ -86,3 +86,175 @@ def sync_now() -> dict:
 		frappe.throw(_("Connect Moodle first"))
 	frappe.enqueue("educore.learning.moodle.sync_all", queue="long", job_id="educore-moodle-sync", deduplicate=True)
 	return {"queued": True}
+
+
+# --- paying online: DPO (educore.finance.online_payments) ------------------------------------------------
+
+PAY_FIELDS = ("enabled", "test_mode", "service_type", "currency", "time_limit_hours", "bank_account")
+
+
+def _payments() -> dict:
+	from educore.finance import online_payments as dpo
+
+	s = dpo.settings()
+	return {
+		**{f: s.get(f) for f in PAY_FIELDS},
+		"has_token": bool(s.get_password("company_token", raise_exception=False)),
+		"bank_accounts": frappe.get_all("Bank Account", filters={"is_company_account": 1, "disabled": 0}, pluck="name", order_by="name"),
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def payments() -> dict:
+	_require()
+	return _payments()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_payments(data: dict | str) -> dict:
+	from educore.finance import online_payments as dpo
+
+	_require()
+	data = frappe.parse_json(data)
+	s = frappe.get_doc(dpo.SETTINGS)
+	for field in PAY_FIELDS:
+		if field in data:
+			s.set(field, data[field])
+	if data.get("company_token"):
+		s.company_token = data["company_token"].strip()
+	if s.enabled and not (s.bank_account and (data.get("company_token") or s.get_password("company_token", raise_exception=False))):
+		frappe.throw(_("Give the DPO company token and the bank account payments are booked to before switching it on"))
+	if s.enabled and not s.service_type:
+		frappe.throw(_("Give the service type DPO set up for the university"))
+	s.currency = (s.currency or "NAD").strip().upper()
+	s.save(ignore_permissions=True)
+	return _payments()
+
+
+@frappe.whitelist(methods=["POST"])
+def test_payments(company_token: str | None = None, test_mode: int | None = None) -> dict:
+	"""Reach DPO with the token typed (or saved): asks about a payment that does not exist, so nothing is charged;
+	DPO's answer shows whether it knows the token"""
+	from educore.finance import online_payments as dpo
+
+	_require()
+	test = dpo.settings().test_mode if test_mode is None else bool(frappe.utils.cint(test_mode))
+	try:
+		reply = dpo.call("verifyToken", dpo._tag("TransactionToken", "EDUCORE-CONNECTION-TEST"), test=test, token=(company_token or "").strip() or None)
+	except dpo.DPOError as e:
+		return {"ok": False, "error": str(e)}
+	return {"ok": True, "code": reply.get("Result"), "answer": reply.get("ResultExplanation")}
+
+
+# --- texts: Twilio (educore.sms) ---------------------------------------------------------------------------
+
+SMS_FIELDS = ("enabled", "account_sid", "sender", "country_code")
+
+
+def _texts() -> dict:
+	from educore import sms
+
+	s = sms.settings()
+	return {**{f: s.get(f) for f in SMS_FIELDS}, "has_token": bool(s.get_password("auth_token", raise_exception=False))}
+
+
+@frappe.whitelist(methods=["GET"])
+def texts() -> dict:
+	_require()
+	return _texts()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_texts(data: dict | str) -> dict:
+	from educore import sms
+
+	_require()
+	data = frappe.parse_json(data)
+	s = frappe.get_doc(sms.SETTINGS)
+	for field in SMS_FIELDS:
+		if field in data:
+			s.set(field, (data[field] or "").strip() if isinstance(data[field], str) else data[field])
+	if data.get("auth_token"):
+		s.auth_token = data["auth_token"].strip()
+	if s.enabled and not (s.account_sid and s.sender and (data.get("auth_token") or s.get_password("auth_token", raise_exception=False))):
+		frappe.throw(_("Give the Twilio account SID, auth token and the number texts are sent from before switching texts on"))
+	s.save(ignore_permissions=True)
+	return _texts()
+
+
+@frappe.whitelist(methods=["POST"])
+def test_text(number: str) -> dict:
+	"""A test text to the number given, with the saved settings"""
+	from educore import sms
+
+	_require()
+	to = sms.normalise(number)
+	if not to:
+		frappe.throw(_("Give a mobile number, such as 081 123 4567 or +264 81 123 4567"))
+	s = sms.settings()
+	if not (s.account_sid and s.sender and s.get_password("auth_token", raise_exception=False)):
+		frappe.throw(_("Save the Twilio settings first"))
+	try:
+		from educore.admissions.notify import university
+
+		sid = sms.send(to, _("{0}: a test text from EduCore.").format(university()), raise_errors=True)
+	except frappe.ValidationError:
+		raise
+	except Exception as e:
+		frappe.throw(_("Twilio could not be reached: {0}").format(type(e).__name__))
+	return {"sid": sid, "to": to}
+
+
+# --- the AI assistant: Ollama (educore.assistant) -------------------------------------------------------------
+
+AI_FIELDS = ("enabled", "base_url", "model", "timeout_seconds", "for_students", "for_staff")
+
+
+def _assistant() -> dict:
+	from educore import assistant
+
+	s = assistant.settings()
+	return {**{f: s.get(f) for f in AI_FIELDS}, "has_key": bool(s.get_password("api_key", raise_exception=False))}
+
+
+@frappe.whitelist(methods=["GET"])
+def assistant_settings() -> dict:
+	_require()
+	return _assistant()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_assistant(data: dict | str) -> dict:
+	from educore import assistant
+
+	_require()
+	data = frappe.parse_json(data)
+	s = frappe.get_doc(assistant.SETTINGS)
+	for field in AI_FIELDS:
+		if field in data:
+			s.set(field, data[field].strip() if isinstance(data[field], str) else data[field])
+	if data.get("api_key"):
+		s.api_key = data["api_key"].strip()
+	if data.get("clear_key"):
+		s.api_key = None
+	s.base_url = (s.base_url or "").rstrip("/") or None
+	if s.enabled and not (s.base_url and s.model):
+		frappe.throw(_("Give the Ollama address and the model before switching the assistant on"))
+	s.save(ignore_permissions=True)
+	return _assistant()
+
+
+@frappe.whitelist(methods=["POST"])
+def test_assistant() -> dict:
+	"""A one-line answer from the saved address and model"""
+	from educore import assistant
+
+	_require()
+	s = assistant.settings()
+	if not (s.base_url and s.model):
+		frappe.throw(_("Save the Ollama address and model first"))
+	try:
+		answer = assistant.chat([{"role": "user", "content": "Reply with the single word: ready"}], temperature=0)
+	except assistant.AssistantError as e:
+		return {"ok": False, "error": str(e)}
+	return {"ok": True, "answer": answer[:200]}

@@ -3,7 +3,7 @@ import { signIn, tableRow } from "./support";
 
 test("finance sees student payments and a deposit waiting to be assigned", async ({ page }) => {
   await signIn(page, "student-fees-officer");
-  await page.getByRole("link", { name: "Student payments" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Student payments" }).click();
   await expect(page.getByRole("heading", { name: "Student payments" })).toBeVisible();
   await page.getByRole("tab", { name: /^To assign/ }).click();
   const line = tableRow(page, "CASH DEP KEETMANSHOOP BRANCH A BEUKES");
@@ -24,5 +24,5 @@ test("a student sees how to pay, with their student number as the reference", as
 
 test("the registrar has no student payments", async ({ page }) => {
   await signIn(page, "registrar");
-  await expect(page.getByRole("link", { name: "Student payments" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Student payments" })).toHaveCount(0);
 });

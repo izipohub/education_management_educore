@@ -71,6 +71,7 @@ const row = (r: Record<string, unknown>) => r as unknown as StudentRow;
 const columns: Column[] = [
   { key: "student_name", label: "Student" },
   { key: "program", label: "Programme" },
+  { key: "year_of_study", label: "Year", align: "right" },
   { key: "campus", label: "Campus", wide: true },
   { key: "academic_year", label: "Last registered", wide: true },
   { key: "standing", label: "Standing" },

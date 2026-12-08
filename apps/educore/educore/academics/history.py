@@ -11,8 +11,9 @@ from frappe import _
 from frappe.utils import getdate
 
 
-def _event(date, event: str, detail: str | None = None, kind: str = "info") -> dict:
-	return {"date": str(getdate(date)) if date else None, "event": event, "detail": detail, "kind": kind}
+def _event(date, event: str, detail: str | None = None, kind: str = "info", about: str | None = None) -> dict:
+	"""about: what part of the record it belongs to, for those who may not see that part ("discipline")"""
+	return {"date": str(getdate(date)) if date else None, "event": event, "detail": detail, "kind": kind, "about": about}
 
 
 def of_student(student: str) -> list[dict]:
@@ -67,19 +68,19 @@ def of_student(student: str) -> list[dict]:
 	):
 		if c.finding == discipline.RESPONSIBLE or c.appeal_outcome:
 			kind = "hold" if c.sanction in (discipline.SUSPENSION, discipline.EXPULSION) else "info"
-			events.append(_event(c.decided_on, _("Disciplinary decision"), discipline.describe(frappe._dict(c)) if not c.appeal_outcome else None, kind))
+			events.append(_event(c.decided_on, _("Disciplinary decision"), discipline.describe(frappe._dict(c)) if not c.appeal_outcome else None, kind, "discipline"))
 		if c.appeal_outcome:
 			by = ", ".join(x for x in (c.appeal_body, c.appeal_reference) if x)
 			detail = discipline.describe(frappe._dict(c)) + (f" ({by})" if by else "")
-			events.append(_event(c.appeal_decided_on, _("Disciplinary appeal {0}").format(_(c.appeal_outcome).lower()), detail, "info"))
+			events.append(_event(c.appeal_decided_on, _("Disciplinary appeal {0}").format(_(c.appeal_outcome).lower()), detail, "info", "discipline"))
 	from educore.academics.curriculum_versions import label
 
 	for m in frappe.get_all("Curriculum Version Move", filters={"student": student}, fields=["curriculum_version", "programme", "reason", "moved_on"]):
 		events.append(_event(m.moved_on, _("Moved to curriculum {0}").format(label(m.curriculum_version)), f"{m.programme}. {m.reason}", "move"))
-	for h in frappe.get_all("Student Hold", filters={"student": student}, fields=["reason", "placed_on", "status", "lifted_on", "lift_note"]):
-		events.append(_event(h.placed_on, _("Financial hold placed"), h.reason, "hold"))
+	for h in frappe.get_all("Student Hold", filters={"student": student}, fields=["office", "reason", "placed_on", "status", "lifted_on", "lift_note"]):
+		events.append(_event(h.placed_on, _("{0} hold placed").format(_(h.office)), h.reason, "hold"))
 		if h.status == "Lifted":
-			events.append(_event(h.lifted_on, _("Financial hold lifted"), h.lift_note, "info"))
+			events.append(_event(h.lifted_on, _("{0} hold lifted").format(_(h.office)), h.lift_note, "info"))
 
 	if doc.get("educore_completed_on"):
 		events.append(

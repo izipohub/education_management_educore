@@ -41,7 +41,7 @@ async function send(message: string, file: File | null) {
 async function withdraw() {
   try {
     request.value = await withdrawService(props.name);
-    toast.add({ severity: "success", summary: "Request withdrawn", life: 2500 });
+    toast.add({ severity: "success", summary: "Enquiry withdrawn", life: 2500 });
   } catch (e) {
     toast.add({ severity: "error", summary: "Not withdrawn", detail: e instanceof Error ? e.message : String(e), life: 8000 });
   }
@@ -62,7 +62,7 @@ async function withdraw() {
     </template>
 
     <template v-if="request">
-      <EcPanel title="Your request">
+      <EcPanel title="Your enquiry">
         <p class="details">{{ request.details }}</p>
         <a v-if="request.attachment" :href="documentUrl(request.name)" class="doc" target="_blank" rel="noopener"><Paperclip :size="13" /> Your document</a>
         <p v-if="request.outcome_note" class="outcome"><strong>{{ request.status }}:</strong> {{ request.outcome_note }}</p>

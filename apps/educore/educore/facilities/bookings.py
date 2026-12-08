@@ -49,7 +49,7 @@ def managers(campus: str) -> list[str]:
 
 def manages(campus: str, user: str | None = None) -> bool:
 	user = user or frappe.session.user
-	if "System Manager" in frappe.get_roles(user):
+	if user == "Administrator":
 		return True
 	return MANAGER in frappe.get_roles(user) and campus in campuses_of(user)
 
@@ -60,7 +60,7 @@ def can_decide(doc, user: str | None = None) -> bool:
 
 
 def campus_ok(campus: str, user: str) -> bool:
-	return "System Manager" in frappe.get_roles(user) or campus in campuses_of(user)
+	return user == "Administrator" or campus in campuses_of(user)
 
 
 # --- what can be booked -----------------------------------------------------------------------------------

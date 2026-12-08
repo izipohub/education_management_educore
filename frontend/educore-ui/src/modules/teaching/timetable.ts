@@ -4,7 +4,7 @@ const API = "educore.api.v1.timetable";
 
 /** who reads timetables (educore.api.v1.timetable.READ_ROLES) */
 export const TIMETABLE_ROLES = [
-  "Timetable Officer", "System Manager", "Facilities Manager", "Head of Department", "Dean", "Faculty Officer", "Registrar",
+  "Timetable Officer", "Facilities Manager", "Head of Department", "Dean", "Faculty Officer", "Registrar",
   "Registry Officer", "Campus Director", "Examinations Officer", "Executive Management",
 ];
 

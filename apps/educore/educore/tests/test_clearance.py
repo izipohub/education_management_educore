@@ -38,13 +38,13 @@ class TestClearance(IntegrationTestCase):
 		page = api.place_hold(self.ndapewa, "Cheque payment returned unpaid")
 		self.assertFalse(page["cleared"])
 		frappe.set_user(NDAPEWA)
-		self.assertTrue(any("Financial hold: Cheque payment returned unpaid" in b for b in registration.status()["blockers"]))
+		self.assertTrue(any("Finance hold: Cheque payment returned unpaid" in b for b in registration.status()["blockers"]))
 		frappe.set_user(BURSAR)
 		page = api.lift_hold(page["holds"][0]["name"], "Paid in cash at the cashier")
 		self.assertTrue(page["cleared"])
 		self.assertEqual(page["history"][0]["status"], "Lifted")
 		frappe.set_user(NDAPEWA)
-		self.assertFalse(any("Financial hold" in b for b in registration.status()["blockers"]))
+		self.assertFalse(any("Finance hold" in b for b in registration.status()["blockers"]))
 
 	def test_graduation_and_the_certificate_need_clearance(self):
 		frappe.set_user(FEES_KMP)
@@ -77,3 +77,32 @@ class TestClearance(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, api.students)
 		frappe.set_user(FEES_KMP)
 		self.assertRaises(frappe.ValidationError, api.place_hold, self.finisher, "  ")
+
+	def test_the_registry_places_and_lifts_its_own_holds(self):
+		from educore.api.v1 import student_records as records
+
+		frappe.set_user(REGISTRAR)
+		page = records.place_hold(self.ndapewa, "Certified copy of the Grade 12 certificate not handed in")
+		self.assertEqual(page["hold_office"], "Registry")
+		self.assertEqual(page["holds"][0]["office"], "Registry")
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": NDAPEWA, "subject": ("like", "The Registry placed a hold%")}))
+		frappe.set_user(NDAPEWA)
+		self.assertTrue(any(b.startswith("Registry hold: Certified copy") and "Contact the Registry" in b for b in registration.status()["blockers"]))
+		hold = page["holds"][0]["name"]
+		# Finance sees it but does not lift it; the Registry does not lift Finance's
+		frappe.set_user(BURSAR)
+		self.assertFalse(api.student(self.ndapewa)["cleared"])
+		self.assertRaises(frappe.PermissionError, api.lift_hold, hold, "Not ours")
+		finance_hold = api.place_hold(self.ndapewa, "Cheque returned")["holds"][-1]["name"]
+		frappe.set_user(REGISTRAR)
+		self.assertRaises(frappe.PermissionError, records.lift_hold, finance_hold, "Not ours")
+		page = records.lift_hold(hold, "Certified copy received")
+		self.assertEqual([h["office"] for h in page["holds"]], ["Finance"])
+
+	def test_lecturers_and_finance_place_no_hold_on_the_record(self):
+		from educore.api.v1 import student_records as records
+
+		frappe.set_user(BURSAR)
+		self.assertRaises(frappe.PermissionError, records.place_hold, self.ndapewa, "Not from the record")
+		frappe.set_user("registry-officer.osh@educore.localhost")
+		self.assertRaises(frappe.PermissionError, records.place_hold, self.ndapewa, "Another campus's student")

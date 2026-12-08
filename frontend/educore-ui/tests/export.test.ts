@@ -34,3 +34,17 @@ describe("export to Excel", () => {
     ]);
   });
 });
+
+describe("return columns", () => {
+  it("moves a column within bounds", async () => {
+    const { move } = await import("@/modules/institution/returns");
+    const cols = [
+      { field: "a", heading: "A" },
+      { field: "b", heading: "B" },
+      { field: "c", heading: "C" },
+    ];
+    expect(move(cols, 1, -1).map((c) => c.field)).toEqual(["b", "a", "c"]);
+    expect(move(cols, 2, 1)).toBe(cols);
+    expect(move(cols, 0, -1)).toBe(cols);
+  });
+});

@@ -3,7 +3,7 @@ import { get, post } from "@/core/api/client";
 const API = "educore.api.v1.transcripts";
 
 /** who issues transcripts (educore.api.v1.transcripts.ISSUE_ROLES) */
-export const ISSUE_ROLES = ["Registrar", "Registry Officer", "System Manager"];
+export const ISSUE_ROLES = ["Registrar", "Registry Officer"];
 
 export type Delivery = "Collect at the campus" | "Email" | "Post";
 export type TranscriptStatus = "Requested" | "Issued" | "Declined";

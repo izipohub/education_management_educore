@@ -50,7 +50,7 @@ def leave_decided(doc):
 	]
 	if doc.get("educore_decision_note"):
 		lines.append(doc.educore_decision_note)
-	_deliver(user, subject, _body(_first(user), lines, "my-hr"), doc)
+	_deliver(user, subject, _body(_first(user), lines, "my-hr"), doc, formal=True)
 
 
 def change_decided(doc):
@@ -63,7 +63,7 @@ def change_decided(doc):
 	lines = [_("HR has verified your new {0} details.").format(what) if approved else _("HR could not verify your new {0} details.").format(what)]
 	if doc.decision_note:
 		lines.append(doc.decision_note)
-	_deliver(user, subject, _body(_first(user), lines, "my-hr"), doc)
+	_deliver(user, subject, _body(_first(user), lines, "my-hr"), doc, formal=True)
 
 
 def _month(doc) -> str:
@@ -71,7 +71,7 @@ def _month(doc) -> str:
 
 
 def payroll_submitted(doc):
-	"""To everyone who may approve payroll (not the System Manager, not the person who prepared it)"""
+	"""To everyone who may approve payroll (not the person who prepared it)"""
 	from educore.access import approvals
 	from educore.staff.payroll import APPROVAL
 
@@ -111,7 +111,7 @@ def carried_leave_warning(employee: str, days: float, until):
 			_("You have {0} days of annual leave carried from your last leave cycle. Take them by {1}, or they lapse.").format(frappe.utils.flt(days), when),
 			_("Agree a date with your line manager and apply on My HR."),
 		]
-		_deliver(doc.user_id, _("Your carried leave lapses on {0}").format(when), _body(_first(doc.user_id), lines, "my-hr"), doc)
+		_deliver(doc.user_id, _("Your carried leave lapses on {0}").format(when), _body(_first(doc.user_id), lines, "my-hr"), doc, formal=True)  # Labour Act s23(5)
 	manager = approver(employee)
 	if manager:
 		lines = [

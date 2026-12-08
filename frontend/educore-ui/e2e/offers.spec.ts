@@ -34,7 +34,7 @@ test("an applicant sees their offer, its conditions and deadline, and the letter
 
 test("admissions sees the offer awaiting a response", async ({ page }) => {
   await signIn(page, "admissions-officer.whk");
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   await page.getByRole("tab", { name: /^Offered/ }).click();
   await expect(tableRow(page, "Tomas Iipinge").getByText("Pending", { exact: true })).toBeVisible();
   // paper applications are answered in person
@@ -48,7 +48,7 @@ test("admissions sees the offer awaiting a response", async ({ page }) => {
 
 test("the registry enrols an online applicant only once they accept", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   await expect(tableRow(page, "Tomas Iipinge").getByText("Pending", { exact: true })).toBeVisible();
   await openRow(page, "Tomas Iipinge");
   await expect(record(page).getByText(/Applicant to accept the offer/).filter({ visible: true })).toBeVisible();
@@ -69,7 +69,7 @@ test("approving lets admissions offer another of the applicant's choices", async
     await route.fulfill({ response, json: body });
   });
   await signIn(page, "admissions-officer.osh");
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   await openRow(page, "Nangula Haufiku");
   await record(page).getByRole("button", { name: "Make offer" }).click();
 

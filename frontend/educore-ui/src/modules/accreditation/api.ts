@@ -3,8 +3,7 @@ import { get, http, post, toApiError } from "@/core/api/client";
 /** who reads programme accreditation (educore.api.v1.accreditation.READ_ROLES); Quality Assurance keeps it */
 export const ACCREDITATION_ROLES = [
   "Quality Assurance Officer",
-  "System Manager",
-  "Registrar",
+    "Registrar",
   "Dean",
   "Head of Department",
   "Faculty Officer",

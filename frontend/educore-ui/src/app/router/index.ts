@@ -1,3 +1,4 @@
+import { AUDIT_ROLES } from "@/modules/audit/api";
 import { createRouter, createWebHistory } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
@@ -21,6 +22,7 @@ import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
 import { REGISTRATION_ROLES } from "@/modules/registration/groups";
 import { STAFF_ROLES } from "@/modules/staff/api";
 import { SPONSOR_ROLES } from "@/modules/finance/sponsors";
+import { RETURN_ROLES } from "@/modules/institution/returns";
 import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
 import { CLEARANCE_ROLES } from "@/modules/finance/clearance";
 import { WAIVER_ROLES } from "@/modules/finance/waivers";
@@ -174,14 +176,14 @@ export const router = createRouter({
           path: "admission-setup",
           name: "admission-setup",
           component: () => import("@/modules/setup/AdmissionSetupView.vue"),
-          meta: { title: "Admission setup", roles: ["Registrar", "System Manager"] },
+          meta: { title: "Admission setup", roles: ["Registrar"] },
         },
         {
           path: "admission-setup/:section(pathways|documents|funding|programmes)/:name",
           name: "setup-item",
           component: () => import("@/modules/setup/SetupItemPage.vue"),
           props: true,
-          meta: { title: "Admission setup", roles: ["Registrar", "System Manager"] },
+          meta: { title: "Admission setup", roles: ["Registrar"] },
         },
         // Registration: first-year students (registry) and senior students (faculty), one menu item
         {
@@ -211,10 +213,10 @@ export const router = createRouter({
           meta: { title: "Students", roles: RECORD_ROLES },
         },
         {
-          path: "studies-requests",
+          path: "changes-to-studies",
           name: "studies-requests",
           component: () => import("@/modules/records/StudiesRequestsView.vue"),
-          meta: { title: "Studies requests", roles: DECIDE_ROLES, approvals: ["studies_request"] },
+          meta: { title: "Changes to studies", roles: DECIDE_ROLES, approvals: ["studies_request"] },
         },
         {
           path: "transcripts",
@@ -222,24 +224,29 @@ export const router = createRouter({
           component: () => import("@/modules/records/TranscriptsView.vue"),
           meta: { title: "Transcripts", roles: ISSUE_ROLES },
         },
+        // the old addresses (bookmarks, links in earlier emails)
+        { path: "service-requests/:name", redirect: (to) => `/enquiries/${String(to.params.name)}` },
+        { path: "service-requests", redirect: (to) => ({ path: "/enquiries", query: to.query }) },
+        { path: "service-request-categories", redirect: "/enquiry-categories" },
+        { path: "studies-requests", redirect: (to) => ({ path: "/changes-to-studies", query: to.query }) },
         {
-          path: "service-requests",
+          path: "enquiries",
           name: "service-requests",
           component: () => import("@/modules/records/ServiceRequestsView.vue"),
-          meta: { title: "Service requests", roles: SERVICE_ROLES },
+          meta: { title: "Student enquiries", roles: SERVICE_ROLES },
         },
         {
-          path: "service-requests/:name",
+          path: "enquiries/:name",
           name: "service-request",
           component: () => import("@/modules/records/ServiceRequestPage.vue"),
           props: true,
-          meta: { title: "Service request", roles: SERVICE_ROLES },
+          meta: { title: "Student enquiry", roles: SERVICE_ROLES },
         },
         {
-          path: "service-request-categories",
+          path: "enquiry-categories",
           name: "service-request-categories",
           component: () => import("@/modules/setup/ServiceCategoriesView.vue"),
-          meta: { title: "Service request categories", roles: CATEGORY_ROLES },
+          meta: { title: "Enquiry categories", roles: CATEGORY_ROLES },
         },
         {
           path: "discipline",
@@ -265,14 +272,14 @@ export const router = createRouter({
           path: "registration-setup",
           name: "registration-setup",
           component: () => import("@/modules/setup/RegistrationSetupView.vue"),
-          meta: { title: "Registration setup", roles: ["Registrar", "System Manager"] },
+          meta: { title: "Registration setup", roles: ["Registrar"] },
         },
         {
           path: "registration-setup/periods/:name",
           name: "registration-period",
           component: () => import("@/modules/setup/PeriodPage.vue"),
           props: true,
-          meta: { title: "Registration setup", roles: ["Registrar", "System Manager"] },
+          meta: { title: "Registration setup", roles: ["Registrar"] },
         },
         {
           path: "teaching",
@@ -374,6 +381,13 @@ export const router = createRouter({
           meta: { title: "Marks", roles: ["Lecturer"] },
         },
         {
+          // back from DPO's payment page (students and applicants)
+          path: "payment-return",
+          name: "payment-return",
+          component: () => import("@/core/payments/PaymentReturnView.vue"),
+          meta: { title: "Payment" },
+        },
+        {
           path: "profile",
           name: "profile",
           component: () => import("@/modules/profile/ProfileView.vue"),
@@ -395,7 +409,7 @@ export const router = createRouter({
           path: "purchase-requests",
           name: "purchase-requests",
           component: () => import("@/modules/procurement/PurchaseRequestsView.vue"),
-          meta: { title: "Purchase requests", roles: ["University Staff", "System Manager"] },
+          meta: { title: "Purchase requests", roles: ["University Staff"] },
         },
         {
           path: "check-in",
@@ -419,13 +433,25 @@ export const router = createRouter({
           path: "approval-matrix",
           name: "approval-matrix",
           component: () => import("@/modules/setup/ApprovalMatrixView.vue"),
-          meta: { title: "Approval matrix", roles: ["System Manager"] },
+          meta: { title: "Approval matrix", roles: ["Registrar"] },
         },
         {
           path: "integrations",
           name: "integrations",
           component: () => import("@/modules/integrations/IntegrationsView.vue"),
           meta: { title: "Integrations", roles: ICT_ROLES },
+        },
+        {
+          path: "access-audit",
+          name: "access-audit",
+          component: () => import("@/modules/audit/AccessAuditView.vue"),
+          meta: { title: "Access audit", roles: AUDIT_ROLES },
+        },
+        {
+          path: "view-as",
+          name: "view-as",
+          component: () => import("@/modules/support/ViewAsView.vue"),
+          meta: { title: "View as", roles: ICT_ROLES },
         },
         {
           path: "curriculum",
@@ -457,33 +483,33 @@ export const router = createRouter({
           path: "calendar",
           name: "calendar",
           component: () => import("@/modules/institution/CalendarView.vue"),
-          meta: { title: "Calendar", roles: ["University Staff", "System Manager", "Student"] },
+          meta: { title: "Calendar", roles: ["University Staff", "Student"] },
         },
         {
           path: "committees",
           name: "committees",
           component: () => import("@/modules/institution/CommitteesView.vue"),
-          meta: { title: "Committees", roles: ["University Staff", "System Manager"] },
+          meta: { title: "Committees", roles: ["University Staff"] },
         },
         {
           path: "committees/:name",
           name: "committee",
           component: () => import("@/modules/institution/CommitteePage.vue"),
           props: true,
-          meta: { title: "Committees", roles: ["University Staff", "System Manager"] },
+          meta: { title: "Committees", roles: ["University Staff"] },
         },
         {
           path: "policies",
           name: "policies",
           component: () => import("@/modules/institution/PoliciesView.vue"),
-          meta: { title: "Policies", roles: ["University Staff", "System Manager", "Student", "Applicant"] },
+          meta: { title: "Policies", roles: ["University Staff", "Student", "Applicant"] },
         },
         {
           path: "policies/:name",
           name: "policy",
           component: () => import("@/modules/institution/PolicyPage.vue"),
           props: true,
-          meta: { title: "Policies", roles: ["University Staff", "System Manager", "Student", "Applicant"] },
+          meta: { title: "Policies", roles: ["University Staff", "Student", "Applicant"] },
         },
         {
           path: "student-payments",
@@ -513,13 +539,19 @@ export const router = createRouter({
           path: "bookings",
           name: "bookings",
           component: () => import("@/modules/facilities/BookingsView.vue"),
-          meta: { title: "Bookings", roles: ["University Staff", "System Manager"] },
+          meta: { title: "Bookings", roles: ["University Staff"] },
         },
         {
           path: "maintenance",
           name: "maintenance",
           component: () => import("@/modules/facilities/MaintenanceView.vue"),
-          meta: { title: "Maintenance", roles: ["University Staff", "Student", "System Manager"] },
+          meta: { title: "Maintenance", roles: ["University Staff", "Student"] },
+        },
+        {
+          path: "returns",
+          name: "returns",
+          component: () => import("@/modules/institution/ReturnsView.vue"),
+          meta: { title: "Returns", roles: RETURN_ROLES },
         },
         {
           path: "sponsors",

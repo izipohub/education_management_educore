@@ -7,8 +7,8 @@ from frappe.utils import flt
 
 from educore.finance import clearance
 
-#: who places and lifts holds
-CLEARANCE_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "System Manager")
+#: who places and lifts Finance's holds
+CLEARANCE_ROLES = clearance.OFFICE_ROLES[clearance.FINANCE]
 
 
 def _require():
@@ -74,7 +74,7 @@ def student(name: str) -> dict:
 			for h in frappe.get_all(
 				"Student Hold",
 				filters={"student": name},
-				fields=["name", "reason", "status", "placed_by", "placed_on", "lifted_by", "lifted_on", "lift_note"],
+				fields=["name", "office", "reason", "status", "placed_by", "placed_on", "lifted_by", "lifted_on", "lift_note"],
 				order_by="creation desc",
 			)
 		],

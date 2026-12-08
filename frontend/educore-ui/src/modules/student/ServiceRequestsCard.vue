@@ -42,7 +42,7 @@ async function send() {
   try {
     const made = await askService(category.value!, details.value.trim(), file.value);
     open.value = false;
-    toast.add({ severity: "success", summary: "Request sent", detail: `${made.office} answers by ${formatDate(made.due_on)}`, life: 4000 });
+    toast.add({ severity: "success", summary: "Enquiry sent", detail: `${made.office} answers by ${formatDate(made.due_on)}`, life: 4000 });
     await router.push({ name: "my-service-request", params: { name: made.name } });
   } catch (e) {
     toast.add({ severity: "error", summary: "Not sent", detail: e instanceof Error ? e.message : String(e), life: 8000 });
@@ -59,8 +59,8 @@ const line = (r: ServiceRequest) =>
 <template>
   <section v-if="categories.length || requests.length" class="block services">
     <div class="head">
-      <h2>Service requests</h2>
-      <EcButton v-if="categories.length" label="Ask for a service" size="sm" @click="start" />
+      <h2>Enquiries</h2>
+      <EcButton v-if="categories.length" label="Make an enquiry" size="sm" @click="start" />
     </div>
     <ul v-if="requests.length" class="history">
       <li v-for="r in requests" :key="r.name">
@@ -76,7 +76,7 @@ const line = (r: ServiceRequest) =>
     <p v-else class="sub">A letter, a card replacement, a change of name: ask the office here and follow its answer.</p>
   </section>
 
-  <EcModal :open="open" title="Ask for a service" size="md" @update:open="(v: boolean) => (open = v)">
+  <EcModal :open="open" title="Make an enquiry" size="md" @update:open="(v: boolean) => (open = v)">
     <div class="form">
       <EcField label="What you need" for="service-category">
         <Select v-model="category" input-id="service-category" :options="categories" option-label="name" option-value="name" placeholder="Choose" aria-label="What you need" fluid />

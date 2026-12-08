@@ -16,7 +16,7 @@ from educore.academics import accreditation as acc
 from educore.registration import rules
 from educore.setup.custom_fields import QUALIFICATION_TYPES
 
-EDIT_ROLES = ("Quality Assurance Officer", "System Manager")
+EDIT_ROLES = ("Quality Assurance Officer",)
 READ_ROLES = (
 	*EDIT_ROLES, "Registrar", "Dean", "Head of Department", "Faculty Officer", "Admissions Officer", "Registry Officer",
 	"Campus Director", "Executive Management",

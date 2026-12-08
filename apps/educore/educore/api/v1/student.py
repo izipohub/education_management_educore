@@ -35,6 +35,7 @@ def _enrolments(student: str) -> list[dict]:
 			"campus",
 			"educore_mode_of_study as mode_of_study",
 			"academic_year",
+			"educore_year_of_study as year_of_study",
 			"enrollment_date",
 		],
 		order_by="enrollment_date desc",
@@ -127,8 +128,14 @@ def _fee_statement(student: str) -> dict:
 		# paid and not yet set against an invoice: counts towards the next year's deposit
 		"in_advance": _in_advance(student),
 		# how to pay: EFT into the university's account, the student number as the reference
-		"how_to_pay": {"bank": _bank_details(), "reference": student},
+		"how_to_pay": {"bank": _bank_details(), "reference": student, "online": _online()},
 	}
+
+
+def _online() -> bool:
+	from educore.finance import online_payments
+
+	return online_payments.enabled()
 
 
 def _in_advance(student: str) -> float:
@@ -211,4 +218,7 @@ def _attendance(student: str) -> list[dict]:
 def _holds(student: str) -> list[dict]:
 	from educore.finance.clearance import active_holds
 
-	return [{"reason": h.reason, "placed_on": str(h.placed_on)} for h in active_holds(student)]
+	return [
+		{"name": h.name, "office": h.office, "reason": h.reason, "placed_on": str(h.placed_on), "placed_by": frappe.db.get_value("User", h.placed_by, "full_name")}
+		for h in active_holds(student)
+	]

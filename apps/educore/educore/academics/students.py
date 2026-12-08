@@ -190,6 +190,11 @@ def validate_enrollment(doc, method=None):
 	doc.campus = offering.campus
 	doc.educore_mode_of_study = offering.mode_of_study
 	doc.department = offering.department
+	if not doc.get("educore_year_of_study") and doc.student and doc.academic_year:
+		# the first year on admission; registration sets it for the years after (educore.registration.rules)
+		from educore.registration.rules import year_of_study
+
+		doc.educore_year_of_study = year_of_study(doc.student, doc.academic_year)
 
 
 def on_enrollment_submit(doc, method=None):

@@ -10,7 +10,7 @@ from frappe.utils import cint, flt, getdate
 
 from educore.registration import rules
 
-SETUP_ROLES = ("Registrar", "System Manager")
+SETUP_ROLES = ("Registrar",)
 SETTINGS_FIELDS = ("max_outstanding", "deposit_type", "deposit_value", "max_credits", "approval_needed", "notify_students")
 DEPOSIT_TYPES = ("None", "Amount", "Percent of the year's fees")
 #: shown on the Registrar's screen, set by Finance

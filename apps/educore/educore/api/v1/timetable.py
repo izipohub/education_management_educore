@@ -9,9 +9,9 @@ from educore.academics import timetable
 from educore.access.scope import campuses
 
 #: who sets the timetable
-EDIT_ROLES = ("Timetable Officer", "System Manager")
+EDIT_ROLES = ("Timetable Officer",)
 #: who keeps the rooms
-ROOM_ROLES = ("Timetable Officer", "Facilities Manager", "System Manager")
+ROOM_ROLES = ("Timetable Officer", "Facilities Manager")
 READ_ROLES = (
 	*EDIT_ROLES, "Facilities Manager", "Head of Department", "Dean", "Faculty Officer", "Registrar", "Registry Officer",
 	"Campus Director", "Examinations Officer", "Executive Management",

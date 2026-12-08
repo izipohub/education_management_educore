@@ -15,19 +15,22 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
-import { type ReceivedPayment, type WaitingDeposit, assignDeposit, findPayingSponsors, findStudents, listStudentPayments, matchStudentPayments } from "./api";
+import StatusTag from "@/core/ui/StatusTag.vue";
+import { type OnlinePayment, type ReceivedPayment, type WaitingDeposit, assignDeposit, findPayingSponsors, findStudents, listStudentPayments, matchStudentPayments } from "./api";
 
 /**
  * Student fees received from the bank statement (matched by student number), and deposits waiting to be
- * assigned to a student because no student number could be read from them.
+ * assigned to a student because no student number could be read from them; and payments made online through DPO.
  */
 const toast = useToast();
-type View = "received" | "waiting";
+type View = "received" | "waiting" | "online";
 const view = ref<View>("received");
 const search = ref("");
 const received = ref<ReceivedPayment[]>([]);
 const waiting = ref<WaitingDeposit[]>([]);
 const waitingCount = ref(0);
+const online = ref<OnlinePayment[]>([]);
+const onlineNotes = ref(0);
 const loading = ref(false);
 const error = ref("");
 
@@ -38,6 +41,11 @@ async function load() {
     if (view.value === "received") {
       const page = await listStudentPayments<ReceivedPayment>("received", search.value.trim() || undefined);
       received.value = page.rows;
+      waitingCount.value = page.counts.waiting;
+      onlineNotes.value = page.counts.online_notes;
+    } else if (view.value === "online") {
+      const page = await listStudentPayments<OnlinePayment>("online", search.value.trim() || undefined);
+      online.value = page.rows;
       waitingCount.value = page.counts.waiting;
     } else {
       const page = await listStudentPayments<WaitingDeposit>("waiting", search.value.trim() || undefined);
@@ -61,9 +69,18 @@ watch(search, () => {
 const tabs = computed(() => [
   { label: "Received", value: "received" as View },
   { label: "To assign", value: "waiting" as View, count: waitingCount.value },
+  { label: "Paid online", value: "online" as View, count: onlineNotes.value || undefined },
 ]);
 const columns = computed<Column[]>(() =>
-  view.value === "received"
+  view.value === "online"
+    ? [
+        { key: "payer_name", label: "Paid by" },
+        { key: "creation", label: "Started" },
+        { key: "amount", label: "Amount", align: "right" },
+        { key: "status", label: "Status" },
+        { key: "note", label: "For Finance", wide: true },
+      ]
+    : view.value === "received"
     ? [
         { key: "student_name", label: "Student" },
         { key: "posting_date", label: "Date" },
@@ -78,7 +95,8 @@ const columns = computed<Column[]>(() =>
         { key: "action", label: "", align: "right" },
       ],
 );
-const rows = computed(() => ((view.value === "received" ? received.value : waiting.value) as unknown) as Record<string, unknown>[]);
+const rows = computed(() => ((view.value === "received" ? received.value : view.value === "online" ? online.value : waiting.value) as unknown) as Record<string, unknown>[]);
+const onl = (r: Record<string, unknown>) => r as unknown as OnlinePayment;
 const rec = (r: Record<string, unknown>) => r as unknown as ReceivedPayment;
 const wait = (r: Record<string, unknown>) => r as unknown as WaitingDeposit;
 
@@ -146,11 +164,11 @@ async function confirmAssign() {
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
 
-    <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" :noun="view === 'received' ? 'payments' : 'deposits'" :empty-title="view === 'received' ? 'No student payments yet' : 'Nothing to assign'">
+    <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" :noun="view === 'waiting' ? 'deposits' : 'payments'" :empty-title="view === 'received' ? 'No student payments yet' : view === 'online' ? 'Nothing paid online yet' : 'Nothing to assign'">
       <template #toolbar>
         <IconField class="search">
           <InputIcon><Search :size="15" /></InputIcon>
-          <InputText v-model="search" :placeholder="view === 'received' ? 'Student or reference' : 'Text on the bank line'" aria-label="Search" fluid size="small" />
+          <InputText v-model="search" :placeholder="view === 'waiting' ? 'Text on the bank line' : 'Student or reference'" aria-label="Search" fluid size="small" />
         </IconField>
       </template>
 
@@ -166,6 +184,13 @@ async function confirmAssign() {
         <span class="who">{{ wait(r).description || wait(r).reference_number || wait(r).name }}</span>
         <span v-if="wait(r).numbers_found.length" class="sub">{{ wait(r).numbers_found.join(", ") }}: not a student number on record</span>
       </template>
+      <template #cell-payer_name="{ row: r }">
+        <span class="who">{{ onl(r).payer_name }}</span>
+        <span class="sub">{{ onl(r).purpose }} · {{ onl(r).student || onl(r).applicant }} · {{ onl(r).name }}<template v-if="onl(r).test_mode"> · test</template></span>
+      </template>
+      <template #cell-creation="{ row: r }"><span class="ec-nowrap">{{ formatDate(onl(r).creation) }}</span></template>
+      <template #cell-status="{ row: r }"><StatusTag kind="payment" :value="onl(r).status" /></template>
+      <template #cell-note="{ row: r }"><span class="sub">{{ onl(r).note }}</span></template>
       <template #cell-date="{ row: r }"><span class="ec-nowrap">{{ formatDate(wait(r).date) }}</span></template>
       <template #cell-amount="{ row: r }"><span class="ec-nowrap">{{ formatMoney(wait(r).amount) }}</span></template>
       <template #cell-action="{ row: r }">

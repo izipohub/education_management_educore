@@ -16,8 +16,7 @@ export const CURRICULUM_ROLES = [
   "Registry Officer",
   "Campus Director",
   "Executive Management",
-  "System Manager",
-];
+  ];
 
 export interface ProgrammeRow {
   name: string;

@@ -1,7 +1,8 @@
 """Student records, for the registry: the list of students and one student's record.
 
 Reads go through frappe.get_list and the student's own read permission, so campus and faculty User Permissions
-apply: a Windhoek registry officer sees Windhoek's students only. Nothing here writes.
+apply: a Windhoek registry officer sees Windhoek's students only. The only writes are holds: the Registry and Student
+Affairs place and lift their own (educore.finance.clearance).
 """
 
 import frappe
@@ -27,8 +28,41 @@ RECORD_ROLES = (
 	"Financial Aid Officer",
 	# contact details and support needs of students in residence
 	"Accommodation Officer",
-	"System Manager",
-)
+	)
+
+
+#: what each part of the record needs; everyone in RECORD_ROLES sees who the student is, their registration, their
+#: contact details and next of kin, holds and history. A part someone may not see is not sent at all.
+PARTS = {
+	"results": (
+		"Registrar", "Registry Officer", "Faculty Officer", "Dean", "Head of Department", "Campus Director",
+		"Executive Management", "Examinations Officer", "Student Affairs Officer", "Financial Aid Officer",
+	),
+	"attendance": (
+		"Registrar", "Registry Officer", "Faculty Officer", "Dean", "Head of Department", "Campus Director",
+		"Executive Management", "Examinations Officer", "Student Affairs Officer",
+	),
+	"fees": ("Registrar", "Registry Officer", "Faculty Officer", "Campus Director", "Executive Management", "Financial Aid Officer"),
+	"requests": ("Registrar", "Registry Officer", "Faculty Officer", "Dean", "Student Affairs Officer"),
+	"discipline": ("Registrar", "Dean", "Student Affairs Officer"),
+	# identity numbers, nationality, language, the application's documents
+	"particulars": ("Registrar", "Registry Officer", "Faculty Officer", "Student Affairs Officer", "Financial Aid Officer"),
+	"documents": ("Registrar", "Registry Officer", "Faculty Officer"),
+	"support": ("Registrar", "Registry Officer", "Student Affairs Officer", "Accommodation Officer"),
+}
+
+
+#: who keeps the student's official photo (the one on the student card)
+PHOTO_ROLES = ("Registrar", "Registry Officer")
+PHOTO_TYPES, PHOTO_MB = (".jpg", ".jpeg", ".png"), 2
+
+#: particulars everyone who opens the record sees
+CONTACT_FIELDS = ("educore_title", "educore_postal_address", "educore_alternative_phone")
+
+
+def parts_seen(user: str | None = None) -> set[str]:
+	roles = set(frappe.get_roles(user))
+	return {part for part, holders in PARTS.items() if roles & set(holders)}
 
 
 def _require_records_role():
@@ -128,35 +162,52 @@ def student(name: str) -> dict:
 			"credits": sum(c["credits"] for c in courses),
 		})
 
-	sponsored = [
-		{**s, "cover": _cover(s)}
-		for s in frappe.get_all(
-			"Sponsorship",
-			filters={"student": name, "status": ("!=", "Withdrawn")},
-			fields=["sponsor_name", "academic_year", "cover_type", "cover_value", "amount", "status", "sponsor_reference"],
-			order_by="academic_year desc",
+	sees = parts_seen()
+	invoices = (
+		frappe.get_all(
+			"Sales Invoice",
+			filters={"student": name, "docstatus": 1},
+			fields=["name", "posting_date", "grand_total", "outstanding_amount", "status"],
+			order_by="posting_date desc",
 		)
-	]
-	invoices = frappe.get_all(
-		"Sales Invoice",
-		filters={"student": name, "docstatus": 1},
-		fields=["name", "posting_date", "grand_total", "outstanding_amount", "status"],
-		order_by="posting_date desc",
+		if "fees" in sees
+		else []
 	)
-	documents = []
-	if doc.student_applicant:
-		documents = [
-			{"document_type": d.document_type, "status": d.status, "file_url": d.file}
-			for d in frappe.get_doc("Student Applicant", doc.student_applicant).get("educore_documents") or []
-		]
+	owing = flt(sum(max(flt(i.outstanding_amount), 0) for i in invoices), 2)
+	results = _results(name) if "results" in sees else None
+	attendance = _attendance(name) if "attendance" in sees else None
+	particulars = {
+		field: str(doc.get(field)) if field == "educore_passport_expiry" and doc.get(field) else doc.get(field)
+		for field in PERSONAL_FIELDS
+		if field.startswith("educore_")
+	}
+	if "particulars" not in sees:
+		# how to reach them and their next of kin, which everyone who opens the record may need
+		particulars = {k: v for k, v in particulars.items() if k in CONTACT_FIELDS or k.startswith("educore_kin_") or k.startswith("educore_fee_payer")}
+	if "fees" not in sees:
+		particulars = {k: v for k, v in particulars.items() if not k.startswith("educore_fee_payer")}
+	if "support" not in sees:
+		particulars = {k: v for k, v in particulars.items() if k not in ("educore_disability", "educore_support_needs")}
+	else:
+		particulars.update({k: doc.get(k) for k in ("educore_disability", "educore_support_needs")})
 	guardians = []
 	for row in doc.guardians:
 		g = frappe.db.get_value("Guardian", row.guardian, ["mobile_number", "email_address", "work_address"], as_dict=True) or {}
 		guardians.append({"name": row.guardian_name, "relation": row.relation, "phone": g.get("mobile_number"), "email": g.get("email_address"), "address": g.get("work_address")})
+	holds = _holds(name)
+	cases = _cases(name) if "discipline" in sees else None
+	studies = {
+		"left_on": str(doc.educore_left_on) if doc.get("educore_left_on") else None,
+		"interrupted_until": doc.get("educore_interrupted_until"),
+		"note": doc.get("educore_left_reason"),
+	}
 
 	return {
 		"name": doc.name,
 		"student_name": doc.student_name,
+		# the official photo the Registry keeps, else the one the student gave their profile
+		"photo": doc.get("image") or (frappe.db.get_value("User", doc.user, "user_image") if doc.user else None),
+		"may_set_photo": bool(set(frappe.get_roles()) & set(PHOTO_ROLES)),
 		"enabled": bool(doc.enabled),
 		"campus": doc.get("campus"),
 		"joining_date": str(doc.joining_date) if doc.joining_date else None,
@@ -164,11 +215,11 @@ def student(name: str) -> dict:
 		"login": doc.user,
 		"standing": doc.get("educore_academic_standing"),
 		"standing_note": doc.get("educore_standing_note"),
-		"studies": {
-			"left_on": str(doc.educore_left_on) if doc.get("educore_left_on") else None,
-			"interrupted_until": doc.get("educore_interrupted_until"),
-			"note": doc.get("educore_left_reason"),
-		},
+		# the parts of the record this person sees (PARTS); the others are not sent
+		"sees": sorted(sees),
+		"snapshot": _snapshot(enrolments, results, attendance, owing if "fees" in sees else None),
+		"alerts": _alerts(holds, studies, cases, attendance, results),
+		"studies": studies,
 		"completion": {
 			"on": str(doc.educore_completed_on),
 			"programme": doc.get("educore_completed_programme"),
@@ -179,29 +230,148 @@ def student(name: str) -> dict:
 		"personal": {
 			"email": doc.student_email_id,
 			"mobile": doc.student_mobile_number,
-			"date_of_birth": str(doc.date_of_birth) if doc.date_of_birth else None,
+			"date_of_birth": str(doc.date_of_birth) if doc.date_of_birth and "particulars" in sees else None,
 			"gender": doc.gender,
-			"nationality": doc.nationality,
+			"nationality": doc.nationality if "particulars" in sees else None,
 			"address": doc.address_line_1,
 			"city": doc.city,
 		},
-		"particulars": {
-			field: str(doc.get(field)) if field == "educore_passport_expiry" and doc.get(field) else doc.get(field)
-			for field in PERSONAL_FIELDS
-			if field.startswith("educore_")
-		},
+		"particulars": particulars,
 		"guardians": guardians,
-		"sponsors": sponsored,
-		# Finance's holds, read only here (educore.finance.clearance)
-		"holds": _holds(name),
-		# what happened to their studies and when (educore.academics.history)
-		"history": history.of_student(name),
+		"sponsors": [
+			{**s, "cover": _cover(s)}
+			for s in frappe.get_all(
+				"Sponsorship",
+				filters={"student": name, "status": ("!=", "Withdrawn")},
+				fields=["sponsor_name", "academic_year", "cover_type", "cover_value", "amount", "status", "sponsor_reference"],
+				order_by="academic_year desc",
+			)
+		]
+		if "fees" in sees
+		else [],
+		# every office's active holds; this person places and lifts their own office's (educore.finance.clearance)
+		"holds": holds,
+		"hold_office": _hold_office(),
+		# what happened to their studies and when (educore.academics.history); disciplinary events only for those
+		# who see discipline
+		"history": [e for e in history.of_student(name) if e.get("about") != "discipline" or cases is not None],
 		"enrolments": enrolments,
+		"results": results,
+		"attendance": attendance,
+		"requests": _requests(name) if "requests" in sees else None,
+		"cases": cases,
 		"invoices": invoices,
 		# what is owed (a credit is not a negative debt: it counts towards the next deposit)
-		"owing": flt(sum(max(flt(i.outstanding_amount), 0) for i in invoices), 2),
-		"documents": documents,
+		"owing": owing,
+		"documents": _documents(doc) if "documents" in sees else [],
 	}
+
+
+def _documents(doc) -> list[dict]:
+	if not doc.student_applicant:
+		return []
+	return [
+		{"document_type": d.document_type, "status": d.status, "file_url": d.file}
+		for d in frappe.get_doc("Student Applicant", doc.student_applicant).get("educore_documents") or []
+	]
+
+
+def _results(student: str) -> list[dict]:
+	from educore.academics import results
+
+	return results.published_of(student)
+
+
+def _attendance(student: str) -> list[dict]:
+	from educore.academics import attendance
+
+	return attendance.of_student(student)
+
+
+def _snapshot(enrolments: list, results: list | None, attendance: list | None, owing: float | None) -> dict:
+	"""Where the student stands, at a glance: each figure only from parts this person sees"""
+	from educore.academics.results import PASS
+
+	current = next((e for e in enrolments if e["status"] == "Registered"), enrolments[0] if enrolments else None)
+	out: dict = {
+		"year_of_study": current.get("year_of_study") if current else None,
+		"academic_year": current.get("academic_year") if current else None,
+		"program": current.get("program") if current else None,
+		"registered": bool(current and current["status"] == "Registered"),
+		"credits_needed": flt(frappe.db.get_value("Program", current["program"], "educore_credits")) if current else None,
+	}
+	if results is not None:
+		out["credits_earned"] = sum(flt(r.credits) for r in results if r.result == PASS)
+		latest = results[0].academic_year if results else None
+		year = [r for r in results if r.academic_year == latest]
+		marks = [flt(r.final_mark) for r in year if r.final_mark is not None]
+		out["results"] = {
+			"academic_year": latest,
+			"passed": sum(1 for r in year if r.result == PASS),
+			"courses": len(year),
+			"average": round(sum(marks) / len(marks), 1) if marks else None,
+		}
+	if attendance is not None:
+		rates = [a["rate"] for a in attendance if a.get("rate") is not None]
+		out["attendance"] = {"average": round(sum(rates) / len(rates)) if rates else None, "below": sum(1 for a in attendance if a.get("below"))}
+	if owing is not None:
+		out["owing"] = owing
+	return out
+
+
+def _alerts(holds: list, studies: dict, cases: list | None, attendance: list | None, results: list | None) -> list[str]:
+	"""What someone opening the record should know first, in plain words"""
+	from educore.academics.results import SUPPLEMENTARY
+
+	alerts = [_("{0} hold: {1}").format(_(h["office"]), h["reason"]) for h in holds]
+	if studies.get("interrupted_until"):
+		alerts.append(_("Studies interrupted; re-registration due for {0}").format(studies["interrupted_until"]))
+	if cases:
+		open_cases = [c for c in cases if c["open"]]
+		if open_cases:
+			alerts.append(_("Open disciplinary case ({0})").format(_(open_cases[0]["status"]).lower()))
+	if attendance:
+		below = [a["code"] or a["course"] for a in attendance if a.get("below")]
+		if below:
+			alerts.append(_("Attendance below the required minimum: {0}").format(", ".join(below)))
+	if results:
+		supp = [r.code or r.course for r in results if r.academic_year == results[0].academic_year and r.result == SUPPLEMENTARY]
+		if supp:
+			alerts.append(_("Supplementary examination due: {0}").format(", ".join(supp)))
+	return alerts
+
+
+def _requests(student: str) -> list[dict]:
+	"""Everything the student asked for: enquiries, changes to studies, transcripts; newest first"""
+	rows = []
+	for r in frappe.get_all(
+		"Service Request", filters={"student": student}, fields=["name", "category", "status", "submitted_on", "due_on"], order_by="creation desc", limit=50
+	):
+		rows.append({"kind": _("Enquiry"), "name": r.name, "what": r.category, "status": r.status, "on": str(r.submitted_on or ""), "route": "service-request"})
+	for r in frappe.get_all(
+		"Studies Request", filters={"student": student}, fields=["name", "request_type", "status", "submitted_on"], order_by="creation desc", limit=50
+	):
+		rows.append({"kind": _("Change to studies"), "name": r.name, "what": _(r.request_type), "status": r.status, "on": str(r.submitted_on or ""), "route": None})
+	for r in frappe.get_all(
+		"Transcript Request", filters={"student": student}, fields=["name", "delivery", "status", "requested_on"], order_by="creation desc", limit=50
+	):
+		rows.append({"kind": _("Transcript"), "name": r.name, "what": _(r.delivery), "status": r.status, "on": str(r.requested_on or ""), "route": None})
+	return sorted(rows, key=lambda r: r["on"], reverse=True)
+
+
+def _cases(student: str) -> list[dict]:
+	from educore.academics import discipline
+
+	closed = (discipline.CLOSED, discipline.DISMISSED)
+	return [
+		{"name": c.name, "status": c.status, "level": c.level, "reported_on": str(c.reported_on or ""), "charge": c.charge, "open": c.status not in closed}
+		for c in frappe.get_all(
+			"Disciplinary Case",
+			filters={"student": student},
+			fields=["name", "status", "level", "reported_on", "charge"],
+			order_by="creation desc",
+		)
+	]
 
 
 def _cover(row) -> str:
@@ -213,4 +383,77 @@ def _cover(row) -> str:
 def _holds(student: str) -> list[dict]:
 	from educore.finance.clearance import active_holds
 
-	return [{"reason": h.reason, "placed_on": str(h.placed_on)} for h in active_holds(student)]
+	return [
+		{"name": h.name, "office": h.office, "reason": h.reason, "placed_on": str(h.placed_on), "placed_by": frappe.db.get_value("User", h.placed_by, "full_name")}
+		for h in active_holds(student)
+	]
+
+
+def _hold_office() -> str | None:
+	"""The office whose holds this person places from the student record (Finance places theirs from clearance)"""
+	from educore.finance import clearance
+
+	office = clearance.office_of()
+	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS) else None
+
+
+def _may_hold(student: str) -> str:
+	_require_records_role()
+	frappe.get_doc("Student", student).check_permission("read")  # campus and faculty scope
+	office = _hold_office()
+	if not office:
+		frappe.throw(_("Holds on a student record are placed by the Registry and Student Affairs"), frappe.PermissionError)
+	return office
+
+
+@frappe.whitelist(methods=["POST"])
+def place_hold(student_id: str, reason: str) -> dict:
+	"""A hold by this person's office: registration, transcripts and graduation wait until it is lifted"""
+	from educore.finance import clearance
+
+	clearance.place(student_id, reason, _may_hold(student_id))
+	return student(student_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def lift_hold(hold: str, note: str) -> dict:
+	from educore.finance import clearance
+
+	student_id = frappe.db.get_value("Student Hold", hold, "student")
+	if not student_id:
+		frappe.throw(_("Unknown hold {0}").format(hold))
+	clearance.lift(hold, note, _may_hold(student_id))
+	return student(student_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_photo(student_id: str) -> dict:
+	"""The student's official photo (multipart, as "file"): JPG or PNG, at most 2 MB; kept private to those who
+	may open the student's record"""
+	import os
+
+	if not set(frappe.get_roles()) & set(PHOTO_ROLES):
+		frappe.throw(_("The student photograph is maintained by the Registry"), frappe.PermissionError)
+	frappe.get_doc("Student", student_id).check_permission("read")  # campus scope
+	upload = frappe.request.files.get("file") if frappe.request and frappe.request.files else None
+	if not upload or not upload.filename:
+		frappe.throw(_("Select a photograph"))
+	ext = os.path.splitext(upload.filename)[1].lower()
+	if ext not in PHOTO_TYPES:
+		frappe.throw(_("The photograph must be a JPG or PNG file"))
+	content = upload.stream.read()
+	if not content or len(content) > PHOTO_MB * 1024 * 1024:
+		frappe.throw(_("The photograph must be smaller than {0} MB").format(PHOTO_MB))
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"student-{student_id}-{frappe.generate_hash(length=6)}{ext}",
+			"attached_to_doctype": "Student",
+			"attached_to_name": student_id,
+			"attached_to_field": "image",
+			"is_private": 1,
+			"content": content,
+		}
+	).insert(ignore_permissions=True)
+	frappe.db.set_value("Student", student_id, "image", file.file_url)
+	return student(student_id)

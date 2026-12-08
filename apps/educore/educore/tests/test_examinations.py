@@ -31,7 +31,7 @@ class TestExaminations(IntegrationTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		# emails to students are captured, not queued
 		self.sent = []
-		patcher = patch.object(notify, "_deliver", lambda recipient, subject, body, doc: self.sent.append((recipient, subject)))
+		patcher = patch.object(notify, "_deliver", lambda recipient, subject, body, doc, formal=False: self.sent.append((recipient, subject)))
 		patcher.start()
 		self.addCleanup(patcher.stop)
 		frappe.db.set_single_value("Registration Settings", "notify_students", 1)

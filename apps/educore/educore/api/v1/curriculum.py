@@ -31,15 +31,14 @@ CURRICULUM_ROLES = (
 	"Registry Officer",
 	"Campus Director",
 	"Executive Management",
-	"System Manager",
-)
+	)
 #: who lays it out: the academic side, each in their own faculty (the Registrar reads it, does not change it)
-EDIT_ROLES = ("Faculty Officer", "Head of Department", "Dean", "System Manager")
+EDIT_ROLES = ("Faculty Officer", "Head of Department", "Dean")
 #: who approves a new version (never their own draft) and who records the approving body's (Senate's)
 #: resolution: the approval matrix's "curriculum_version" and "curriculum_senate" (educore.access.approvals;
 #: the Dean of the faculty and the Registrar by default)
 #: who puts one student on a newer version and sets how a version is approved: the Registrar
-MOVE_ROLES = ("Registrar", "System Manager")
+MOVE_ROLES = ("Registrar",)
 SEMESTERS = ("Semester 1", "Semester 2", "Year")
 
 

@@ -13,7 +13,7 @@ async function signIn(page: Page, login: string) {
 
 test("a lecturer sees their modules, and a module's students on its page", async ({ page }) => {
   await signIn(page, "lecturer.accf.kmp");
-  await page.getByRole("link", { name: "My modules" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My modules" }).click();
   // Anna and Petrus are in several of these modules: each is counted once
   await expect(page.getByText("3 modules · 2 students")).toBeVisible();
   await expect(page.getByText("Anna Beukes")).toHaveCount(0); // the class lists are on each module's page
@@ -28,12 +28,12 @@ test("a lecturer sees their modules, and a module's students on its page", async
 
 test("a head of department who lectures sees the colleague on the same course", async ({ page }) => {
   await signIn(page, "hod-lecturer.comp");
-  await page.getByRole("link", { name: "My modules" }).click();
-  await expect(page.getByText(/with Lecturer COMP Windhoek/).first()).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My modules" }).click();
+  await expect(page.getByText(/with Tuhafeni Nghaamwa/).first()).toBeVisible();
 });
 
 test("a lecturer without an HR staff record is on record already, with no classes yet", async ({ page }) => {
   await signIn(page, "lecturer");
-  await page.getByRole("link", { name: "My modules" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My modules" }).click();
   await expect(page.getByText(/You are not assigned to any module/)).toBeVisible();
 });

@@ -7,7 +7,7 @@ import { openRow, record, signIn, tableRow } from "./support";
 
 test("the registrar reads a programme's curriculum by year and semester", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Curriculum" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Curriculum" }).click();
   await expect(page.getByRole("heading", { name: "Curriculum", exact: true })).toBeVisible();
   await openRow(page, "Bachelor of Computer Science");
   await expect(page.getByRole("heading", { name: "Version 1, earlier intakes" })).toBeVisible();
@@ -23,7 +23,7 @@ test("the registrar reads a programme's curriculum by year and semester", async 
 
 test("the faculty officer sees the version waiting for the Dean", async ({ page }) => {
   await signIn(page, "faculty-officer.fst.osh");
-  await page.getByRole("link", { name: "Curriculum" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Curriculum" }).click();
   await expect(tableRow(page, "Bachelor of Computer Science").getByText("To approve")).toBeVisible();
   await openRow(page, "Bachelor of Computer Science");
   await expect(page.getByRole("heading", { name: "Version 1, earlier intakes" })).toBeVisible();
@@ -59,15 +59,15 @@ test("the Dean recommends or returns a new version from their home", async ({ pa
 
 test("a student's record shows the curriculum version they follow", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.goto("/students/EDU-STU-2026-00001");
-  const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Curriculum", exact: true }) });
+  await page.goto("/students/EDU-STU-2026-00001?tab=academic");
+  const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Curriculum version", exact: true }) });
   await expect(panel.getByRole("link", { name: "Version 1, earlier intakes" })).toBeVisible();
   await expect(panel.getByText("2026", { exact: true })).toBeVisible();
 });
 
 test("the registrar keeps how a new version is approved", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Curriculum" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Curriculum" }).click();
   await page.getByRole("button", { name: "Rules" }).click();
   const dialog = page.getByRole("dialog", { name: "Curriculum rules" });
   await expect(dialog.getByRole("checkbox", { name: /approving body's resolution/ })).toBeChecked();
@@ -78,12 +78,12 @@ test("the registrar keeps how a new version is approved", async ({ page }) => {
 
 test("the faculty keeps no curriculum rules", async ({ page }) => {
   await signIn(page, "faculty-officer.fst.osh");
-  await page.getByRole("link", { name: "Curriculum" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Curriculum" }).click();
   await expect(page.getByRole("heading", { name: "Curriculum", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rules" })).toHaveCount(0);
 });
 
 test("lecturers have no curriculum screen", async ({ page }) => {
   await signIn(page, "lecturer.comp.whk");
-  await expect(page.getByRole("link", { name: "Curriculum" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Curriculum" })).toHaveCount(0);
 });

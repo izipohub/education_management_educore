@@ -3,16 +3,16 @@ import { record, signIn, tableRow } from "./support";
 
 test("the head of department sees the department's lecturers and what their setup needs", async ({ page }) => {
   await signIn(page, "head-of-department.accf");
-  await page.getByRole("link", { name: "Academic staff", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Academic staff", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Academic staff", exact: true })).toBeVisible();
-  await expect(tableRow(page, "Lecturer ACCF Keetmanshoop")).toContainText("Ready");
-  await expect(tableRow(page, "Lecturer COMP Windhoek")).toHaveCount(0); // another faculty
+  await expect(tableRow(page, "Jan Fredriksen")).toContainText("Ready");
+  await expect(tableRow(page, "Tuhafeni Nghaamwa")).toHaveCount(0); // another faculty
   await page.getByRole("tab", { name: /^Incomplete/ }).click();
-  await expect(tableRow(page, "Lecturer ACCF Windhoek and Oshakati")).toContainText("HR staff record missing");
+  await expect(tableRow(page, "Theophilus Erastus")).toContainText("HR staff record missing");
   await page.screenshot({ path: "e2e/results/academic-staff.png", fullPage: true });
 
-  await tableRow(page, "Lecturer ACCF Windhoek and Oshakati").getByRole("link", { name: "Lecturer ACCF Windhoek and Oshakati" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Lecturer ACCF Windhoek and Oshakati" })).toBeVisible();
+  await tableRow(page, "Theophilus Erastus").getByRole("link", { name: "Theophilus Erastus" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Theophilus Erastus" })).toBeVisible();
   await expect(record(page).getByText("HR staff record to be linked by HR").filter({ visible: true })).toBeVisible();
   await expect(record(page).getByText("Windhoek Campus, Oshakati Campus")).toBeVisible();
   await expect(page.getByRole("button", { name: "Link staff record" })).toHaveCount(0); // HR's
@@ -24,13 +24,13 @@ test("the head of department sees the department's lecturers and what their setu
 
 test("HR links staff records; the lecturer's classes are listed", async ({ page }) => {
   await signIn(page, "hr-manager");
-  await page.getByRole("link", { name: "Academic staff", exact: true }).click();
-  await tableRow(page, "Lecturer ACCF Keetmanshoop").getByRole("link", { name: "Lecturer ACCF Keetmanshoop" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Academic staff", exact: true }).click();
+  await tableRow(page, "Jan Fredriksen").getByRole("link", { name: "Jan Fredriksen" }).click();
   const classes = record(page).locator("section").filter({ has: page.getByRole("heading", { name: "Classes" }) });
   await expect(classes.getByText("ACC1511")).toBeVisible();
-  await page.getByRole("link", { name: "Academic staff" }).first().click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Academic staff" }).first().click();
   await page.getByRole("tab", { name: /^Incomplete/ }).click();
-  await tableRow(page, "Lecturer MGMT Windhoek").getByRole("link", { name: "Lecturer MGMT Windhoek" }).click();
+  await tableRow(page, "Kandali Mwiya").getByRole("link", { name: "Kandali Mwiya" }).click();
   await expect(page.getByRole("button", { name: "Link staff record" })).toBeVisible();
 });
 
@@ -41,12 +41,12 @@ test("the head of department sees each lecturer's workload in a semester; the Re
   await expect(page.getByText("6 to 16 h a week")).toBeVisible();
   await expect(page.getByRole("button", { name: "Change" })).toHaveCount(0); // the Registrar's
   // one module of four hours a week, and a three-hour paper invigilated
-  await expect(tableRow(page, "Lecturer ACCF Keetmanshoop")).toContainText(/4 h.*3 h.*Light/);
-  await expect(tableRow(page, "Lecturer ACCF Windhoek and Oshakati")).toContainText("Not allocated");
-  await expect(tableRow(page, "Lecturer COMP Windhoek")).toHaveCount(0); // another faculty
+  await expect(tableRow(page, "Jan Fredriksen")).toContainText(/4 h.*3 h.*Light/);
+  await expect(tableRow(page, "Theophilus Erastus")).toContainText("Not allocated");
+  await expect(tableRow(page, "Tuhafeni Nghaamwa")).toHaveCount(0); // another faculty
   await page.screenshot({ path: "e2e/results/workload.png", fullPage: true });
 
-  await tableRow(page, "Lecturer ACCF Keetmanshoop").getByRole("link", { name: "Lecturer ACCF Keetmanshoop" }).click();
+  await tableRow(page, "Jan Fredriksen").getByRole("link", { name: "Jan Fredriksen" }).click();
   await expect(record(page).getByRole("heading", { name: "Workload" })).toBeVisible();
   await expect(record(page).getByText("Hours a week").first()).toBeVisible();
   await page.screenshot({ path: "e2e/results/lecturer-workload.png", fullPage: true });

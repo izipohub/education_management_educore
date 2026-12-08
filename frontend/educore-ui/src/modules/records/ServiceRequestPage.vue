@@ -74,7 +74,7 @@ async function confirmClose() {
 
 <template>
   <RecordPage
-    :back="{ to: { name: 'service-requests', query: route.query }, label: 'Service requests' }"
+    :back="{ to: { name: 'service-requests', query: route.query }, label: 'Student enquiries' }"
     :title="request?.category"
     :subtitle="subtitle"
     :error="error"
@@ -88,13 +88,13 @@ async function confirmClose() {
     </template>
 
     <template v-if="request">
-      <EcPanel title="The request">
+      <EcPanel title="The enquiry">
         <p class="details">{{ request.details }}</p>
         <a v-if="request.attachment" :href="documentUrl(request.name)" class="doc" target="_blank" rel="noopener"><Paperclip :size="13" /> The student's document</a>
         <p v-if="request.outcome_note" class="outcome"><strong>{{ request.status }}:</strong> {{ request.outcome_note }}</p>
       </EcPanel>
       <EcPanel title="Messages" note="The student sees your office's name">
-        <ServiceThread :request="request" :can-reply="open" :send="send" placeholder="Write to the student (they are emailed)" />
+        <ServiceThread :request="request" :can-reply="open" :send="send" placeholder="Write to the student (they are emailed)" office />
       </EcPanel>
     </template>
 
@@ -110,7 +110,7 @@ async function confirmClose() {
     </template>
   </RecordPage>
 
-  <EcModal :open="closing !== null" :title="closing === 'resolve' ? 'Resolve the request' : 'Decline the request'" @update:open="(v: boolean) => !v && (closing = null)">
+  <EcModal :open="closing !== null" :title="closing === 'resolve' ? 'Resolve the enquiry' : 'Decline the enquiry'" @update:open="(v: boolean) => !v && (closing = null)">
     <EcField :label="closing === 'resolve' ? 'To the student (optional)' : 'Why (to the student)'" for="close-note" :hint="closing === 'resolve' ? 'E.g. the letter is ready for collection' : undefined">
       <Textarea id="close-note" v-model="note" rows="3" auto-resize fluid />
     </EcField>

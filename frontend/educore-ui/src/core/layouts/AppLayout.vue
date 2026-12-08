@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Banknote,
   BookMarked,
+  FileSpreadsheet,
   BookOpen,
   CalendarRange,
   CalendarCog,
@@ -27,6 +28,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
+  Eye,
+  ShieldAlert,
   Presentation,
   Settings,
   ShieldCheck,
@@ -63,6 +66,7 @@ import { ADMISSION, CURRICULUM, EXAMS } from "@/core/auth/approvals";
 import { ROOM_ROLES } from "@/modules/facilities/api";
 import { MANAGEMENT_ROLES } from "@/modules/management/api";
 import { HR_ROLES } from "@/modules/hr/api";
+import AssistantChat from "@/core/assistant/AssistantChat.vue";
 import InstallApp from "@/core/pwa/InstallApp.vue";
 import NotificationBell from "@/core/notifications/NotificationBell.vue";
 import ProfileMenu from "@/core/profile/ProfileMenu.vue";
@@ -80,7 +84,9 @@ import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
+import { AUDIT_ROLES } from "@/modules/audit/api";
 import { ICT_ROLES } from "@/modules/integrations/api";
+import { RETURN_ROLES } from "@/modules/institution/returns";
 import { ALLOCATION_ROLES } from "@/modules/teaching/allocation";
 import { RECORD_ROLES } from "@/modules/records/api";
 import { REGISTRATION_ROLES } from "@/modules/registration/groups";
@@ -133,7 +139,7 @@ interface NavItem {
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner", "System Manager"];
+const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -162,44 +168,47 @@ const NAV: NavItem[] = [
   { label: "Admissions", icon: UserPlus, to: "/admissions", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION, section: "Academic" },
   { label: "Registration", icon: UserCheck, to: "/registrations", roles: REGISTRATION_ROLES, approvals: ["registration"], section: "Academic" },
   { label: "Students", icon: Users, to: "/students", roles: RECORD_ROLES, section: "Academic" },
-  { label: "Studies requests", icon: Inbox, to: "/studies-requests", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
+  { label: "Changes to studies", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
-  { label: "Service requests", icon: MessagesSquare, to: "/service-requests", roles: SERVICE_ROLES, section: "Academic" },
+  { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },
   { label: "Timetable", icon: CalendarDays, to: "/timetable", roles: TIMETABLE_ROLES, section: "Academic" },
   { label: "Academic staff", icon: Contact, to: "/academic-staff", roles: STAFF_ROLES, section: "Academic" },
-  { label: "Workload", icon: Gauge, to: "/workload", roles: ["Head of Department", "Dean", "System Manager"], section: "Academic", from: "workload" },
+  { label: "Workload", icon: Gauge, to: "/workload", roles: ["Head of Department", "Dean"], section: "Academic", from: "workload" },
   { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"], section: "Examinations", from: "approvals" },
   { label: "Examinations", icon: FileCheck, to: "/examinations", roles: EXAMINATION_ROLES, approvals: EXAMS, section: "Examinations" },
   { label: "Examination timetable", icon: CalendarClock, to: "/examination-timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"], section: "Examinations" },
-  { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer", "System Manager"], section: "Examinations" },
-  { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer", "System Manager"], section: "Examinations" },
+  { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer"], section: "Examinations" },
+  { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer"], section: "Examinations" },
   { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, approvals: ["graduation"], section: "Examinations" },
   { label: "Student payments", icon: Landmark, to: "/student-payments", roles: PAYMENT_ROLES, section: "Finance" },
   { label: "Sponsors", icon: HandCoins, to: "/sponsors", roles: SPONSOR_ROLES, section: "Finance" },
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
-  { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff", "System Manager"], section: "Staff" },
+  { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
   { label: "Check in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
-  { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff", "System Manager"], approvals: ["facility_booking"], section: "Campus" },
-  { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff", "System Manager"], section: "Campus" },
+  { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff"], approvals: ["facility_booking"], section: "Campus" },
+  { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff"], section: "Campus" },
   { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ROOM_ROLES, section: "Campus" },
-  { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff", "System Manager"], section: "Institution" },
-  { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff", "System Manager"], section: "Institution" },
-  { label: "Policies", icon: BookMarked, to: "/policies", roles: ["University Staff", "System Manager"], section: "Institution" },
+  { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff"], section: "Institution" },
+  { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff"], section: "Institution" },
+  { label: "Policies", icon: BookMarked, to: "/policies", roles: ["University Staff"], section: "Institution" },
+  { label: "Returns", icon: FileSpreadsheet, to: "/returns", roles: RETURN_ROLES, section: "Institution" },
   { label: "Fee settings", icon: SlidersHorizontal, to: "/fee-settings", roles: FEE_SETTINGS_ROLES, section: "Setup" },
-  { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar", "System Manager"], section: "Setup" },
-  { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar", "System Manager"], section: "Setup" },
-  { label: "Service request categories", icon: ListTree, to: "/service-request-categories", roles: CATEGORY_ROLES, section: "Setup" },
-  { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["System Manager"], section: "Setup" },
+  { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar"], section: "Setup" },
+  { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar"], section: "Setup" },
+  { label: "Enquiry categories", icon: ListTree, to: "/enquiry-categories", roles: CATEGORY_ROLES, section: "Setup" },
+  { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["Registrar"], section: "Setup" },
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
+  { label: "View as", icon: Eye, to: "/view-as", roles: ICT_ROLES, section: "Setup" },
+  { label: "Access audit", icon: ShieldAlert, to: "/access-audit", roles: AUDIT_ROLES, section: "Institution" },
 ];
 
 const nav = computed(() =>
@@ -251,6 +260,12 @@ async function signOut() {
 
 <template>
   <div class="shell">
+    <div v-if="session.me?.viewing_by" class="viewing" role="status">
+      <span>
+        Viewing as <strong>{{ session.me.full_name }}</strong>, by {{ session.me.viewing_by.full_name }} of ICT. Nothing can be changed.
+      </span>
+      <button type="button" class="end" :disabled="signingOut" @click="signOut">End and sign out</button>
+    </div>
     <header class="topbar">
       <RouterLink to="/" class="brand">
         <img :src="branding.logo_on_dark || branding.logo" :alt="branding.institution_name" />
@@ -303,6 +318,7 @@ async function signOut() {
         <!-- keyed by the page: two menu items showing the same screen (e.g. Examinations and its rules) each start fresh -->
         <RouterView :key="String(route.name)" />
       </main>
+      <AssistantChat v-if="session.me?.assistant === 'ask'" />
     </div>
   </div>
 
@@ -500,6 +516,16 @@ async function signOut() {
   overflow-y: auto;
 }
 
+/* the menu and the page scroll without a visible bar (wheel, touch and keys still scroll) */
+.sidebar,
+.content {
+  scrollbar-width: none;
+}
+.sidebar::-webkit-scrollbar,
+.content::-webkit-scrollbar {
+  display: none;
+}
+
 .content.fill {
   box-sizing: border-box;
   display: flex;
@@ -550,5 +576,27 @@ async function signOut() {
   .nav-item.active::before {
     display: none;
   }
+}
+
+.viewing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.4rem 1rem;
+  background: #f59e0b;
+  color: #1f1300;
+  font-size: 0.875rem;
+}
+.viewing .end {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid rgb(31 19 0 / 35%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 25%);
+  color: inherit;
+  cursor: pointer;
 }
 </style>

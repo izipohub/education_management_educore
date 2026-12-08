@@ -98,7 +98,7 @@ async function save() {
 
 <template>
   <section class="list-page">
-    <PageHeader title="Service request categories" subtitle="What students may ask the offices for, who handles it and how soon">
+    <PageHeader title="Enquiry categories" subtitle="What students may ask the offices, who answers and how soon">
       <template v-if="canEdit" #actions>
         <EcButton label="Add a category" variant="primary" @click="edit()" />
       </template>

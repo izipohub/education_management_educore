@@ -3,7 +3,7 @@ import { openRow, signIn, tableRow } from "./support";
 
 test("the registrar sees the registration periods and rules", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Registration setup" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration setup" }).click();
   await expect(page.getByRole("heading", { name: "Registration setup" })).toBeVisible();
   await expect(tableRow(page, "2027")).toBeVisible();
 

@@ -226,3 +226,24 @@ def update_standing(students: list[str], academic_year: str):
 				else None,
 			},
 		)
+
+
+def published_of(student: str) -> list[dict]:
+	"""The student's published results, newest year first: final mark (none when not admitted or absent), grade,
+	result and the course's credits"""
+	from educore.registration.rules import credits
+
+	rows = frappe.db.sql(
+		"""select ms.academic_year, ms.course, ms.student_group, e.final_mark, e.grade, e.result, ms.published_on
+		from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
+		where ms.status = 'Published' and e.student = %s order by ms.academic_year desc, ms.course""",
+		student,
+		as_dict=True,
+	)
+	for r in rows:
+		r["code"] = frappe.db.get_value("Course", r.course, "educore_course_code")
+		r["credits"] = credits(r.course, student)
+		r["published_on"] = str(r.published_on) if r.published_on else None
+		if r.result in (NOT_ADMITTED, ABSENT):
+			r["final_mark"] = None
+	return rows

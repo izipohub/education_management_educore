@@ -17,6 +17,7 @@ export interface Enrolment {
   campus: string;
   mode_of_study: string;
   academic_year: string;
+  year_of_study: number | null;
   enrollment_date: string;
   courses: Course[];
 }
@@ -47,6 +48,8 @@ export interface Fees {
     bank: { bank_name: string | null; account_name: string | null; account_number: string | null; branch_code: string | null };
     /** the student number: payments are matched to the student by it */
     reference: string;
+    /** paying online through DPO is on */
+    online: boolean;
   };
 }
 
@@ -66,8 +69,8 @@ export interface ClassAttendance {
 
 export interface StudentOverview {
   attendance: ClassAttendance[];
-  /** Finance's holds: they block registration until lifted */
-  holds: { reason: string; placed_on: string }[];
+  /** holds by Finance, the Registry or Student Affairs: registration waits until they are lifted */
+  holds: { name: string; office: string; reason: string; placed_on: string }[];
   /** the overview: today's classes, assessments due in the next three weeks, examinations ahead */
   ahead: {
     lessons: { code: string | null; course: string; start_time: string; end_time: string; room_name: string; kind: string }[];

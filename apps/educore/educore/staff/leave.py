@@ -33,7 +33,7 @@ TYPES = {
 }
 HOLIDAY_LIST = "EduCore Staff"
 HOLIDAYS_FROM = "2025-01-01"
-HR_ROLES = ("HR Manager", "HR User", "System Manager")
+HR_ROLES = ("HR Manager", "HR User")
 #: cycles from the date of joining (others: the calendar year)
 FROM_JOINING = (ANNUAL, SICK)
 #: months after the cycle's end to take carried annual leave: by law, and with the staff member's written agreement

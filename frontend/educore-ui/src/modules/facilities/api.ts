@@ -4,7 +4,7 @@ import { formatDate } from "@/core/format";
 /** Rooms and bookings (educore.api.v1.facilities; educore.facilities) */
 const API = "educore.api.v1.facilities";
 
-export const ROOM_ROLES = ["Facilities Manager", "Timetable Officer", "System Manager"];
+export const ROOM_ROLES = ["Facilities Manager", "Timetable Officer"];
 
 export type Facility = "educore_projector" | "educore_computers" | "educore_whiteboard" | "educore_air_conditioning" | "educore_accessible";
 export const FACILITY_LABELS: Record<Facility, string> = {

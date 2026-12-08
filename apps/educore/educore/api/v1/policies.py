@@ -64,7 +64,7 @@ def _row(doc) -> dict:
 def policies() -> dict:
 	"""The register: everything for staff; the active policies marked for students to everyone else"""
 	keep = pol.can_keep()
-	staff = bool(set(frappe.get_roles()) & {"University Staff", "System Manager"})
+	staff = bool(set(frappe.get_roles()) & {"University Staff"})
 	filters = {} if staff else {"status": pol.ACTIVE, "for_students": 1}
 	rows = [_row(frappe.get_doc("Institutional Policy", name)) for name in frappe.get_all("Institutional Policy", filters=filters, pluck="name", order_by="title asc")]
 	return {
@@ -79,7 +79,7 @@ def policies() -> dict:
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 def policy(name: str) -> dict:
 	doc = _policy(name)
-	staff = bool(set(frappe.get_roles()) & {"University Staff", "System Manager"})
+	staff = bool(set(frappe.get_roles()) & {"University Staff"})
 	return {
 		**_row(doc),
 		"summary": doc.summary,
@@ -188,7 +188,7 @@ def set_status(policy_name: str, status: str) -> dict:
 def document(policy_name: str, row: str | None = None):
 	"""A version's document (the one in force when no row is given)"""
 	doc = _policy(policy_name)
-	staff = bool(set(frappe.get_roles()) & {"University Staff", "System Manager"})
+	staff = bool(set(frappe.get_roles()) & {"University Staff"})
 	version = next((v for v in doc.versions if v.name == row), None) if row and staff else pol.current(doc)
 	if not version or not version.document:
 		frappe.throw(_("No document"), frappe.DoesNotExistError)
@@ -200,7 +200,7 @@ def document(policy_name: str, row: str | None = None):
 
 @frappe.whitelist(methods=["GET"])
 def get_settings() -> dict:
-	if not set(frappe.get_roles()) & {"University Staff", "System Manager"}:
+	if not set(frappe.get_roles()) & {"University Staff"}:
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return {"notice_months": pol.notice_months(), "can_edit": pol.can_keep()}
 

@@ -2,7 +2,7 @@ import { get, post } from "@/core/api/client";
 import type { Waiver } from "./waivers";
 
 /** who places and lifts holds (educore.api.v1.clearance.CLEARANCE_ROLES) */
-export const CLEARANCE_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer", "System Manager"];
+export const CLEARANCE_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer"];
 
 export interface ClearanceRow {
   name: string;
@@ -15,6 +15,8 @@ export interface ClearanceRow {
 
 export interface Hold {
   name: string;
+  /** the office that placed it; Finance lifts only its own */
+  office?: string;
   reason: string;
   status?: "Active" | "Lifted";
   placed_by: string;

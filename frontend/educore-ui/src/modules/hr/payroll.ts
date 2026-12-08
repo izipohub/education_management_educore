@@ -4,7 +4,7 @@ import { get, post } from "@/core/api/client";
 const API = "educore.api.v1.payroll";
 
 /** who works with payroll: the Payroll Officer prepares, Finance confirms the tax tables and pays (the approver: the approval matrix) */
-export const PAYROLL_ROLES = ["Payroll Officer", "HR Manager", "Bursar", "Finance Officer", "System Manager"];
+export const PAYROLL_ROLES = ["Payroll Officer", "HR Manager", "Bursar", "Finance Officer"];
 
 export type RunStatus = "Draft" | "Submitted" | "Approved" | "Returned";
 

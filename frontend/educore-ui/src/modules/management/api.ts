@@ -9,10 +9,10 @@ export type Kind = "count" | "money" | "percent" | "number";
 
 /** who sees which dashboard; the server checks again, and narrows each to the person's campuses and faculty */
 export const SECTION_ROLES: Record<Section, string[]> = {
-  enrolment: ["Executive Management", "System Manager", "Registrar", "Campus Director", "Dean"],
-  results: ["Executive Management", "System Manager", "Registrar", "Campus Director", "Dean", "Head of Department"],
-  fees: ["Executive Management", "System Manager", "Bursar", "Finance Officer", "Campus Director"],
-  staff: ["Executive Management", "System Manager", "Campus Director", "HR Manager", "HR User"],
+  enrolment: ["Executive Management", "Registrar", "Campus Director", "Dean"],
+  results: ["Executive Management", "Registrar", "Campus Director", "Dean", "Head of Department"],
+  fees: ["Executive Management", "Bursar", "Finance Officer", "Campus Director"],
+  staff: ["Executive Management", "Campus Director", "HR Manager", "HR User"],
 };
 export const MANAGEMENT_ROLES = [...new Set(Object.values(SECTION_ROLES).flat())];
 export const SECTION_LABELS: Record<Section, string> = {

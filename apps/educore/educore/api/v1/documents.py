@@ -13,7 +13,7 @@ from frappe.utils.pdf import get_pdf
 
 from educore.registration import rules as registration_rules
 
-ADMISSIONS_ROLES = ("Admissions Officer", "Registrar", "Registry Officer", "System Manager")
+ADMISSIONS_ROLES = ("Admissions Officer", "Registrar", "Registry Officer")
 
 STYLE = """
 <style>
@@ -423,11 +423,12 @@ def proof_of_registration(enrollment: str):
 def academic_record(student: str):
 	"""Every published result, year by year, for the student or the registry; interim until the programme is
 	completed"""
-	from educore.api.v1.student_records import RECORD_ROLES
+	from educore.api.v1.student_records import parts_seen
 
 	doc = frappe.get_doc("Student", student)
 	if doc.user != frappe.session.user:
-		if not set(frappe.get_roles()) & set(RECORD_ROLES):
+		# the results part of the student record (an accommodation officer opens the record, not the marks)
+		if "results" not in parts_seen():
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		doc.check_permission("read")
 	_send(f"Academic record {doc.name}.pdf", academic_record_html(student))
@@ -552,7 +553,7 @@ def academic_record_html(student: str) -> str:
 # --- completing a programme -----------------------------------------------------------------------------------
 
 #: who prints award certificates (the original is handed over once, by the registry) and ceremony lists
-CERTIFICATE_ROLES = ("Registrar", "Registry Officer", "System Manager")
+CERTIFICATE_ROLES = ("Registrar", "Registry Officer")
 
 CERTIFICATE_STYLE = """
 <style>
@@ -566,9 +567,10 @@ CERTIFICATE_STYLE = """
   .name { font-size: 28pt; font-weight: bold; margin: 0 0 6mm; }
   .qual { font-size: 20pt; font-weight: bold; color: %(colour)s; margin: 3mm 0 2mm; }
   .nqf { font-size: 10.5pt; color: #4b4f5a; margin: 0 0 7mm; font-family: "DejaVu Sans", sans-serif; }
-  .sign { width: 100%%; border-collapse: collapse; margin-top: 20mm; }
-  .sign td { width: 33%%; vertical-align: bottom; text-align: center; font-family: "DejaVu Sans", sans-serif; font-size: 9pt; }
+  .sign { width: 100%%; border-collapse: collapse; margin-top: 14mm; }
+  .sign td { width: 33%%; vertical-align: top; text-align: center; font-family: "DejaVu Sans", sans-serif; font-size: 9pt; }
   .sign .line { border-top: 1px solid #1f2430; width: 75%%; margin: 0 auto; padding-top: 4px; }
+  .sign .office { color: #6b6f7a; font-size: 8pt; }
   .foot { width: 100%%; border-collapse: collapse; margin-top: 10mm; font-family: "DejaVu Sans", sans-serif; font-size: 7.5pt; color: #6b6f7a; text-align: left; }
   .foot td { vertical-align: middle; }
   .foot img { width: 62px; height: 62px; }
@@ -583,6 +585,13 @@ def _require_certificate_role():
 
 
 @frappe.whitelist(methods=["GET"])
+def _faculty_of(program: str) -> str | None:
+	"""The faculty a programme belongs to (its department's parent), as printed under the Dean's signature"""
+	department = frappe.db.get_value("Program", program, "department")
+	faculty = frappe.db.get_value("Department", department, "parent_department") if department else None
+	return faculty.rsplit(" - ", 1)[0] if faculty else None
+
+
 def award_certificate(student: str):
 	"""The award certificate for a completed programme, as the Senate approved it; printed by the registry"""
 	_require_certificate_role()
@@ -611,7 +620,7 @@ def award_certificate(student: str):
 		f"<p class='lead'>on {_e(completed)}{', by resolution of the ' + _e(doc.educore_completion_reference) if doc.get('educore_completion_reference') else ''}.</p>"
 		"<table class='sign'><tr>"
 		"<td><div class='line'>Vice-Chancellor</div></td>"
-		"<td></td>"
+		f"<td><div class='line'>Dean<br><span class='office'>{_e(_faculty_of(program) or 'of the Faculty')}</span></div></td>"
 		"<td><div class='line'>Registrar</div></td>"
 		"</tr></table>"
 		"<table class='foot'><tr>"

@@ -21,7 +21,7 @@ export interface FeesPage {
 }
 
 /** who waives an application fee (educore.admissions.fees.WAIVE_ROLES) */
-export const FINANCE_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer", "System Manager"];
+export const FINANCE_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer"];
 /** who receipts student payments (educore.api.v1.student_payments.FINANCE_ROLES): Finance and the Cashier */
 export const PAYMENT_ROLES = [...FINANCE_ROLES, "Cashier"];
 
@@ -60,7 +60,7 @@ export interface FeeSettings {
   can_edit: boolean;
 }
 
-export const FEE_SETTINGS_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer", "System Manager"];
+export const FEE_SETTINGS_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer"];
 export const getFeeSettings = () => get<FeeSettings>("educore.api.v1.fee_settings.settings");
 export const saveFeeSettings = (
   data: Partial<Pick<FeeSettings, "application" | "registration" | "late_fees" | "regional_countries" | "instalment_plans">> & { fee_free_routes?: string[] },
@@ -91,8 +91,22 @@ export interface WaitingDeposit {
   numbers_found: string[];
 }
 
-export const listStudentPayments = <T>(view: "received" | "waiting", search?: string) =>
-  get<{ rows: T[]; counts: { waiting: number } }>("educore.api.v1.student_payments.payments", { view, search });
+/** paid online through DPO (educore.finance.online_payments); a note is for Finance to act on */
+export interface OnlinePayment {
+  name: string;
+  creation: string;
+  purpose: "Student fees" | "Application fee";
+  student: string | null;
+  applicant: string | null;
+  payer_name: string | null;
+  amount: number;
+  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired";
+  voucher: string | null;
+  note: string | null;
+  test_mode: 0 | 1;
+}
+export const listStudentPayments = <T>(view: "received" | "waiting" | "online", search?: string) =>
+  get<{ rows: T[]; counts: { waiting: number; online_notes: number } }>("educore.api.v1.student_payments.payments", { view, search });
 export const assignDeposit = (bankTransaction: string, payer: { student?: string; sponsor?: string }) =>
   post<{ payment_entry: string }>("educore.api.v1.student_payments.assign", { bank_transaction: bankTransaction, ...payer });
 export const findPayingSponsors = (search: string) =>

@@ -1,6 +1,6 @@
 {
  "creation": "2026-11-26 08:00:00.000000",
- "modified": "2026-11-26 08:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -41,6 +41,16 @@
    "read_only": 1,
    "fetch_from": "student.campus",
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "office",
+   "fieldtype": "Select",
+   "label": "Placed by office",
+   "options": "Finance\nRegistry\nStudent Affairs",
+   "default": "Finance",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1
   },
   {
    "fieldname": "reason",
@@ -99,6 +109,7 @@
   "student",
   "student_name",
   "campus",
+  "office",
   "reason",
   "column_status",
   "status",
@@ -112,9 +123,9 @@
   {
    "role": "System Manager",
    "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
    "report": 1,
    "export": 1,
    "print": 1
@@ -149,8 +160,8 @@
   {
    "role": "Registrar",
    "read": 1,
-   "write": 0,
-   "create": 0,
+   "write": 1,
+   "create": 1,
    "report": 1,
    "export": 1,
    "print": 1
@@ -158,8 +169,17 @@
   {
    "role": "Registry Officer",
    "read": 1,
-   "write": 0,
-   "create": 0,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Student Affairs Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
    "report": 1,
    "export": 1,
    "print": 1

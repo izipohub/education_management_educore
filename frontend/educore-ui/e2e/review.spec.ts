@@ -16,7 +16,7 @@ async function signIn(page: Page, login: string) {
 
 test("an admissions officer reviews an online application before deciding", async ({ page }) => {
   await signIn(page, "admissions-officer.osh");
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   const nangula = tableRow(page, "Nangula Haufiku");
   await expect(nangula.getByText("0 of 3 verified")).toBeVisible();
   await expect(nangula.getByText("Unpaid")).toBeVisible();

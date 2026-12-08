@@ -44,12 +44,22 @@ function sheetName(table: HTMLTableElement, root: HTMLElement, fallback: string)
   return fallback;
 }
 
+/** a table Export to Excel takes: not marked data-no-export, and not hidden unless it stands in for cards (a list
+ * shown as a grid) */
+export function exportable(table: HTMLTableElement): boolean {
+  if (table.closest("[data-no-export]")) return false;
+  return !table.closest("[hidden]") || Boolean(table.closest("[data-export-hidden]"));
+}
+
+/** whether the page has anything to export (cheap: no cells are read) */
+export function hasTables(root: HTMLElement): boolean {
+  return Array.from(root.querySelectorAll<HTMLTableElement>("table")).some(exportable);
+}
+
 export function collectTables(root: HTMLElement, title: string): Sheet[] {
   const sheets: Sheet[] = [];
   for (const table of Array.from(root.querySelectorAll<HTMLTableElement>("table"))) {
-    if (table.closest("[data-no-export]")) continue;
-    // a hidden table counts only when it stands in for cards (a list shown as a grid)
-    if (table.closest("[hidden]") && !table.closest("[data-export-hidden]")) continue;
+    if (!exportable(table)) continue;
     const head = table.tHead?.rows[table.tHead.rows.length - 1];
     const headers = head ? Array.from(head.cells).map(text) : [];
     // a column with no heading holds the row's buttons

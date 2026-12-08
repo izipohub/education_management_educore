@@ -3,7 +3,7 @@ import { record, signIn, tableRow } from "./support";
 
 test("the bursar sees the waiver Finance requested and can decide on it", async ({ page }) => {
   await signIn(page, "bursar");
-  await page.getByRole("link", { name: "Fee waivers", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee waivers", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Fee waivers" })).toBeVisible();
   const row = tableRow(page, "Anna Beukes");
   await expect(row).toContainText("25% of the fees");
@@ -16,7 +16,7 @@ test("the bursar sees the waiver Finance requested and can decide on it", async 
 
 test("finance requests a waiver from the student's clearance page, and cannot decide its own", async ({ page }) => {
   await signIn(page, "student-fees-officer.kmp");
-  await page.getByRole("link", { name: "Fee waivers", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee waivers", exact: true }).click();
   await expect(tableRow(page, "Anna Beukes")).toBeVisible();
   await expect(tableRow(page, "Anna Beukes").getByRole("button", { name: "Approve" })).toHaveCount(0);
 

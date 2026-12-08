@@ -332,10 +332,10 @@ def blockers(student: str, offering: str, period) -> list[str]:
 
 	found += barring(student)
 
-	from educore.finance.clearance import active_holds
+	from educore.finance.clearance import active_holds, contact
 
 	for hold in active_holds(student):
-		found.append(_("Financial hold: {0}. Contact Finance").format(hold.reason))
+		found.append(_("{0} hold: {1}. {2}").format(_(hold.office), hold.reason, contact(hold.office)))
 
 	owed = outstanding(student, period.academic_year)
 	allowed = flt(settings().max_outstanding)

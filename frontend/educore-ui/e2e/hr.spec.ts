@@ -39,7 +39,7 @@ test("a lecturer applies for leave on My HR and withdraws it", async ({ page }) 
 test("the head of department sees the leave waiting for them", async ({ page }) => {
   await signIn(page, "head-of-department.comp");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff leave" }).click();
-  const row = page.getByRole("row").filter({ hasText: "Lecturer COMP Windhoek" });
+  const row = page.getByRole("row").filter({ hasText: "Tuhafeni Nghaamwa" });
   await expect(row).toContainText("Annual Leave");
   await row.getByRole("button", { name: "Not approved" }).click();
   const modal = page.getByRole("dialog");
@@ -53,7 +53,7 @@ test("HR verifies changes to staff details and keeps the entitlements", async ({
   await signIn(page, "hr-manager");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff leave" }).click();
   await page.getByRole("tab", { name: /^Detail changes/ }).click();
-  const row = page.getByRole("row").filter({ hasText: "Lecturer MATH Windhoek" });
+  const row = page.getByRole("row").filter({ hasText: "Riaan Steenkamp" });
   await expect(row).toContainText("First National Bank Namibia");
   await expect(row.getByRole("link", { name: "Document" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Verified" })).toBeVisible();
@@ -63,7 +63,7 @@ test("HR verifies changes to staff details and keeps the entitlements", async ({
 
 test("a student has no My HR", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await expect(page.getByRole("link", { name: "My HR" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" })).toHaveCount(0);
 });
 
 test("a staff member sees when their carried leave must be taken", async ({ page }) => {
@@ -78,7 +78,7 @@ test("HR sees the carried leave, warned, to extend on agreement", async ({ page 
   await signIn(page, "hr-manager");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff leave" }).click();
   await page.getByRole("tab", { name: /^Carried leave/ }).click();
-  const row = page.getByRole("row").filter({ hasText: "Registry Officer Windhoek" });
+  const row = page.getByRole("row").filter({ hasText: "Ester Nekongo" });
   await expect(row).toContainText("Warned");
   await expect(row.getByRole("button", { name: "Extend to six months" })).toBeVisible();
   await page.screenshot({ path: "e2e/results/staff-leave-carried.png", fullPage: true });

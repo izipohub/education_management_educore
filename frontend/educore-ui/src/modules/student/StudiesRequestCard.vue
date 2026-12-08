@@ -75,7 +75,7 @@ const describe = describeRequest;
 <template>
   <section v-if="state && (state.requests.length || state.can_request)" class="block studies">
     <div class="head">
-      <h2>Interrupting, cancelling or moving campus</h2>
+      <h2>Changes to studies</h2>
       <EcButton v-if="state.can_request" label="Ask the Registry" size="sm" @click="start" />
     </div>
     <p v-if="state.interrupted_until" class="sub">Your studies are interrupted; you register again for {{ state.interrupted_until }}.</p>

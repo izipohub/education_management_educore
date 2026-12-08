@@ -31,7 +31,7 @@ RETURNED, REJECTED, WITHDRAWN, CLOSED = "Returned", "Not approved", "Withdrawn",
 COMMITTED = (APPROVED, ORDERED, RECEIVED)
 OPEN = (HOLDER, BURSAR)
 ONE, THREE, BID = "One quotation", "Three quotations", "Bid committee"
-FINANCE_ROLES = ("Accounts Manager", "Accounts User", "System Manager")
+FINANCE_ROLES = ("Accounts Manager", "Accounts User")
 PROCUREMENT_ROLES = ("Purchase Manager", "Purchase User")
 
 
@@ -252,7 +252,7 @@ def decide(name: str, action: str, note: str | None = None):
 
 def close(name: str, note: str):
 	"""Procurement closes an approved request it will not buy for (the requester is told why)"""
-	if not set(frappe.get_roles()) & {*PROCUREMENT_ROLES, "System Manager"}:
+	if not set(frappe.get_roles()) & {*PROCUREMENT_ROLES}:
 		frappe.throw(_("Only Procurement closes a request"), frappe.PermissionError)
 	note = (note or "").strip()
 	if not note:

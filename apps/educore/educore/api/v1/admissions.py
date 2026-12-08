@@ -42,7 +42,7 @@ FIELDS = [
 ]
 
 #: who checks documents and waives fees
-REVIEW_ROLES = ("Admissions Officer", "Registrar", "System Manager")
+REVIEW_ROLES = ("Admissions Officer", "Registrar")
 
 
 def _reviewers() -> tuple[str, ...]:

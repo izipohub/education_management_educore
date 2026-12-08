@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("a member of staff books a room that is free, confirmed at once", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await page.getByRole("link", { name: "Bookings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Bookings", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Registry staff meeting" })).toContainText("Confirmed");
 
   await page.getByRole("button", { name: "Book", exact: true }).click();
@@ -56,7 +56,7 @@ test("the Facilities Manager keeps the rooms: facilities, safety rules, hire", a
 
 test("a student reports a fault, with or without a photo", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("link", { name: "Report a fault" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Report a fault" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Broken window" })).toContainText("Reported");
   await page.getByRole("button", { name: "Report a fault" }).click();
   const dialog = page.getByRole("dialog", { name: "Report a fault" });

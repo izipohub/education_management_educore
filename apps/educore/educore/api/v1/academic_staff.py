@@ -15,14 +15,14 @@ from educore.academics import lecturers, timetable
 from educore.academics import workload as lecturer_workload
 
 #: who sets a lecturer's department and campuses, and marks them left
-EDIT_ROLES = ("Head of Department", "Dean", "System Manager")
+EDIT_ROLES = ("Head of Department", "Dean")
 #: who links the HR staff record
-HR_ROLES = ("HR Manager", "HR User", "System Manager")
+HR_ROLES = ("HR Manager", "HR User")
 #: who reads the screen
 READ_ROLES = (*EDIT_ROLES, *HR_ROLES, "Faculty Officer", "Registrar", "Campus Director", "Timetable Officer", "Quality Assurance Officer", "Executive Management")
 
 #: who sets the workload rule (contact hours a week)
-RULE_ROLES = ("Registrar", "System Manager")
+RULE_ROLES = ("Registrar",)
 
 READY, INCOMPLETE, LEFT = "Ready", "Incomplete", "Left"
 

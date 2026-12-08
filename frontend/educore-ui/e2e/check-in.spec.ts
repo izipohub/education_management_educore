@@ -7,7 +7,7 @@ test.describe("away from campus", () => {
 
   test("a campus officer checks in or out with a reason", async ({ page }) => {
     await signIn(page, "cashier.kmp");
-    await page.getByRole("link", { name: "Check in", exact: true }).click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Check in" })).toBeVisible();
     const button = page.getByRole("button", { name: /^Check (in|out)$/ });
     const kind = (await button.textContent())?.trim() === "Check in" ? "in" : "out";
@@ -24,16 +24,16 @@ test.describe("away from campus", () => {
 
 test("lecturers do not check in", async ({ page }) => {
   await signIn(page, "lecturer.comp.whk");
-  await expect(page.getByRole("link", { name: "Check in" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check in" })).toHaveCount(0);
 });
 
 test("the line manager decides a flagged day", async ({ page }) => {
   await signIn(page, "campus-director.whk");
-  await page.getByRole("link", { name: "Staff attendance", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   await page.getByRole("tab", { name: /To review/ }).click();
   const late = page.getByRole("row").filter({ hasText: "The taxi broke down" });
-  await expect(late).toContainText("Registry Officer Windhoek");
+  await expect(late).toContainText("Ester Nekongo");
   await expect(late.getByRole("button", { name: "Unpaid leave" })).toHaveCount(0); // only an absence
   const absent = page.getByRole("row").filter({ hasText: "Absent" }).first();
   await absent.getByRole("button", { name: "Unpaid leave" }).click();
@@ -43,12 +43,12 @@ test("the line manager decides a flagged day", async ({ page }) => {
   await page.screenshot({ path: "e2e/results/staff-attendance.png", fullPage: true });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("tab", { name: "Month" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Registry Officer Windhoek" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Ester Nekongo" })).toBeVisible();
 });
 
 test("HR sets the working day and campus points", async ({ page }) => {
   await signIn(page, "hr-manager");
-  await page.getByRole("link", { name: "Staff attendance", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Staff attendance", exact: true }).click();
   await page.getByRole("tab", { name: "Working day" }).click();
   await expect(page.getByLabel("Grace")).toHaveValue("15 minutes");
   await expect(page.getByLabel("Windhoek Campus latitude")).toHaveValue(/-22\.56/);

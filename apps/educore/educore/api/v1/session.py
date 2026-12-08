@@ -3,6 +3,7 @@
 import frappe
 from frappe.sessions import get_csrf_token
 
+from educore import assistant
 from educore.access import approvals
 from educore.staff import attendance, leave
 
@@ -39,5 +40,16 @@ def me() -> dict:
 		"manages_staff": leave.manages(user.name),
 		# staff check-in (educore.staff.attendance): administrative staff check in and out
 		"checks_in": attendance.checks_in(leave.employee_of(user.name)),
+		# the AI assistant (educore.assistant): "ask" for applicants and students, "draft" for staff, or None
+		"assistant": assistant.serves(user.name),
+		# View as (educore.access.view_as): ICT seeing this person's EduCore, read-only
+		"viewing_by": _viewer(),
 		"csrf_token": get_csrf_token(),
 	}
+
+
+def _viewer() -> dict | None:
+	from educore.access.view_as import viewing_by
+
+	by = viewing_by()
+	return {"user": by, "full_name": frappe.utils.get_fullname(by)} if by else None

@@ -5,7 +5,7 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, ref, watch } from "vue";
 import { useToast } from "primevue/usetoast";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -17,13 +17,16 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type StudentRecord, getStudent } from "./api";
+import { type RecordHold, type RecordPart, type StudentRecord, getStudent, liftRecordHold, placeRecordHold, setStudentPhoto } from "./api";
+import EcTabs from "@/core/ui/EcTabs.vue";
+import StatTile from "@/core/ui/StatTile.vue";
 
 const session = useSession();
 
 /** One student's record: each year's registration, fees, documents; who they are and who to reach beside it */
 const props = defineProps<{ name: string }>();
 const route = useRoute();
+const router = useRouter();
 const record = ref<StudentRecord | null>(null);
 /** reporting the student's misconduct to Student Affairs */
 const reporting = ref(false);
@@ -87,15 +90,121 @@ async function resume() {
   }
 }
 
+// holds: the Registry and Student Affairs place and lift their own here; every office's show
+const placing = ref(false);
+const holdReason = ref("");
+const lifting = ref<RecordHold | null>(null);
+const liftNote = ref("");
+const savingHold = ref(false);
+async function saveHold(action: () => Promise<StudentRecord>, done: string) {
+  savingHold.value = true;
+  try {
+    record.value = await action();
+    placing.value = false;
+    lifting.value = null;
+    toast.add({ severity: "success", summary: done, life: 2500 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not changed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    savingHold.value = false;
+  }
+}
+const placeHold = () => holdReason.value.trim() && saveHold(() => placeRecordHold(props.name, holdReason.value), "Hold placed");
+const liftHold = () => lifting.value && liftNote.value.trim() && saveHold(() => liftRecordHold(lifting.value!.name, liftNote.value), "Hold lifted");
+
 const back = computed(() => ({ to: { name: "students", query: route.query }, label: "Students" }));
 const p = computed(() => record.value?.particulars ?? {});
-const current = computed(() => record.value?.enrolments[0] ?? null);
+/** the latest approved registration (a newer one may still await approval); else the latest */
+const current = computed(() => record.value?.enrolments.find((e) => e.status === "Registered") ?? record.value?.enrolments[0] ?? null);
 /** the latest year the student is registered for: what a proof of registration confirms */
 const registered = computed(() => record.value?.enrolments.find((e) => e.status === "Registered") ?? null);
 const subtitle = computed(() => {
   const r = record.value;
-  return r ? [r.name, current.value?.program, r.campus].filter(Boolean).join(" · ") : "";
+  const year = current.value?.year_of_study ? `Year ${current.value.year_of_study}` : null;
+  return r ? [r.name, current.value?.program, year, r.campus].filter(Boolean).join(" · ") : "";
 });
+// what this person may see (the server sends nothing else); the categories follow from it
+const sees = (part: RecordPart) => record.value?.sees.includes(part) ?? false;
+type Tab = "summary" | "academic" | "financial" | "requests" | "personal";
+const tab = ref<Tab>((route.query.tab as Tab) || "summary");
+watch(tab, (t) => void router.replace({ query: { ...route.query, tab: t === "summary" ? undefined : t } }));
+const tabs = computed(() =>
+  [
+    { label: "Summary", value: "summary" as Tab },
+    { label: "Academic", value: "academic" as Tab },
+    ...(sees("fees") ? [{ label: "Financial", value: "financial" as Tab }] : []),
+    ...(sees("requests") || sees("discipline")
+      ? [{ label: "Requests and cases", value: "requests" as Tab, count: (record.value?.requests?.length ?? 0) + (record.value?.cases?.length ?? 0) || undefined }]
+      : []),
+    { label: "Personal", value: "personal" as Tab },
+  ],
+);
+
+const tiles = computed(() => {
+  const s = record.value?.snapshot;
+  if (!s || !record.value) return [];
+  const out: { label: string; value: string | number; hint?: string }[] = [
+    { label: "Year of study", value: s.year_of_study ?? "—", hint: s.academic_year ? `${s.academic_year}${s.registered ? ", registered" : ", not registered"}` : "Not registered" },
+    { label: "Academic standing", value: record.value.standing ?? "—" },
+  ];
+  if (s.credits_earned !== undefined)
+    out.push({ label: "Credits earned", value: s.credits_earned, hint: s.credits_needed ? `of ${s.credits_needed} required` : undefined });
+  if (s.results)
+    out.push({
+      label: s.results.academic_year ? `Results ${s.results.academic_year}` : "Results",
+      value: s.results.courses ? `${s.results.passed} of ${s.results.courses}` : "—",
+      hint: s.results.average !== null ? `courses passed, average ${s.results.average}%` : "No results published",
+    });
+  if (s.attendance)
+    out.push({ label: "Attendance", value: s.attendance.average === null ? "Not recorded" : `${s.attendance.average}%`, hint: s.attendance.below ? `below the minimum in ${s.attendance.below}` : s.attendance.average === null ? undefined : "average across courses" });
+  if (s.owing !== undefined) out.push({ label: "Balance due", value: s.owing ? formatMoney(s.owing) : "None", hint: s.owing ? "outstanding on invoices" : "account in order" });
+  return out;
+});
+
+const resultYears = computed(() => {
+  const years: { year: string; rows: NonNullable<StudentRecord["results"]>; note: string }[] = [];
+  for (const r of record.value?.results ?? []) {
+    let y = years.find((x) => x.year === r.academic_year);
+    if (!y) years.push((y = { year: r.academic_year, rows: [], note: "" }));
+    y.rows.push(r);
+  }
+  for (const y of years) {
+    const passed = y.rows.filter((r) => r.result === "Pass");
+    y.note = `${passed.reduce((n, r) => n + r.credits, 0)} of ${y.rows.reduce((n, r) => n + r.credits, 0)} credits obtained`;
+  }
+  return years;
+});
+const resultOf = (course: string, year: string) => {
+  const r = record.value?.results?.find((x) => x.academic_year === year && (x.course === course));
+  return r ? `${r.result}${r.final_mark !== null ? ` (${r.final_mark})` : ""}` : "Awaiting results";
+};
+const snapshotProgramme = computed(() => record.value?.snapshot.program ?? null);
+const initials = computed(() =>
+  (record.value?.student_name ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase(),
+);
+const uploading = ref(false);
+async function uploadPhoto(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file || !record.value) return;
+  uploading.value = true;
+  try {
+    record.value = await setStudentPhoto(record.value.name, file);
+    toast.add({ severity: "success", summary: "Photograph updated", life: 2500 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Photograph not saved", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    uploading.value = false;
+    input.value = "";
+  }
+}
+
 const identity = computed(() => p.value.educore_national_id || p.value.educore_passport_number);
 </script>
 
@@ -105,12 +214,12 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
       <StatusTag v-if="record" kind="standing" :value="record.standing" />
       <StatusTag v-if="record?.completion" kind="completion" value="Completed" />
       <span v-if="record?.studies.interrupted_until" class="left">Interrupted</span>
-      <span v-if="record && !record.enabled" class="left">Left</span>
-      <span v-if="record?.holds.length" class="left">Financial hold</span>
+      <span v-if="record && !record.enabled" class="left">Withdrawn</span>
+      <span v-if="record?.holds.length" class="left">On hold</span>
     </template>
 
     <template v-if="record" #actions>
-      <a class="pdf" :href="academicRecordUrl(record.name)" target="_blank" rel="noopener">
+      <a v-if="sees('results')" class="pdf" :href="academicRecordUrl(record.name)" target="_blank" rel="noopener">
         <FileText :size="16" aria-hidden="true" /> Academic record
       </a>
       <a v-if="record.completion && session.hasRole(...CERTIFICATE_ROLES)" class="pdf" :href="awardCertificateUrl(record.name)" target="_blank" rel="noopener">
@@ -123,175 +232,338 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
     </template>
 
     <template v-if="record">
-      <EcPanel title="Registration" flush>
-        <table v-if="record.enrolments.length" class="ec-table">
-          <thead>
-            <tr><th>Year</th><th>Programme</th><th class="num">Year of study</th><th class="num">Credits</th><th>Status</th><th aria-hidden="true"></th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="e in record.enrolments" :key="e.name">
-              <td>{{ e.academic_year }}</td>
-              <td>
-                {{ e.program }}
-                <div class="ec-muted">{{ e.offering }}<template v-if="e.enrollment_date"> · from {{ formatDate(e.enrollment_date) }}</template></div>
-              </td>
-              <td class="num">{{ e.year_of_study || "" }}</td>
-              <td class="num">{{ e.credits }}</td>
-              <td>
-                <StatusTag v-if="e.status !== 'Registered'" kind="registration" :value="e.status" />
-                <span v-else>Registered</span>
-              </td>
-              <td class="num">
-                <a v-if="e.status === 'Registered'" :href="proofOfRegistrationUrl(e.name)" target="_blank" rel="noopener" class="link">PDF</a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="none ec-muted">Not registered yet</p>
-      </EcPanel>
+      <div v-if="record.alerts.length" class="alerts" role="status">
+        <strong>Requires attention</strong>
+        <ul>
+          <li v-for="a in record.alerts" :key="a">{{ a }}</li>
+        </ul>
+      </div>
 
-      <EcPanel v-if="current?.courses.length" :title="`Courses ${current.academic_year}`" :note="`${current.credits} credits`" flush>
-        <table class="ec-table">
-          <tbody>
-            <tr v-for="c in current.courses" :key="c.course">
-              <td class="ec-nowrap ec-muted">{{ semesterLabel(c.semester) }}</td>
-              <td>{{ c.course_name }}</td>
-              <td class="num">{{ c.credits }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </EcPanel>
+      <div class="tiles">
+        <StatTile v-for="t in tiles" :key="t.label" :label="t.label" :value="t.value" :hint="t.hint" tone="blue" />
+      </div>
 
-      <EcPanel title="Fees" :note="record.owing ? `${formatMoney(record.owing)} owing` : 'Nothing owing'" flush>
-        <table v-if="record.invoices.length" class="ec-table">
-          <thead>
-            <tr><th>Invoice</th><th>Date</th><th class="num">Amount</th><th class="num">Owing</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="i in record.invoices" :key="i.name">
-              <td>{{ i.name }}</td>
-              <td class="ec-nowrap">{{ formatDate(i.posting_date) }}</td>
-              <td class="num ec-nowrap">{{ formatMoney(i.grand_total) }}</td>
-              <td class="num ec-nowrap">{{ formatMoney(i.outstanding_amount) }}</td>
-              <td>{{ i.status }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="none ec-muted">No invoices</p>
-      </EcPanel>
+      <EcTabs v-model="tab" :tabs="tabs" label="Record categories" class="tabs" />
 
-      <EcPanel title="History" :flush="record.history.length > 0">
-        <ol v-if="record.history.length" class="history">
-          <li v-for="(h, n) in record.history" :key="n" :class="`h-${h.kind}`">
-            <span class="when ec-nowrap">{{ formatDate(h.date) }}</span>
-            <span>
-              {{ h.event }}
-              <span v-if="h.detail" class="ec-muted detail">{{ h.detail }}</span>
-            </span>
-          </li>
-        </ol>
-        <p v-else class="none ec-muted">Nothing yet</p>
-      </EcPanel>
+      <!-- Summary -->
+      <template v-if="tab === 'summary'">
+        <EcPanel v-if="current?.courses.length" :title="`Courses, ${current.academic_year}`" :note="`${current.credits} credits`" flush>
+          <table class="ec-table">
+            <thead>
+              <tr><th>Period</th><th>Course</th><th class="num">Credits</th><th v-if="sees('results')">Result</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in current.courses" :key="c.course">
+                <td class="ec-nowrap ec-muted">{{ semesterLabel(c.semester) }}</td>
+                <td>{{ c.course_name }}</td>
+                <td class="num">{{ c.credits }}</td>
+                <td v-if="sees('results')">{{ resultOf(c.course, current.academic_year) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </EcPanel>
+        <EcPanel title="Record history" :flush="record.history.length > 0">
+          <ol v-if="record.history.length" class="history">
+            <li v-for="(h, n) in record.history" :key="n" :class="`h-${h.kind}`">
+              <span class="when ec-nowrap">{{ formatDate(h.date) }}</span>
+              <span>
+                {{ h.event }}
+                <span v-if="h.detail" class="ec-muted detail">{{ h.detail }}</span>
+              </span>
+            </li>
+          </ol>
+          <p v-else class="none ec-muted">No entries recorded</p>
+        </EcPanel>
+      </template>
 
-      <EcPanel v-if="record.documents.length" title="Documents" flush>
-        <table class="ec-table">
-          <tbody>
-            <tr v-for="d in record.documents" :key="d.document_type">
-              <td><a v-if="d.file_url" :href="d.file_url" target="_blank" rel="noopener">{{ d.document_type }}</a><template v-else>{{ d.document_type }}</template></td>
-              <td class="num"><StatusTag kind="document" :value="d.status" /></td>
-            </tr>
-          </tbody>
-        </table>
-      </EcPanel>
+      <!-- Academic -->
+      <template v-if="tab === 'academic'">
+        <EcPanel title="Registration history" flush>
+          <table v-if="record.enrolments.length" class="ec-table">
+            <thead>
+              <tr><th>Academic year</th><th>Programme</th><th class="num">Year of study</th><th class="num">Credits</th><th>Status</th><th aria-hidden="true"></th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="e in record.enrolments" :key="e.name">
+                <td>{{ e.academic_year }}</td>
+                <td>
+                  {{ e.program }}
+                  <div class="ec-muted">{{ e.offering }}<template v-if="e.enrollment_date"> · from {{ formatDate(e.enrollment_date) }}</template></div>
+                </td>
+                <td class="num">{{ e.year_of_study || "" }}</td>
+                <td class="num">{{ e.credits }}</td>
+                <td>
+                  <StatusTag v-if="e.status !== 'Registered'" kind="registration" :value="e.status" />
+                  <span v-else>Registered</span>
+                </td>
+                <td class="num">
+                  <a v-if="e.status === 'Registered'" :href="proofOfRegistrationUrl(e.name)" target="_blank" rel="noopener" class="link">PDF</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="none ec-muted">Not yet registered</p>
+        </EcPanel>
+
+        <template v-if="sees('results')">
+          <EcPanel v-for="y in resultYears" :key="y.year" :title="`Academic results, ${y.year}`" :note="y.note" flush>
+            <table class="ec-table">
+              <thead>
+                <tr><th>Code</th><th>Course</th><th class="num">Credits</th><th class="num">Final mark</th><th>Grade</th><th>Result</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in y.rows" :key="r.course">
+                  <td class="ec-nowrap ec-muted">{{ r.code }}</td>
+                  <td>{{ r.course }}</td>
+                  <td class="num">{{ r.credits }}</td>
+                  <td class="num">{{ r.final_mark ?? "—" }}</td>
+                  <td>{{ r.grade ?? "" }}</td>
+                  <td :class="{ fail: r.result !== 'Pass' }">{{ r.result }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </EcPanel>
+          <EcPanel v-if="!resultYears.length" title="Academic results"><p class="none ec-muted">No results published</p></EcPanel>
+        </template>
+
+        <EcPanel v-if="sees('attendance')" title="Class attendance" :note="record.attendance?.[0]?.academic_year" flush>
+          <table v-if="record.attendance?.length" class="ec-table">
+            <thead>
+              <tr><th>Course</th><th class="num">Present</th><th class="num">Absent</th><th class="num">Excused</th><th class="num">Rate</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="a in record.attendance" :key="a.group">
+                <td>{{ a.course }} <span v-if="a.code" class="ec-muted">{{ a.code }}</span></td>
+                <td class="num">{{ a.present }}</td>
+                <td class="num">{{ a.absent }}</td>
+                <td class="num">{{ a.excused }}</td>
+                <td class="num" :class="{ fail: a.below }">{{ a.rate === null ? "—" : `${a.rate}%` }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="none ec-muted">No attendance recorded</p>
+        </EcPanel>
+
+        <EcPanel v-if="version" title="Curriculum version">
+          <dl class="ec-facts stacked">
+            <div>
+              <dt>Version</dt>
+              <dd>
+                <RouterLink v-if="session.hasRole(...CURRICULUM_ROLES)" class="link" :to="{ name: 'curriculum-programme', params: { name: version.programme }, query: { version: version.version } }">{{ version.label }}</RouterLink>
+                <template v-else>{{ version.label }}</template>
+              </dd>
+            </div>
+            <div v-if="version.intake"><dt>Intake</dt><dd>{{ version.intake }}</dd></div>
+            <div v-if="version.moved"><dt>Transferred by the Registrar</dt><dd>{{ version.moved.reason }} · {{ formatDate(version.moved.on) }}</dd></div>
+          </dl>
+          <template v-if="version.newer.length" #footer>
+            <EcButton label="Move to a newer version" variant="ghost" size="sm" @click="startMove" />
+          </template>
+        </EcPanel>
+
+        <EcPanel v-if="record.studies.left_on" :title="record.studies.interrupted_until ? 'Interruption of studies' : 'Termination of studies'">
+          <p class="none">
+            Last day of attendance {{ formatDate(record.studies.left_on) }}<template v-if="record.studies.interrupted_until"> · re-registration due for {{ record.studies.interrupted_until }}</template><template v-if="record.studies.note"> · {{ record.studies.note }}</template>
+          </p>
+          <template v-if="record.studies.interrupted_until && session.holds('studies_request')" #footer>
+            <EcButton label="Early return" size="sm" :loading="resuming" @click="resume" />
+          </template>
+        </EcPanel>
+
+        <EcPanel v-if="record.completion" title="Programme completion">
+          <p class="none">{{ record.completion.programme }}, {{ formatDate(record.completion.on) }}<template v-if="record.completion.reference"> · {{ record.completion.reference }}</template></p>
+        </EcPanel>
+
+        <EcPanel v-if="record.standing_note" title="Academic standing">
+          <p class="none">{{ record.standing_note }}</p>
+        </EcPanel>
+      </template>
+
+      <!-- Financial -->
+      <template v-if="tab === 'financial'">
+        <EcPanel title="Student account" :note="record.owing ? `Balance due ${formatMoney(record.owing)}` : 'No balance due'" flush>
+          <table v-if="record.invoices.length" class="ec-table">
+            <thead>
+              <tr><th>Invoice</th><th>Date</th><th class="num">Amount</th><th class="num">Outstanding</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="i in record.invoices" :key="i.name">
+                <td>{{ i.name }}</td>
+                <td class="ec-nowrap">{{ formatDate(i.posting_date) }}</td>
+                <td class="num ec-nowrap">{{ formatMoney(i.grand_total) }}</td>
+                <td class="num ec-nowrap">{{ formatMoney(i.outstanding_amount) }}</td>
+                <td>{{ i.status }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="none ec-muted">No invoices issued</p>
+        </EcPanel>
+        <EcPanel title="Sponsorship and fee payer">
+          <dl v-if="record.sponsors.length" class="ec-facts stacked">
+            <div v-for="s in record.sponsors" :key="`${s.sponsor_name}-${s.academic_year}`">
+              <dt>{{ s.academic_year }}</dt>
+              <dd>{{ s.sponsor_name }} · {{ s.cover }}<template v-if="s.amount"> · {{ formatMoney(s.amount) }}</template><template v-if="s.sponsor_reference"> · {{ s.sponsor_reference }}</template></dd>
+            </div>
+          </dl>
+          <p v-else class="none">{{ p.educore_fee_payer ? (p.educore_fee_payer_name || p.educore_fee_payer) : "Not recorded" }}</p>
+        </EcPanel>
+      </template>
+
+      <!-- Requests and cases -->
+      <template v-if="tab === 'requests'">
+        <EcPanel v-if="sees('requests')" title="Requests" flush>
+          <table v-if="record.requests?.length" class="ec-table">
+            <thead>
+              <tr><th>Type</th><th>Reference</th><th>Subject</th><th>Date</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="q in record.requests" :key="q.name">
+                <td>{{ q.kind }}</td>
+                <td class="ec-nowrap">
+                  <RouterLink v-if="q.route" class="link" :to="{ name: q.route, params: { name: q.name } }">{{ q.name }}</RouterLink>
+                  <template v-else>{{ q.name }}</template>
+                </td>
+                <td>{{ q.what }}</td>
+                <td class="ec-nowrap">{{ formatDate(q.on) }}</td>
+                <td>{{ q.status }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="none ec-muted">No requests submitted</p>
+        </EcPanel>
+        <EcPanel v-if="sees('discipline')" title="Disciplinary cases" flush>
+          <table v-if="record.cases?.length" class="ec-table">
+            <thead>
+              <tr><th>Reference</th><th>Reported</th><th>Charge</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in record.cases" :key="c.name">
+                <td class="ec-nowrap"><RouterLink class="link" :to="{ name: 'disciplinary-case', params: { name: c.name } }">{{ c.name }}</RouterLink></td>
+                <td class="ec-nowrap">{{ formatDate(c.reported_on) }}</td>
+                <td>{{ c.charge || "Under investigation" }}<span v-if="c.level" class="ec-muted"> · {{ c.level }}</span></td>
+                <td>{{ c.status }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="none ec-muted">No disciplinary cases</p>
+        </EcPanel>
+      </template>
+
+      <!-- Personal -->
+      <template v-if="tab === 'personal'">
+        <EcPanel title="Biographical details">
+          <dl class="ec-facts">
+            <div><dt>Full name</dt><dd>{{ [p.educore_title, record.student_name].filter(Boolean).join(" ") }}</dd></div>
+            <div v-if="sees('particulars')"><dt>{{ p.educore_national_id ? "National ID number" : "Passport number" }}</dt><dd>{{ identity || "Not recorded" }}</dd></div>
+            <div v-if="record.personal.date_of_birth"><dt>Date of birth</dt><dd>{{ formatDate(record.personal.date_of_birth) }}</dd></div>
+            <div v-if="record.personal.gender"><dt>Gender</dt><dd>{{ record.personal.gender }}</dd></div>
+            <div v-if="record.personal.nationality"><dt>Nationality</dt><dd>{{ record.personal.nationality }}</dd></div>
+            <div v-if="p.educore_home_language"><dt>Home language</dt><dd>{{ p.educore_home_language }}</dd></div>
+            <div v-if="p.educore_region_of_origin || p.educore_home_town"><dt>Place of origin</dt><dd>{{ [p.educore_home_town, p.educore_region_of_origin].filter(Boolean).join(", ") }}</dd></div>
+            <div v-if="record.joining_date"><dt>Date of first registration</dt><dd>{{ formatDate(record.joining_date) }}</dd></div>
+            <div v-if="record.application && sees('particulars')"><dt>Application reference</dt><dd>{{ record.application }}</dd></div>
+          </dl>
+        </EcPanel>
+        <EcPanel title="Contact details">
+          <dl class="ec-facts">
+            <div><dt>Email</dt><dd>{{ record.personal.email || "Not recorded" }}</dd></div>
+            <div><dt>Mobile</dt><dd>{{ record.personal.mobile || "Not recorded" }}</dd></div>
+            <div v-if="p.educore_alternative_phone"><dt>Alternative number</dt><dd>{{ p.educore_alternative_phone }}</dd></div>
+            <div v-if="record.personal.address || record.personal.city"><dt>Residential address</dt><dd>{{ [record.personal.address, record.personal.city].filter(Boolean).join(", ") }}</dd></div>
+            <div v-if="p.educore_postal_address"><dt>Postal address</dt><dd>{{ p.educore_postal_address }}</dd></div>
+          </dl>
+        </EcPanel>
+        <EcPanel title="Next of kin">
+          <dl v-if="record.guardians.length" class="ec-facts stacked">
+            <div v-for="g in record.guardians" :key="g.name">
+              <dt>{{ g.relation === "Others" ? "Next of kin" : g.relation }}</dt>
+              <dd>{{ g.name }}<template v-if="g.phone"> · {{ g.phone }}</template><template v-if="g.email"> · {{ g.email }}</template></dd>
+            </div>
+          </dl>
+          <p v-else class="none ec-muted">Not recorded</p>
+        </EcPanel>
+        <EcPanel v-if="sees('support')" title="Special support requirements">
+          <p class="none">{{ p.educore_disability ? (p.educore_support_needs || "Disability or impairment declared") : "None declared" }}</p>
+        </EcPanel>
+        <EcPanel v-if="sees('documents')" title="Admission documents" flush>
+          <table v-if="record.documents.length" class="ec-table">
+            <tbody>
+              <tr v-for="d in record.documents" :key="d.document_type">
+                <td><a v-if="d.file_url" :href="d.file_url" target="_blank" rel="noopener">{{ d.document_type }}</a><template v-else>{{ d.document_type }}</template></td>
+                <td class="num"><StatusTag kind="document" :value="d.status" /></td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="none ec-muted">No documents on file</p>
+        </EcPanel>
+      </template>
     </template>
 
     <template v-if="record" #aside>
-      <EcPanel title="Student">
+      <EcPanel title="Student profile" class="profile">
+        <div class="photo">
+          <img v-if="record.photo" :src="record.photo" :alt="`Photograph of ${record.student_name}`" />
+          <span v-else class="initials" aria-hidden="true">{{ initials }}</span>
+        </div>
         <dl class="ec-facts stacked">
-          <div><dt>Full name</dt><dd>{{ [p.educore_title, record.student_name].filter(Boolean).join(" ") }}</dd></div>
-          <div><dt>{{ p.educore_national_id ? "National ID" : "Passport" }}</dt><dd>{{ identity || "Not recorded" }}</dd></div>
-          <div v-if="record.personal.date_of_birth"><dt>Date of birth</dt><dd>{{ formatDate(record.personal.date_of_birth) }}</dd></div>
-          <div v-if="record.personal.gender"><dt>Gender</dt><dd>{{ record.personal.gender }}</dd></div>
-          <div v-if="record.personal.nationality"><dt>Nationality</dt><dd>{{ record.personal.nationality }}</dd></div>
-          <div v-if="p.educore_home_language"><dt>Home language</dt><dd>{{ p.educore_home_language }}</dd></div>
-          <div v-if="p.educore_region_of_origin || p.educore_home_town"><dt>Origin</dt><dd>{{ [p.educore_home_town, p.educore_region_of_origin].filter(Boolean).join(", ") }}</dd></div>
-          <div v-if="record.joining_date"><dt>Joined</dt><dd>{{ formatDate(record.joining_date) }}</dd></div>
-          <div v-if="record.application"><dt>Application</dt><dd>{{ record.application }}</dd></div>
+          <div><dt>Student number</dt><dd>{{ record.name }}</dd></div>
+          <div v-if="snapshotProgramme"><dt>Programme</dt><dd>{{ snapshotProgramme }}</dd></div>
+          <div v-if="record.campus"><dt>Campus</dt><dd>{{ record.campus }}</dd></div>
+          <div v-if="record.personal.email"><dt>Email</dt><dd>{{ record.personal.email }}</dd></div>
+          <div v-if="record.personal.mobile"><dt>Mobile</dt><dd>{{ record.personal.mobile }}</dd></div>
         </dl>
-      </EcPanel>
-
-      <EcPanel v-if="version" title="Curriculum">
-        <dl class="ec-facts stacked">
-          <div>
-            <dt>Version</dt>
-            <dd>
-              <RouterLink v-if="session.hasRole(...CURRICULUM_ROLES)" class="link" :to="{ name: 'curriculum-programme', params: { name: version.programme }, query: { version: version.version } }">{{ version.label }}</RouterLink>
-              <template v-else>{{ version.label }}</template>
-            </dd>
-          </div>
-          <div v-if="version.intake"><dt>Intake</dt><dd>{{ version.intake }}</dd></div>
-          <div v-if="version.moved"><dt>Moved by the Registrar</dt><dd>{{ version.moved.reason }} · {{ formatDate(version.moved.on) }}</dd></div>
-        </dl>
-        <template v-if="version.newer.length" #footer>
-          <EcButton label="Move to a newer version" variant="ghost" size="sm" @click="startMove" />
+        <template v-if="record.may_set_photo" #footer>
+          <label class="upload">
+            <input type="file" accept="image/jpeg,image/png" class="sr-only" :disabled="uploading" @change="uploadPhoto" />
+            {{ uploading ? "Uploading…" : record.photo ? "Replace photograph" : "Add photograph" }}
+          </label>
         </template>
       </EcPanel>
 
-      <EcPanel title="Contact">
-        <dl class="ec-facts stacked">
-          <div><dt>Email</dt><dd>{{ record.personal.email || "Not recorded" }}</dd></div>
-          <div><dt>Mobile</dt><dd>{{ record.personal.mobile || "Not recorded" }}</dd></div>
-          <div v-if="record.personal.address || record.personal.city"><dt>Address</dt><dd>{{ [record.personal.address, record.personal.city].filter(Boolean).join(", ") }}</dd></div>
-          <div v-if="p.educore_postal_address"><dt>Postal address</dt><dd>{{ p.educore_postal_address }}</dd></div>
-        </dl>
-      </EcPanel>
-
-      <EcPanel title="Next of kin">
-        <dl v-if="record.guardians.length" class="ec-facts stacked">
-          <div v-for="g in record.guardians" :key="g.name">
-            <dt>{{ g.relation === "Others" ? "Next of kin" : g.relation }}</dt>
-            <dd>{{ g.name }}<template v-if="g.phone"> · {{ g.phone }}</template><template v-if="g.email"> · {{ g.email }}</template></dd>
-          </div>
-        </dl>
-        <p v-else class="none ec-muted">Not recorded</p>
-      </EcPanel>
-
-      <EcPanel v-if="record.holds.length" title="Financial hold">
-        <p v-for="h in record.holds" :key="h.reason" class="none">{{ h.reason }} · since {{ formatDate(h.placed_on) }}</p>
-      </EcPanel>
-
-      <EcPanel title="Fees paid by">
-        <dl v-if="record.sponsors.length" class="ec-facts stacked">
-          <div v-for="s in record.sponsors" :key="`${s.sponsor_name}-${s.academic_year}`">
-            <dt>{{ s.academic_year }}</dt>
-            <dd>{{ s.sponsor_name }} · {{ s.cover }}<template v-if="s.amount"> · {{ formatMoney(s.amount) }}</template><template v-if="s.sponsor_reference"> · {{ s.sponsor_reference }}</template></dd>
-          </div>
-        </dl>
-        <p v-else class="none">{{ p.educore_fee_payer ? (p.educore_fee_payer_name || p.educore_fee_payer) : "Not recorded" }}</p>
-      </EcPanel>
-
-      <EcPanel v-if="p.educore_disability" title="Support">
-        <p class="none">{{ p.educore_support_needs || "Has a disability or impairment" }}</p>
-      </EcPanel>
-
-      <EcPanel v-if="record.studies.left_on" :title="record.studies.interrupted_until ? 'Studies interrupted' : 'Studies ended'">
-        <p class="none">
-          Last day attending {{ formatDate(record.studies.left_on) }}<template v-if="record.studies.interrupted_until"> · registers again for {{ record.studies.interrupted_until }}</template><template v-if="record.studies.note"> · {{ record.studies.note }}</template>
-        </p>
-        <template v-if="record.studies.interrupted_until && session.holds('studies_request')" #footer>
-          <EcButton label="Returning early" size="sm" :loading="resuming" @click="resume" />
+      <EcPanel v-if="record.holds.length || record.hold_office" title="Holds" :flush="record.holds.length > 0">
+        <table v-if="record.holds.length" class="ec-table">
+          <tbody>
+            <tr v-for="h in record.holds" :key="h.name">
+              <td>
+                {{ h.reason }}
+                <div class="ec-muted">{{ h.office }} · since {{ formatDate(h.placed_on) }}<template v-if="h.placed_by"> · {{ h.placed_by }}</template></div>
+              </td>
+              <td class="num">
+                <EcButton v-if="h.office === record.hold_office" label="Lift" size="sm" variant="ghost" @click="(lifting = h), (liftNote = '')" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="none ec-muted">No active holds. A hold suspends registration, transcripts and graduation until it is lifted.</p>
+        <template v-if="record.hold_office" #footer>
+          <EcButton label="Place a hold" size="sm" variant="ghost" @click="(placing = true), (holdReason = '')" />
         </template>
-      </EcPanel>
-
-      <EcPanel v-if="record.completion" title="Programme completed">
-        <p class="none">{{ record.completion.programme }}, {{ formatDate(record.completion.on) }}<template v-if="record.completion.reference"> · {{ record.completion.reference }}</template></p>
-      </EcPanel>
-
-      <EcPanel v-if="record.standing_note" title="Standing">
-        <p class="none">{{ record.standing_note }}</p>
       </EcPanel>
     </template>
   </RecordPage>
+  <EcModal
+    :open="placing"
+    title="Place a hold"
+    :description="`${record?.student_name ?? ''}: registration, transcripts and graduation wait until ${record?.hold_office === 'Registry' ? 'the Registry' : record?.hold_office} lifts it. The student is told.`"
+    @update:open="(v: boolean) => (placing = v)"
+  >
+    <EcField label="Reason" for="hold-reason" hint="The student sees this">
+      <Textarea id="hold-reason" v-model="holdReason" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="placing = false" />
+      <EcButton label="Place the hold" :loading="savingHold" :disabled="!holdReason.trim()" @click="placeHold" />
+    </template>
+  </EcModal>
+  <EcModal :open="lifting !== null" title="Lift the hold" :description="lifting?.reason" @update:open="(v: boolean) => !v && (lifting = null)">
+    <EcField label="Why it is lifted" for="lift-note">
+      <Textarea id="lift-note" v-model="liftNote" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="lifting = null" />
+      <EcButton label="Lift the hold" :loading="savingHold" :disabled="!liftNote.trim()" @click="liftHold" />
+    </template>
+  </EcModal>
   <EcModal :open="moving" title="Move to a newer curriculum version" :description="version ? `Now on ${version.label}` : ''" @update:open="(v: boolean) => (moving = v)">
     <EcField label="Version" for="move-to">
       <Select v-model="moveTo" input-id="move-to" :options="version?.newer ?? []" option-label="label" option-value="name" fluid />
@@ -308,6 +580,64 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
 </template>
 
 <style scoped>
+.alerts {
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in srgb, #b7791f 35%, var(--ec-border));
+  border-left: 3px solid #b7791f;
+  border-radius: var(--ec-radius-sm);
+  background: color-mix(in srgb, #b7791f 7%, var(--ec-surface));
+  font-size: 0.875rem;
+}
+.alerts ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+.tabs {
+  margin-top: 0.25rem;
+}
+.fail {
+  color: #a12a1f;
+  font-weight: 600;
+}
+.photo {
+  display: grid;
+  place-items: center;
+  margin-bottom: 1rem;
+}
+.photo img,
+.photo .initials {
+  width: 7.5rem;
+  height: 9rem;
+  border-radius: var(--ec-radius-sm);
+  border: 1px solid var(--ec-border);
+  object-fit: cover;
+}
+.photo .initials {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--ec-accent) 10%, var(--ec-surface));
+  color: var(--ec-accent);
+  font-size: 2rem;
+  font-weight: 700;
+}
+.upload {
+  color: var(--ec-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
 .none {
   margin: 0;
 }

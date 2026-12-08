@@ -10,8 +10,7 @@ export const GRADUATION_ROLES = [
   "Head of Department",
   "Campus Director",
   "Executive Management",
-  "System Manager",
-];
+  ];
 
 const API = "educore.api.v1.graduation";
 

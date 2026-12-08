@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("the timetable officer sees the campus's week, the classes and the rooms", async ({ page }) => {
   await signIn(page, "timetable-officer.whk");
-  await page.getByRole("link", { name: "Timetable", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Timetable", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Timetable", exact: true })).toBeVisible();
   const times = page.locator(".week button.slot");
   await expect(times.first()).toBeVisible();
@@ -23,7 +23,7 @@ test("the timetable officer sees the campus's week, the classes and the rooms", 
 
 test("the registrar reads the timetable only", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Timetable", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Timetable", exact: true }).click();
   await expect(page.locator(".week .slot").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Add a class time" })).toHaveCount(0);
   await expect(page.locator(".week button.slot")).toHaveCount(0);

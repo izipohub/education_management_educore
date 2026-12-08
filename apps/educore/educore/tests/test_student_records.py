@@ -69,3 +69,42 @@ class TestStudentRecords(IntegrationTestCase):
 		documents.verify(enrollment, "FORGED1234")
 		self.assertEqual(frappe.local.response.get("http_status_code"), 404)
 
+
+	def test_each_role_receives_only_the_parts_it_may_see(self):
+		martha = frappe.db.get_value("Student", {"user": "student1.osh@educore.localhost"})
+		_as("registrar")
+		full = student_records.student(martha)
+		self.assertEqual(set(full["sees"]), set(student_records.PARTS))
+		self.assertIsNotNone(full["results"])
+		self.assertIn("credits_earned", full["snapshot"])
+		self.assertIn("owing", full["snapshot"])
+		# an accommodation officer: who the student is, how to reach them, their support needs; no marks or money
+		_as("accommodation-officer.osh")
+		limited = student_records.student(martha)
+		self.assertEqual(limited["sees"], ["support"])
+		for part in ("results", "attendance", "requests", "cases"):
+			self.assertIsNone(limited[part])
+		self.assertEqual(limited["invoices"], [])
+		self.assertEqual(limited["sponsors"], [])
+		self.assertNotIn("credits_earned", limited["snapshot"])
+		self.assertNotIn("owing", limited["snapshot"])
+		self.assertNotIn("educore_national_id", limited["particulars"])
+		self.assertIsNone(limited["personal"]["date_of_birth"])
+		self.assertIn("educore_support_needs", limited["particulars"])
+		self.assertFalse(any(e.get("about") == "discipline" for e in limited["history"]))
+		# nor the marks through the academic record PDF
+		self.assertRaises(frappe.PermissionError, documents.academic_record, martha)
+		# an examinations officer: results and attendance, no fees or disciplinary cases
+		_as("examinations-officer")
+		exams = student_records.student(martha)
+		self.assertEqual(set(exams["sees"]), {"results", "attendance"})
+		self.assertIsNone(exams["cases"])
+		self.assertEqual(exams["invoices"], [])
+
+	def test_only_the_registry_keeps_the_photograph(self):
+		martha = frappe.db.get_value("Student", {"user": "student1.osh@educore.localhost"})
+		_as("registrar")
+		self.assertTrue(student_records.student(martha)["may_set_photo"])
+		_as("examinations-officer")
+		self.assertFalse(student_records.student(martha)["may_set_photo"])
+		self.assertRaises(frappe.PermissionError, student_records.set_photo, martha)

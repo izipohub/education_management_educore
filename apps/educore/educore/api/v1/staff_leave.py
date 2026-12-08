@@ -133,14 +133,14 @@ def settings() -> dict:
 			for t, (minimum, setting, years, every_day, _unpaid, _only) in leave.TYPES.items()
 			if setting
 		],
-		"can_edit": "HR Manager" in frappe.get_roles() or "System Manager" in frappe.get_roles(),
+		"can_edit": "HR Manager" in frappe.get_roles(),
 		"modified": str(s.modified) if s.modified else None,
 	}
 
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(values: dict | str) -> dict:
-	if not {"HR Manager", "System Manager"} & set(frappe.get_roles()):
+	if not {"HR Manager"} & set(frappe.get_roles()):
 		frappe.throw(_("The HR Manager sets the leave entitlements"), frappe.PermissionError)
 	values = frappe.parse_json(values) if isinstance(values, str) else values
 	doc = frappe.get_doc("Staff Leave Settings")

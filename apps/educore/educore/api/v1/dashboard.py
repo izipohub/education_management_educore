@@ -13,6 +13,12 @@ ADMISSIONS = ("Admissions Officer", "Registrar", "Campus Director", "Executive M
 ENROLMENT = ("Registry Officer", "Registrar", "Campus Director", "Executive Management")
 REGISTRATION = ("Faculty Officer", "Registrar", "Dean", "Head of Department", "Campus Director", "Executive Management")
 FEES = ("Bursar", "Finance Officer", "Student Fees Officer", "Cashier", "Executive Management", "Campus Director")
+RESULTS = ("Registrar", "Examinations Officer", "Dean", "Head of Department", "Campus Director", "Executive Management")
+RECORDS = ("Registrar", "Registry Officer")
+STAFF = ("Executive Management", "HR Manager", "HR User", "Campus Director")
+HEADS = ("Head of Department", "Dean")
+#: the order marks go through (educore.examinations)
+MARK_STAGES = ("Draft", "Submitted", "Moderated", "Approved", "Published")
 
 
 def _has(roles: tuple) -> bool:
@@ -48,6 +54,7 @@ def stats(campus: str | None = None) -> dict:
 	if campus and campus not in campuses:
 		frappe.throw(_("You do not work on {0}").format(campus), frappe.PermissionError)
 	frappe.local.educore_dashboard_campus = campus or None
+	frappe.local.educore_dashboard_campuses = campuses
 
 	sections = {}
 	# the student figures for the student offices (a lecturer reads their own students on My modules)
@@ -63,6 +70,18 @@ def stats(campus: str | None = None) -> dict:
 		sections["registration"] = _registration()
 	if _has(FEES) and frappe.has_permission("Sales Invoice", "read"):
 		sections["fees"] = _fees()
+	if _has(RESULTS):
+		sections["results"] = _results()
+	if _has(RECORDS):
+		sections["records"] = _records()
+	if _has(STAFF) and frappe.has_permission("Employee", "read"):
+		sections["staff"] = _staff()
+	if _has(HEADS):
+		sections["department"] = _safely_dict(_department)
+	from educore.academics.lecturers import instructors_of
+
+	if instructors_of(frappe.session.user):
+		sections["teaching"] = _safely_dict(_teaching)
 	return {
 		"today": nowdate(),
 		"campus": campus,
@@ -72,7 +91,66 @@ def stats(campus: str | None = None) -> dict:
 		"work": _work(),
 		# a lecturer's lessons today, each with its register
 		"lessons": _lessons_today(),
+		# the academic calendar's next dates and the committees' next meetings, for staff
+		"upcoming": _upcoming() if _has(("University Staff",)) else None,
 	}
+
+
+def _campus_scope(filters: dict) -> dict:
+	"""For records read past Desk permissions (the role is checked first): the campus chosen, else the user's campuses"""
+	campus = getattr(frappe.local, "educore_dashboard_campus", None)
+	campuses = getattr(frappe.local, "educore_dashboard_campuses", None) or []
+	return {**filters, "campus": campus or ("in", campuses or [""])}
+
+
+def _results() -> dict:
+	"""Mark sheets of the latest year that has any, by where they are in their way to publication"""
+	years = frappe.get_all("Mark Sheet", filters=_campus_scope({}), pluck="academic_year", distinct=True)
+	year = max((y for y in years if y), default=None)
+	if not year:
+		return {"academic_year": None, "total": 0, "published": 0, "by_status": []}
+	rows = frappe.get_all("Mark Sheet", filters=_campus_scope({"academic_year": year}), fields=["status", {"COUNT": "*", "as": "count"}], group_by="status")
+	counts = {r.status: r.count for r in rows}
+	return {
+		"academic_year": year,
+		"total": sum(counts.values()),
+		"published": counts.get("Published", 0),
+		"by_status": [{"label": s, "value": counts.get(s, 0)} for s in MARK_STAGES],
+		"pass_rate": _overall(_pass_rates(None, limit=1000)),
+	}
+
+
+def _overall(rates: list[dict]) -> int | None:
+	sat = sum(r["sat"] for r in rates)
+	return round(100 * sum(r["passed"] for r in rates) / sat) if sat else None
+
+
+def _records() -> dict:
+	"""The registry's requests waiting: transcripts to issue, studies requests to decide"""
+	transcripts = frappe.db.count("Transcript Request", _campus_scope({"status": "Requested"}))
+	studies = frappe.db.count("Studies Request", _campus_scope({"status": "Submitted"}))
+	return {"transcripts": transcripts, "studies": studies, "total": transcripts + studies}
+
+
+def _upcoming() -> dict:
+	today = nowdate()
+	events = frappe.get_all(
+		"Calendar Event",
+		filters={"cancelled": 0},
+		# a one-day date has no end
+		or_filters={"starts_on": (">=", today), "ends_on": (">=", today)},
+		fields=["name", "title", "category", "starts_on", "ends_on"],
+		order_by="starts_on asc",
+		limit=5,
+	)
+	meetings = frappe.get_all(
+		"Committee Meeting",
+		filters={"status": "Scheduled", "meeting_date": (">=", today)},
+		fields=["name", "committee", "meeting_date", "venue"],
+		order_by="meeting_date asc",
+		limit=3,
+	)
+	return {"events": events, "meetings": meetings}
 
 
 def _students() -> dict:
@@ -201,6 +279,110 @@ def _fees() -> dict:
 		"collected": flt(collected, 2),
 		"outstanding": flt(invoiced - collected, 2),
 		"by_campus": sorted(campuses, key=lambda c: -c["invoiced"]),
+		"by_month": _collected_by_month(),
+		"largest": _largest_balances(),
+	}
+
+
+def _collected_by_month(months: int = 12) -> list[dict]:
+	"""Student fees received per calendar month (Payment Entries from student customers), oldest first"""
+	today = getdate(nowdate())
+	start = getdate(add_months(today, -(months - 1))).replace(day=1)
+	filters = {"docstatus": 1, "payment_type": "Receive", "party_type": "Customer", "posting_date": (">=", start)}
+	campus = getattr(frappe.local, "educore_dashboard_campus", None)
+	if campus:
+		filters["party"] = ("in", frappe.get_list("Student", filters={"campus": campus}, pluck="customer", limit=0) or [""])
+	totals = dict.fromkeys((getdate(add_months(today, -i)).strftime("%Y-%m") for i in range(months - 1, -1, -1)), 0.0)
+	for row in frappe.get_list("Payment Entry", filters=filters, fields=["posting_date", "paid_amount"], limit=0):
+		key = getdate(row.posting_date).strftime("%Y-%m")
+		if key in totals:
+			totals[key] += flt(row.paid_amount)
+	return [{"label": k, "value": flt(v, 2)} for k, v in totals.items()]
+
+
+def _largest_balances(limit: int = 5) -> list[dict]:
+	rows = frappe.get_list(
+		"Sales Invoice",
+		filters=_in_scope({"docstatus": 1, "student": ("is", "set"), "outstanding_amount": (">", 0)}),
+		fields=["student", {"SUM": "outstanding_amount", "as": "owed"}],
+		group_by="student",
+		order_by="owed desc",
+		limit=limit,
+	)
+	names = dict(frappe.get_all("Student", filters={"name": ("in", [r.student for r in rows] or [""])}, fields=["name", "student_name"], as_list=True))
+	return [{"student": r.student, "student_name": names.get(r.student, r.student), "owed": flt(r.owed, 2)} for r in rows]
+
+
+def _safely_dict(build) -> dict | None:
+	try:
+		return build()
+	except Exception:
+		frappe.log_error(title="EduCore dashboard section")
+		return None
+
+
+def _staff() -> dict:
+	campus = getattr(frappe.local, "educore_dashboard_campus", None)
+	filters = {"status": "Active", **({"branch": campus} if campus else {})}
+	rows = frappe.get_list("Employee", filters=filters, fields=["branch", {"COUNT": "*", "as": "count"}], group_by="branch", limit=0)
+	return {
+		"total": sum(r["count"] for r in rows),
+		"by_campus": sorted(({"label": r.branch or "University-wide", "value": r["count"]} for r in rows), key=lambda r: -r["value"]),
+	}
+
+
+def _department() -> dict:
+	"""For a Head of Department or Dean: this year's classes in their courses, who teaches them, and how they did"""
+	courses = frappe.get_list("Course", pluck="name", limit=0)
+	years = frappe.get_all("Student Group", filters={"course": ("in", courses or [""]), "disabled": 0}, pluck="academic_year", distinct=True)
+	year = max((y for y in years if y), default=None)
+	groups = frappe.get_all("Student Group", filters={"course": ("in", courses or [""]), "academic_year": year, "disabled": 0}, pluck="name") if year else []
+	lecturers = set(frappe.get_all("Student Group Instructor", filters={"parent": ("in", groups or [""]), "parenttype": "Student Group"}, pluck="instructor"))
+	students = set(frappe.get_all("Student Group Student", filters={"parent": ("in", groups or [""]), "active": 1}, pluck="student"))
+	return {"academic_year": year, "classes": len(groups), "lecturers": len(lecturers), "students": len(students), "results": _pass_rates(courses)}
+
+
+def _pass_rates(courses: list[str] | None = None, limit: int = 8) -> list[dict]:
+	"""Published results per course: how many passed of those who sat (first attempt)"""
+	filters = {"status": "Published"}
+	if courses is not None:
+		filters["course"] = ("in", courses or [""])
+	sheets = frappe.get_all("Mark Sheet", filters=filters, fields=["name", "course"])
+	by_course: dict[str, list[int]] = {}
+	for sheet in sheets:
+		for result in frappe.get_all("Mark Sheet Entry", filters={"parent": sheet.name, "parenttype": "Mark Sheet"}, pluck="result"):
+			if result in ("Pass", "Supplementary", "Fail"):
+				tally = by_course.setdefault(sheet.course, [0, 0])
+				tally[1] += 1
+				tally[0] += result == "Pass"
+	codes = dict(frappe.get_all("Course", filters={"name": ("in", list(by_course) or [""])}, fields=["name", "educore_course_code"], as_list=True))
+	rows = [{"label": codes.get(c) or c, "value": round(100 * p / n), "passed": p, "sat": n} for c, (p, n) in by_course.items() if n]
+	return sorted(rows, key=lambda r: r["value"])[:limit]
+
+
+def _teaching() -> dict:
+	"""For a lecturer: their classes this year, how many students, and where each class's marks are"""
+	groups = _my_groups()
+	sheets = {
+		s.student_group: s.status
+		for s in frappe.get_all("Mark Sheet", filters={"student_group": ("in", [g.name for g in groups] or [""])}, fields=["student_group", "status"])
+	}
+	codes = dict(frappe.get_all("Course", filters={"name": ("in", [g.course for g in groups] or [""])}, fields=["name", "educore_course_code"], as_list=True))
+	classes = [
+		{
+			"group": g.name,
+			"code": codes.get(g.course) or g.course,
+			"course": g.course,
+			"students": frappe.db.count("Student Group Student", {"parent": g.name, "active": 1}),
+			"marks": sheets.get(g.name) or "Not started",
+		}
+		for g in groups
+	]
+	return {
+		"academic_year": groups[0].academic_year if groups else None,
+		"classes": classes,
+		"students": sum(c["students"] for c in classes),
+		"marks_open": sum(1 for c in classes if c["marks"] in ("Not started", "Draft") and c["students"]),
 	}
 
 
@@ -231,7 +413,7 @@ def _work() -> list[dict]:
 	from educore.access import approvals
 
 	items += _approval_work(approvals.mine())
-	if _has(("Registrar", "Registry Officer", "System Manager")):
+	if _has(("Registrar", "Registry Officer")):
 		items += _safely(_registry_work)
 	if _has(("Faculty Officer", "Head of Department", "Dean", "Registrar")):
 		items += _safely(_curriculum_work)
@@ -343,7 +525,7 @@ def _approval_work(mine: list[str]) -> list:
 		return sum(1 for r in rows if test(r))
 
 	builders = {
-		"studies_request": lambda: [_item(_("Studies requests to decide"), studies_requests.queue()["counts"]["Submitted"], "/studies-requests")],
+		"studies_request": lambda: [_item(_("Changes to studies to decide"), studies_requests.queue()["counts"]["Submitted"], "/changes-to-studies")],
 		"registration": lambda: [
 			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"})
 		],
@@ -525,11 +707,14 @@ def _lessons_today() -> list[dict]:
 def _service_work() -> list:
 	from educore.api.v1 import service_requests
 
+	from educore.academics.service_requests import OFFICES
+
 	rows = [r for r in service_requests.queue()["rows"] if r["status"] in ("Submitted", "In progress")]
-	return [
-		_item(_("Service requests overdue"), sum(1 for r in rows if r["overdue"]), "/service-requests", {"tab": "overdue"}),
-		_item(_("Service requests to answer"), len(rows), "/service-requests"),
-	]
+	overdue = _item(_("Student enquiries overdue"), sum(1 for r in rows if r["overdue"]), "/enquiries", {"tab": "overdue"})
+	# the Registrar oversees the offices: only what is late; those who answer see everything waiting
+	if not set(frappe.get_roles()) & set(OFFICES.values()):
+		return [overdue]
+	return [overdue, _item(_("Student enquiries to answer"), len(rows), "/enquiries")]
 
 
 def _discipline_work() -> list:

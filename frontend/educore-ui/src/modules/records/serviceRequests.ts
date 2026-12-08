@@ -14,9 +14,9 @@ export const SERVICE_ROLES = [
   "Student Fees Officer",
   "Financial Aid Officer",
   "Accommodation Officer",
-  "System Manager",
+  "System Manager", // ICT works the ICT office's requests (passwords, accounts), nothing else
 ];
-export const CATEGORY_ROLES = ["Registrar", "System Manager"];
+export const CATEGORY_ROLES = ["Registrar"];
 
 export type ServiceStatus = "Submitted" | "In progress" | "Resolved" | "Declined" | "Withdrawn";
 

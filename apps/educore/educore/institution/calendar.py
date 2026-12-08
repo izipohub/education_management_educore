@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, getdate
 
-KEEP_ROLES = ("Registrar", "System Manager")
+KEEP_ROLES = ("Registrar",)
 HOLIDAY, TEACHING, REGISTRATION, EXAMINATIONS, GRADUATION, MEETING, OTHER = (
 	"Holiday", "Teaching", "Registration", "Examinations", "Graduation", "Meeting", "Other",
 )
@@ -25,7 +25,7 @@ def can_keep() -> bool:
 
 
 def is_staff() -> bool:
-	return bool(set(frappe.get_roles()) & {"University Staff", "System Manager"})
+	return bool(set(frappe.get_roles()) & {"University Staff"})
 
 
 def validate_event(doc):

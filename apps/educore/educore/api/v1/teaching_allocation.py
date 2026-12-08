@@ -16,7 +16,7 @@ from frappe import _
 from educore.academics.calendar import term
 
 #: who allocates lecturers and updates class lists
-EDIT_ROLES = ("Head of Department", "Dean", "System Manager")
+EDIT_ROLES = ("Head of Department", "Dean")
 #: who reads the allocation
 #: Examinations Officer (who teaches a class whose marks are late), Quality Assurance, Executive Management: read only
 READ_ROLES = (

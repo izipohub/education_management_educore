@@ -3,7 +3,7 @@ import { openRow, record, signIn, tableRow } from "./support";
 
 test("a registry officer enrols their campus's admitted applicants", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Registration", exact: true })).toBeVisible();
 
   await openRow(page, "Maria Kandjii");
@@ -18,7 +18,7 @@ test("a registry officer enrols their campus's admitted applicants", async ({ pa
 
 test("enrolled students show their fees", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   await page.getByRole("combobox", { name: "Academic year" }).click();
   await page.getByRole("option", { name: "2026", exact: true }).click();
   await page.getByRole("tab", { name: /^Registered/ }).click();
@@ -30,5 +30,5 @@ test("enrolled students show their fees", async ({ page }) => {
 
 test("admissions officers do not enrol", async ({ page }) => {
   await signIn(page, "admissions-officer.whk");
-  await expect(page.getByRole("link", { name: "Registration", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true })).toHaveCount(0);
 });

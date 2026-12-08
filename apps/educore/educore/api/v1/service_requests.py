@@ -11,7 +11,7 @@ from frappe.utils import cint, flt
 
 from educore.academics import service_requests as sr
 
-SETUP_ROLES = ("Registrar", "System Manager")
+SETUP_ROLES = ("Registrar",)
 STATUSES = (sr.SUBMITTED, sr.IN_PROGRESS, sr.RESOLVED, sr.DECLINED, sr.WITHDRAWN)
 
 
@@ -30,7 +30,7 @@ def _upload() -> tuple[bytes, str] | None:
 def _mine(name: str):
 	doc = frappe.get_doc("Service Request", name)
 	if doc.student != _student():
-		frappe.throw(_("This is not your request"), frappe.PermissionError)
+		frappe.throw(_("This is not your enquiry"), frappe.PermissionError)
 	return doc
 
 
@@ -81,7 +81,7 @@ def withdraw(name: str) -> dict:
 def _offices() -> list[str]:
 	offices = sr.offices_of()
 	if not offices:
-		frappe.throw(_("Service requests are handled by the university's offices"), frappe.PermissionError)
+		frappe.throw(_("Student enquiries are answered by the university's offices"), frappe.PermissionError)
 	return offices
 
 
@@ -100,7 +100,7 @@ def _in_scope(rows: list) -> list:
 def _handled(name: str):
 	rows = _in_scope(frappe.get_all("Service Request", filters={"name": name, "office": ("in", _offices())}, fields=["name", "student", "campus"]))
 	if not rows:
-		frappe.throw(_("This request is not for your office"), frappe.PermissionError)
+		frappe.throw(_("This enquiry is not for your office"), frappe.PermissionError)
 	return frappe.get_doc("Service Request", name)
 
 
@@ -204,7 +204,7 @@ def categories() -> dict:
 def save_category(data: dict | str) -> dict:
 	"""A category added or changed; one already asked for keeps its name (mark it not in use and add another)"""
 	if not set(frappe.get_roles()) & set(SETUP_ROLES):
-		frappe.throw(_("Service request categories are the Registrar's"), frappe.PermissionError)
+		frappe.throw(_("Enquiry categories are the Registrar's"), frappe.PermissionError)
 	data = frappe.parse_json(data)
 	name = (data.get("name") or "").strip()
 	new_name = (data.get("category_name") or name).strip()

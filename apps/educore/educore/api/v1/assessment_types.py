@@ -12,7 +12,7 @@ from frappe.utils import cint, flt
 
 from educore.academics import assessment_types
 
-EDIT_ROLES = ("Dean", "System Manager")
+EDIT_ROLES = ("Dean",)
 READ_ROLES = (*EDIT_ROLES, "Head of Department", "Faculty Officer", "Registrar", "Examinations Officer", "Quality Assurance Officer", "Executive Management")
 
 

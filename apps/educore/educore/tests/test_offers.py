@@ -24,7 +24,7 @@ class TestOffers(IntegrationTestCase):
 			self.skipTest("run educore.setup.demo.create_demo_university first")
 		self._mute, frappe.flags.mute_emails = frappe.flags.mute_emails, True
 		self.sent = []
-		patcher = patch.object(notify, "_deliver", lambda recipient, subject, body, doc: self.sent.append((recipient, subject, body)))
+		patcher = patch.object(notify, "_deliver", lambda recipient, subject, body, doc, formal=False: self.sent.append((recipient, subject, body)))
 		patcher.start()
 		self.addCleanup(patcher.stop)
 

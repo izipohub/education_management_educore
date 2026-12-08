@@ -12,7 +12,7 @@ ROLES = ("Chair", "Deputy chair", "Secretary", "Ex officio member", "Member", "S
 
 
 def _require():
-	if not set(frappe.get_roles()) & {"University Staff", "System Manager"}:
+	if not set(frappe.get_roles()) & {"University Staff"}:
 		frappe.throw(_("Committees are for staff"), frappe.PermissionError)
 
 

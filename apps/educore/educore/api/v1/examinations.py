@@ -20,9 +20,9 @@ from educore.academics import gradebook, notify, results
 from educore.api.v1.teaching import _instructors
 from educore.api.v1.teaching_allocation import _courses
 
-MODERATE_ROLES = ("Head of Department", "Dean", "System Manager")
-EXAM_ROLES = ("Examinations Officer", "System Manager")
-RULES_ROLES = ("Registrar", "System Manager")
+MODERATE_ROLES = ("Head of Department", "Dean")
+EXAM_ROLES = ("Examinations Officer",)
+RULES_ROLES = ("Registrar",)
 #: Campus Director, Quality Assurance and Executive Management follow results; they decide nothing here
 READ_ROLES = (*MODERATE_ROLES, *EXAM_ROLES, "Registrar", "Faculty Officer", "Campus Director", "Quality Assurance Officer", "Executive Management")
 #: the steps of the approval matrix (educore.access.approvals): who approves an assessment plan, moderates,
@@ -606,19 +606,4 @@ def my_results() -> dict:
 	student = frappe.db.get_value("Student", {"user": frappe.session.user}, "name")
 	if not student:
 		frappe.throw(_("This page is for students."), frappe.PermissionError)
-	rows = frappe.db.sql(
-		"""select ms.academic_year, ms.course, ms.student_group, e.final_mark, e.grade, e.result, ms.published_on
-		from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
-		where ms.status = 'Published' and e.student = %s order by ms.academic_year desc, ms.course""",
-		student,
-		as_dict=True,
-	)
-	from educore.registration.rules import credits
-
-	for r in rows:
-		r["code"] = frappe.db.get_value("Course", r.course, "educore_course_code")
-		r["credits"] = credits(r.course, student)
-		r["published_on"] = str(r.published_on) if r.published_on else None
-		if r.result in (results.NOT_ADMITTED, results.ABSENT):
-			r["final_mark"] = None
-	return {"results": rows}
+	return {"results": results.published_of(student)}

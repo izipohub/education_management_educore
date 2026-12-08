@@ -6,8 +6,7 @@ import type { AttendanceSummary } from "./attendance";
 export const ALLOCATION_ROLES = [
   "Head of Department",
   "Dean",
-  "System Manager",
-  "Faculty Officer",
+    "Faculty Officer",
   "Timetable Officer",
   "Registrar",
   "Campus Director",

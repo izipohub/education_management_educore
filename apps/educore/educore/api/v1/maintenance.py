@@ -41,7 +41,7 @@ def _row(r, user: str) -> dict:
 
 
 def _managed(user: str) -> list[str]:
-	if not ({"Facilities Manager", "System Manager"} & set(frappe.get_roles(user))):
+	if not ({"Facilities Manager"} & set(frappe.get_roles(user))):
 		return []
 	return sorted(bookings.campuses_of(user))
 
@@ -72,7 +72,7 @@ def overview() -> dict:
 		"reopen_days": cint(settings.reopen_days) or 7,
 		"technicians": frappe.get_all("Employee", filters={"status": "Active", "user_id": ("is", "set")}, fields=["name", "employee_name"], order_by="employee_name asc", limit=0) if managed else [],
 		"contractors": frappe.get_all("Supplier", filters={"disabled": 0}, pluck="name", order_by="name asc") if managed else [],
-		"can_edit_settings": bool({"Facilities Manager", "System Manager"} & set(frappe.get_roles(user))),
+		"can_edit_settings": bool({"Facilities Manager"} & set(frappe.get_roles(user))),
 	}
 
 
@@ -146,7 +146,7 @@ def photo(name: str):
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(values: str | dict) -> dict:
-	if not {"Facilities Manager", "System Manager"} & set(frappe.get_roles()):
+	if not {"Facilities Manager"} & set(frappe.get_roles()):
 		frappe.throw(_("Response times are the Facilities Manager's"), frappe.PermissionError)
 	values = json.loads(values) if isinstance(values, str) else values
 	doc = frappe.get_single(maintenance.SETTINGS)

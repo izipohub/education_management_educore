@@ -14,7 +14,7 @@ async function signIn(page: Page, login: string) {
 
 test("the registrar sets the admission rules", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Admission setup" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admission setup" }).click();
   await expect(page.getByRole("heading", { name: "Admission setup" })).toBeVisible();
 
   // a rule changed and saved, then put back
@@ -59,7 +59,7 @@ test("the registrar sets the admission rules", async ({ page }) => {
 
 test("admissions officers do not see the setup", async ({ page }) => {
   await signIn(page, "admissions-officer.whk");
-  await expect(page.getByRole("link", { name: "Admission setup" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admission setup" })).toHaveCount(0);
   await page.goto("/admission-setup");
   await expect(page).not.toHaveURL(/admission-setup/);
 });

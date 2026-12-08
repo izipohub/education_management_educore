@@ -9,7 +9,7 @@ from frappe.utils import cint, flt, get_first_day, get_last_day, getdate, nowdat
 
 from educore.staff import attendance, leave
 
-EDIT_ROLES = ("HR Manager", "System Manager")
+EDIT_ROLES = ("HR Manager",)
 
 
 def _own() -> str:

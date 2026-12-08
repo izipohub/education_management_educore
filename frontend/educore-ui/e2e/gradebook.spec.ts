@@ -3,7 +3,7 @@ import { signIn, tableRow } from "./support";
 
 test("a lecturer keeps a gradebook: their assessments, the scores, the CA worked out", async ({ page }) => {
   await signIn(page, "lecturer.accf.kmp");
-  await page.getByRole("link", { name: "My modules" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My modules" }).click();
   await tableRow(page, "FIN2511").getByRole("link").first().click();
   await page.getByRole("tab", { name: "Gradebook" }).click();
   await expect(page.getByText("CA: Test 1 25% · Test 2 25% · Assignment 1 25% · Assignment 2 25%")).toBeVisible();

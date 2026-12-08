@@ -1,4 +1,4 @@
-import { get } from "@/core/api/client";
+import { get, http, post, toApiError } from "@/core/api/client";
 import type { Personal } from "@/modules/apply/api";
 import type { Semester } from "@/modules/curriculum/api";
 
@@ -39,6 +39,9 @@ export interface Enrolment {
 export interface StudentRecord {
   name: string;
   student_name: string;
+  /** the official photo (the Registry's), else the student's own profile photo */
+  photo: string | null;
+  may_set_photo: boolean;
   enabled: boolean;
   campus: string | null;
   joining_date: string | null;
@@ -53,8 +56,20 @@ export interface StudentRecord {
   particulars: Partial<Personal>;
   guardians: { name: string; relation: string | null; phone: string | null; email: string | null; address: string | null }[];
   /** sponsors paying the student's fees, by year (educore.finance.sponsors) */
-  /** Finance's active holds */
-  holds: { reason: string; placed_on: string }[];
+  /** the parts of the record this person sees (educore.api.v1.student_records.PARTS); the others are not sent */
+  sees: RecordPart[];
+  /** where the student stands at a glance; each figure only from parts this person sees */
+  snapshot: Snapshot;
+  /** what to know first, in plain words */
+  alerts: string[];
+  results: CourseResult[] | null;
+  attendance: { group: string; course: string; code: string | null; academic_year: string; present: number; absent: number; excused: number; rate: number | null; below: boolean }[] | null;
+  requests: { kind: string; name: string; what: string | null; status: string; on: string; route: string | null }[] | null;
+  cases: { name: string; status: string; level: string | null; reported_on: string; charge: string | null; open: boolean }[] | null;
+  /** every office's active holds (educore.finance.clearance) */
+  holds: RecordHold[];
+  /** the office whose holds this person places and lifts here: the Registry or Student Affairs */
+  hold_office: string | null;
   /** what happened to their studies and when, newest first (educore.academics.history) */
   history: { date: string | null; event: string; detail: string | null; kind: string }[];
   sponsors: { sponsor_name: string; academic_year: string; cover: string; amount: number; status: string; sponsor_reference: string | null }[];
@@ -69,6 +84,53 @@ const API = "educore.api.v1.student_records";
 export const listStudents = (params: { search?: string; campus?: string; program?: string; standing?: string; status?: string }) =>
   get<StudentsPage>(`${API}.students`, params);
 export const getStudent = (name: string) => get<StudentRecord>(`${API}.student`, { name });
+export const placeRecordHold = (student: string, reason: string) => post<StudentRecord>(`${API}.place_hold`, { student_id: student, reason });
+export async function setStudentPhoto(student: string, file: File): Promise<StudentRecord> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("student_id", student);
+  try {
+    return (await http.post<{ message: StudentRecord }>(`/api/method/${API}.set_photo`, form)).data.message;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+export const liftRecordHold = (hold: string, note: string) => post<StudentRecord>(`${API}.lift_hold`, { hold, note });
+
+export type RecordPart = "results" | "attendance" | "fees" | "requests" | "discipline" | "particulars" | "documents" | "support";
+
+export interface Snapshot {
+  year_of_study: number | null;
+  academic_year: string | null;
+  program: string | null;
+  registered: boolean;
+  credits_needed: number | null;
+  credits_earned?: number;
+  results?: { academic_year: string | null; passed: number; courses: number; average: number | null };
+  attendance?: { average: number | null; below: number };
+  owing?: number;
+}
+
+export interface CourseResult {
+  academic_year: string;
+  course: string;
+  code: string | null;
+  credits: number;
+  final_mark: number | null;
+  grade: string | null;
+  result: string;
+}
+
+export interface RecordHold {
+  name: string;
+  office: string;
+  reason: string;
+  placed_on: string;
+  placed_by: string | null;
+}
+
+/** "the Registry", "Finance", "Student Affairs": who to contact about a hold */
+export const officeName = (office: string) => (office === "Registry" ? "the Registry" : office);
 
 /** who opens student records (educore.api.v1.student_records.RECORD_ROLES) */
 export const RECORD_ROLES = [
@@ -83,5 +145,4 @@ export const RECORD_ROLES = [
   "Student Affairs Officer",
   "Financial Aid Officer",
   "Accommodation Officer",
-  "System Manager",
-];
+  ];

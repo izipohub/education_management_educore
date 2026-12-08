@@ -13,7 +13,7 @@ from frappe.utils import flt
 from educore.api.v1 import admission_setup, registration_setup
 
 #: who changes the fees and accounts
-EDIT_ROLES = ("Bursar", "System Manager")
+EDIT_ROLES = ("Bursar",)
 #: who reads them
 READ_ROLES = (*EDIT_ROLES, "Finance Officer", "Student Fees Officer")
 

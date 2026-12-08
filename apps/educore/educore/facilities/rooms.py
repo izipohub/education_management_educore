@@ -21,7 +21,7 @@ FACILITIES = {
 	"educore_air_conditioning": "Air conditioning",
 	"educore_accessible": "Wheelchair access",
 }
-KEEP_ROLES = ("Facilities Manager", "Timetable Officer", "System Manager")
+KEEP_ROLES = ("Facilities Manager", "Timetable Officer")
 BUSY = ("Waiting", "Confirmed", "Out")
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

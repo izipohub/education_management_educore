@@ -12,6 +12,9 @@ from frappe.utils import escape_html, formatdate
 
 from educore.admissions.notify import _deliver, university
 
+#: events a student may choose not to get by email (the rest are decisions about them: always emailed)
+OPTIONAL = ("service_request_message", "exam_timetable_published")
+
 #: event: (subject, paragraphs, page in the app, office signing); {placeholders} are filled from the caller
 TEMPLATES = {
 	"registration_approved": (
@@ -79,7 +82,7 @@ TEMPLATES = {
 		"Office of the Registrar",
 	),
 	"studies_request_declined": (
-		"Request about your studies declined",
+		"Change to your studies declined",
 		["Dear {first_name},", "Your request to {what} is declined: {note}"],
 		"my-studies",
 		"Office of the Registrar",
@@ -120,20 +123,20 @@ TEMPLATES = {
 		"Office of the Registrar",
 	),
 	"service_request_message": (
-		"Your request: {category}",
-		["Dear {first_name},", "The {office} office wrote about your request for {category}:", "{message}", "Reply on Requests in EduCore."],
+		"Your enquiry: {category}",
+		["Dear {first_name},", "The {office} office wrote about your enquiry ({category}):", "{message}", "Reply on Requests in EduCore."],
 		"my-studies/requests",
 		"{office}",
 	),
 	"service_request_resolved": (
-		"Your request is resolved: {category}",
-		["Dear {first_name},", "Your request for {category} is resolved. {note}"],
+		"Your enquiry is resolved: {category}",
+		["Dear {first_name},", "Your enquiry ({category}) is resolved. {note}"],
 		"my-studies/requests",
 		"{office}",
 	),
 	"service_request_declined": (
-		"Your request is declined: {category}",
-		["Dear {first_name},", "Your request for {category} is declined: {note}"],
+		"Your enquiry is declined: {category}",
+		["Dear {first_name},", "Your enquiry ({category}) is declined: {note}"],
 		"my-studies/requests",
 		"{office}",
 	),
@@ -210,7 +213,8 @@ def send(student: str, event: str, record, **context):
 	if not recipient:
 		return
 	subject, body = render(event, first_name, **context)
-	_deliver(recipient, subject, body, record)
+	# decisions on the student's studies are formal; a message or a timetable they may take in the app only
+	_deliver(recipient, subject, body, record, formal=event not in OPTIONAL)
 
 
 def date(value) -> str:

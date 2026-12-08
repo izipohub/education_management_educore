@@ -25,7 +25,7 @@ def _parse(values):
 
 
 def _staff():
-	if not leave.employee_of() and "System Manager" not in frappe.get_roles():
+	if not leave.employee_of() and frappe.session.user != "Administrator":
 		frappe.throw(_("Bookings are made by staff"), frappe.PermissionError)
 
 
@@ -176,7 +176,7 @@ def _booking(b, user: str) -> dict:
 
 
 def _managed(user: str) -> list[str]:
-	if not ({"Facilities Manager", "System Manager"} & set(frappe.get_roles(user))):
+	if not ({"Facilities Manager"} & set(frappe.get_roles(user))):
 		return []
 	return sorted(bookings.campuses_of(user))
 

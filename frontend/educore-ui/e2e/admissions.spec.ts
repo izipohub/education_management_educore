@@ -3,9 +3,9 @@ import { openRow, record, signIn, tableRow } from "./support";
 
 test("an admissions officer sees their campus's applications, with decisions they may take", async ({ page }) => {
   await signIn(page, "admissions-officer.osh");
-  await expect(page.getByText(/^Oshakati Campus · /)).toBeVisible();
+  await expect(page.locator(".welcome .note")).toHaveText("Oshakati Campus");
 
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   await expect(page.getByRole("heading", { name: "Admissions", exact: true })).toBeVisible();
   await expect(tableRow(page, "Hilma Nakale")).toBeVisible();
   await expect(tableRow(page, "Elias Haimbodi")).toBeVisible();
@@ -24,13 +24,13 @@ test("an admissions officer sees their campus's applications, with decisions the
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   // back to the same list
-  await page.getByRole("link", { name: "Admissions", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions", exact: true }).first().click();
   await expect(tableRow(page, "Elias Haimbodi")).toBeVisible();
 });
 
 test("the registrar sees every campus, and a full offering", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   await expect(tableRow(page, "Selma Nghifikwa")).toBeVisible();
   await expect(tableRow(page, "Rosalia Fredericks")).toBeVisible();
   // BSAMS-WHK-FT: 2 places, both offered, so Johannes cannot be offered one
@@ -42,14 +42,14 @@ test("the registrar sees every campus, and a full offering", async ({ page }) =>
 
 test("staff without admissions rights have no Admissions screen", async ({ page }) => {
   await signIn(page, "registry-officer.osh");
-  await expect(page.getByRole("link", { name: "Admissions" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" })).toHaveCount(0);
   await page.goto("/admissions");
   await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/ })).toBeVisible();
 });
 
 test("an admissions officer types in a paper application", async ({ page }) => {
   await signIn(page, "admissions-officer.whk");
-  await page.getByRole("link", { name: "Admissions" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admissions" }).click();
   await page.getByRole("button", { name: "New paper application" }).click();
   await expect(page.getByRole("heading", { name: "New paper application", level: 1 })).toBeVisible({ timeout: 15_000 });
   const capture = page.getByRole("button", { name: "Capture application" });

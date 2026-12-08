@@ -11,9 +11,9 @@ from educore.academics.timetable import SEMESTERS
 from educore.access import approvals
 from educore.access.scope import campuses
 
-EDIT_ROLES = ("Examinations Officer", "System Manager")
+EDIT_ROLES = ("Examinations Officer",)
 #: who publishes a session: the approval matrix's "exam_timetable" (educore.access.approvals; the Registrar by default)
-READ_ROLES = (*EDIT_ROLES, "Registrar", "System Manager", "Registry Officer", "Head of Department", "Dean", "Faculty Officer", "Campus Director", "Timetable Officer")
+READ_ROLES = (*EDIT_ROLES, "Registrar", "Registry Officer", "Head of Department", "Dean", "Faculty Officer", "Campus Director", "Timetable Officer")
 
 
 def _has(roles) -> bool:

@@ -3,6 +3,8 @@ import { Paperclip } from "@lucide/vue";
 import Textarea from "primevue/textarea";
 import { ref } from "vue";
 import { formatDate } from "@/core/format";
+import { useSession } from "@/core/auth/session";
+import { draft } from "@/core/assistant/api";
 import EcButton from "@/core/ui/EcButton.vue";
 import { type ServiceRequest, documentUrl } from "./serviceRequests";
 
@@ -10,12 +12,32 @@ import { type ServiceRequest, documentUrl } from "./serviceRequests";
  * A service request's messages, oldest first, and (while it is open) a reply with an optional document. Used by the
  * student's page and the office's page; `send` posts the reply and returns the request as it is now.
  */
-const props = defineProps<{ request: ServiceRequest; canReply: boolean; send: (message: string, file: File | null) => Promise<void>; placeholder?: string }>();
+const props = defineProps<{ request: ServiceRequest; canReply: boolean; send: (message: string, file: File | null) => Promise<void>; placeholder?: string; office?: boolean }>();
+const session = useSession();
 const message = ref("");
 const file = ref<File | null>(null);
 const input = ref<HTMLInputElement | null>(null);
 const busy = ref(false);
 const when = (v: string) => `${formatDate(v)} ${v.slice(11, 16)}`;
+
+// staff: a draft reply from the AI assistant, from this thread and what they type as the gist; they edit and send it
+const drafting = ref(false);
+const draftError = ref("");
+async function draftReply() {
+  drafting.value = true;
+  draftError.value = "";
+  const thread = [
+    `Student enquiry ${props.request.name} (${props.request.category}) from ${props.request.student_name}: ${props.request.details}`,
+    ...props.request.messages.map((m) => `${m.from_student ? "Student" : "Office"} (${m.by}): ${m.message}`),
+  ].join("\n");
+  try {
+    message.value = (await draft(thread, message.value.trim() || undefined)).draft;
+  } catch (e) {
+    draftError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    drafting.value = false;
+  }
+}
 
 async function reply() {
   busy.value = true;
@@ -41,6 +63,7 @@ async function reply() {
   <p v-else class="none ec-muted">No messages yet.</p>
 
   <div v-if="canReply" class="reply">
+    <p v-if="draftError" class="draft-error" role="alert">{{ draftError }}</p>
     <Textarea v-model="message" rows="3" auto-resize :placeholder="placeholder ?? 'Write a message'" aria-label="Message" fluid />
     <div class="reply-bar">
       <label class="attach">
@@ -48,12 +71,27 @@ async function reply() {
         <span>{{ file ? file.name : "Attach a document" }}</span>
         <input ref="input" type="file" accept=".pdf,.jpg,.jpeg,.png" @change="(e) => (file = (e.target as HTMLInputElement).files?.[0] ?? null)" />
       </label>
+      <EcButton
+        v-if="office && session.me?.assistant === 'draft'"
+        label="Draft with AI"
+        size="sm"
+        variant="ghost"
+        :loading="drafting"
+        title="Type the gist first, or leave it empty; check the draft before sending"
+        @click="draftReply"
+      />
       <EcButton label="Send" size="sm" variant="primary" :loading="busy" :disabled="!message.trim()" @click="reply" />
     </div>
   </div>
 </template>
 
 <style scoped>
+.draft-error {
+  margin: 0 0 0.4rem;
+  color: var(--ec-danger, #b91c1c);
+  font-size: 0.8125rem;
+}
+
 .thread {
   display: grid;
   gap: 0.75rem;
@@ -107,6 +145,11 @@ async function reply() {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+/* the document on the left; the buttons together on the right */
+.reply-bar .attach {
+  margin-right: auto;
 }
 
 .attach {

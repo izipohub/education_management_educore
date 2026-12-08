@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-SETUP_ROLES = ("Registrar", "System Manager")
+SETUP_ROLES = ("Registrar",)
 
 #: Admission Settings fields this screen edits: field: type
 SETTINGS_FIELDS = {

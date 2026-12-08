@@ -3,7 +3,7 @@ import { record, signIn, tableRow } from "./support";
 
 test("the registrar sets up funding routes and what each asks for", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Admission setup", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admission setup", exact: true }).click();
   await page.getByRole("tab", { name: /^Funding routes/ }).click();
   await expect(tableRow(page, "NSFAF")).toContainText("None");
   await expect(tableRow(page, "Employer")).toContainText("Pays");
@@ -19,7 +19,7 @@ test("the registrar sets up funding routes and what each asks for", async ({ pag
 
 test("the bursar sets the regional fee and the routes that pay no application fee", async ({ page }) => {
   await signIn(page, "bursar");
-  await page.getByRole("link", { name: "Fee settings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee settings", exact: true }).click();
   await expect(page.getByRole("row", { name: /Regional applicants/ })).toBeVisible();
   await expect(page.getByText("Their citizens pay the regional fee (15)")).toBeVisible();
   const free = page.locator("#fee-free").locator("xpath=ancestor::*[contains(@class,'p-multiselect')][1]");
@@ -30,7 +30,7 @@ test("the bursar sets the regional fee and the routes that pay no application fe
 
 test("financial aid sees students who named NSFAF on their application", async ({ page }) => {
   await signIn(page, "financial-aid-officer");
-  await page.getByRole("link", { name: "Sponsors", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sponsors", exact: true }).click();
   await tableRow(page, "Namibia Students Financial Assistance Fund").getByRole("link").first().click();
   await expect(record(page).getByRole("heading", { name: "Named on their application" })).toBeVisible();
   const row = record(page).getByRole("row").filter({ hasText: "Ndapewa Amukoto" });
@@ -42,7 +42,7 @@ test("financial aid sees students who named NSFAF on their application", async (
 
 test("the bursar sees the year's instalments", async ({ page }) => {
   await signIn(page, "bursar");
-  await page.getByRole("link", { name: "Fee settings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Fee settings", exact: true }).click();
   await expect(page.getByText("3 instalments · 100%")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add an instalment" })).toBeVisible();
 });

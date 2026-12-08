@@ -6,11 +6,14 @@ import { computed, ref } from "vue";
  * gridlines, the latest value labelled. Hovering anywhere shows a crosshair on the nearest point and its figure.
  * `points` are oldest first; labels are YYYY-MM (shown as short month names).
  */
-const props = defineProps<{ points: { label: string; value: number }[]; label: string }>();
+const props = defineProps<{ points: { label: string; value: number }[]; label: string; format?: (value: number) => string }>();
+/** how a figure is written (counts by default; money with formatMoneyCompact) */
+const fmt = (v: number) => (props.format ? props.format(v) : String(v));
 
 const W = 600;
 const H = 200;
-const PAD = { top: 16, right: 16, bottom: 28, left: 32 };
+// written figures (money) need more room beside the axis than counts
+const PAD = { top: 16, right: 16, bottom: 28, left: props.format ? 58 : 32 };
 const innerW = W - PAD.left - PAD.right;
 const innerH = H - PAD.top - PAD.bottom;
 
@@ -56,7 +59,7 @@ const tip = computed(() => (hover.value === null ? null : { ...props.points[hove
       <g class="grid">
         <template v-for="g in grid" :key="g">
           <line :x1="PAD.left" :x2="W - PAD.right" :y1="y(g)" :y2="y(g)" />
-          <text :x="PAD.left - 8" :y="y(g) + 4" class="axis right">{{ g }}</text>
+          <text :x="PAD.left - 8" :y="y(g) + 4" class="axis right">{{ fmt(g) }}</text>
         </template>
       </g>
       <path :d="area" class="area" />
@@ -67,7 +70,7 @@ const tip = computed(() => (hover.value === null ? null : { ...props.points[hove
       <!-- the latest figure, labelled -->
       <template v-if="points.length && hover === null">
         <circle :cx="x(last)" :cy="y(points[last]!.value)" r="4" class="dot" />
-        <text :x="x(last) - 8" :y="y(points[last]!.value) - 10" class="value end">{{ points[last]!.value }}</text>
+        <text :x="x(last) - 8" :y="y(points[last]!.value) - 10" class="value end">{{ fmt(points[last]!.value) }}</text>
       </template>
       <template v-if="tip">
         <line :x1="tip.x" :x2="tip.x" :y1="PAD.top" :y2="PAD.top + innerH" class="crosshair" />
@@ -76,7 +79,7 @@ const tip = computed(() => (hover.value === null ? null : { ...props.points[hove
     </svg>
     <div v-if="tip" class="tooltip" :style="{ left: `${(tip.x / W) * 100}%` }" role="status">
       <span class="ec-muted">{{ month(tip.label) }}</span>
-      <strong>{{ tip.value }}</strong>
+      <strong>{{ fmt(tip.value) }}</strong>
     </div>
   </figure>
 </template>

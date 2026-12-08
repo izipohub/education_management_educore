@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import Tag from "primevue/tag";
 import { formatMoney } from "@/core/format";
+import PayOnline from "@/core/payments/PayOnline.vue";
+import { payApplicationFee } from "@/core/payments/api";
 import type { Fee } from "./api";
 
-defineProps<{ fee: Fee }>();
+const props = defineProps<{ fee: Fee }>();
+const start = () => payApplicationFee(props.fee.reference);
 </script>
 
 <template>
@@ -16,7 +19,8 @@ defineProps<{ fee: Fee }>();
       />
     </div>
     <template v-if="fee.status === 'Unpaid'">
-      <p class="sub">Pay by EFT or deposit, with your application number as the reference:</p>
+      <PayOnline v-if="fee.card_payments && fee.amount" :start="start" :amount="fee.amount" fixed />
+      <p class="sub">{{ fee.card_payments ? "Or pay" : "Pay" }} by EFT or deposit, with your application number as the reference:</p>
       <dl class="bank">
         <div><dt>Reference</dt><dd class="reference">{{ fee.reference }}</dd></div>
         <div v-if="fee.bank.bank_name"><dt>Bank</dt><dd>{{ fee.bank.bank_name }}</dd></div>

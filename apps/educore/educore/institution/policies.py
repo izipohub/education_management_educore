@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, getdate, nowdate
 
-KEEP_ROLES = ("Registrar", "Quality Assurance Officer", "System Manager")
+KEEP_ROLES = ("Registrar", "Quality Assurance Officer")
 ACTIVE, WITHDRAWN = "Active", "Withdrawn"
 #: a policy's review: Overdue (the date has passed), Due (within the notice), or nothing
 OVERDUE, DUE = "Overdue", "Due"
@@ -89,6 +89,6 @@ def readable(doc) -> bool:
 	"""Staff read every policy; students and applicants the active ones marked for them (and Guests on the
 	applicant site)"""
 	roles = set(frappe.get_roles())
-	if roles & {"University Staff", "System Manager"}:
+	if roles & {"University Staff"}:
 		return True
 	return bool(doc.for_students and doc.status == ACTIVE)

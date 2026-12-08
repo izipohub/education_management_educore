@@ -216,7 +216,7 @@ def create():
 	print(f"{demo_exam_timetable.create()} examination papers scheduled")
 	from educore.setup import demo_service_requests
 
-	print(f"{demo_service_requests.create()} service requests made")
+	print(f"{demo_service_requests.create()} student enquiries made")
 	from educore.setup import demo_discipline
 
 	print(f"{demo_discipline.create()} disciplinary cases made")

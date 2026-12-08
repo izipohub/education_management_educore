@@ -7,7 +7,7 @@ import { openRow, record, signIn, tableRow } from "./support";
 
 test("the registrar keeps the calendar of the academic year", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Calendar" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Calendar" }).click();
   await expect(page.getByRole("heading", { name: /^Calendar \d{4}$/ })).toBeVisible();
   await page.getByRole("combobox", { name: "Academic year" }).click();
   await page.getByRole("option", { name: "2027", exact: true }).click();
@@ -28,7 +28,7 @@ test("the registrar keeps the calendar of the academic year", async ({ page }) =
 
 test("a student reads the calendar without staff dates", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("link", { name: "Calendar" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Calendar" }).click();
   await page.getByRole("combobox", { name: "Academic year" }).click();
   await page.getByRole("option", { name: "2027", exact: true }).click();
   await expect(record(page).getByText("Orientation week for first-year students")).toBeVisible();
@@ -39,10 +39,10 @@ test("a student reads the calendar without staff dates", async ({ page }) => {
 
 test("a committee's secretary records its resolutions", async ({ page }) => {
   await signIn(page, "faculty-officer.fst.whk");
-  await page.getByRole("link", { name: "Committees" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Committees" }).click();
   await expect(page.getByRole("tab", { name: /Secretary of/ })).toBeVisible();
   await openRow(page, "Faculty Board of Science and Technology");
-  await expect(record(page).getByText("Dean FST").first()).toBeVisible();
+  await expect(record(page).getByText("Elizabeth Kandjeke").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Record a resolution" })).toBeVisible();
   // members are the Registrar's office's
   await expect(page.getByRole("button", { name: "Add a member" })).toHaveCount(0);
@@ -52,7 +52,7 @@ test("a committee's secretary records its resolutions", async ({ page }) => {
 
 test("the Senate's register shows the curriculum and policy resolutions", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Committees" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Committees" }).click();
   await page.getByRole("link", { name: "Senate", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Senate", exact: true })).toBeVisible();
   await expect(tableRow(page, "SEN/").filter({ hasText: "Assessment Policy version 3.0 approved" })).toBeVisible();
@@ -76,7 +76,7 @@ test("the registrar sees policies due for review and opens one", async ({ page }
 
 test("a student sees the policies for students only", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("link", { name: "Policies" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Policies" }).click();
   await expect(tableRow(page, "Assessment Policy")).toBeVisible();
   await expect(tableRow(page, "Staff Leave Policy")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add a policy" })).toHaveCount(0);
@@ -84,7 +84,7 @@ test("a student sees the policies for students only", async ({ page }) => {
 
 test("students have no committees", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await expect(page.getByRole("link", { name: "Committees" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Committees" })).toHaveCount(0);
 });
 
 test("the calendar shows a month as a grid", async ({ page }) => {

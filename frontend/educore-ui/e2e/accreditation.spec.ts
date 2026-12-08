@@ -38,7 +38,7 @@ test("Quality Assurance keeps a programme's decisions and qualification", async 
 
 test("the Registrar reads a programme's accreditation only", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Accreditation" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accreditation" }).click();
   await expect(page.getByRole("heading", { name: "Accreditation", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /^All/ }).click();
   await openRow(page, "Bachelor of Computer Science");
@@ -49,5 +49,5 @@ test("the Registrar reads a programme's accreditation only", async ({ page }) =>
 
 test("lecturers have no accreditation screen", async ({ page }) => {
   await signIn(page, "lecturer.comp.whk");
-  await expect(page.getByRole("link", { name: "Accreditation" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Accreditation" })).toHaveCount(0);
 });

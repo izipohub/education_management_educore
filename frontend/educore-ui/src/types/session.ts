@@ -21,6 +21,10 @@ export interface Me {
   manages_staff?: boolean;
   /** Checks in and out (administrative staff; educore.staff.attendance) */
   checks_in?: boolean;
+  /** The AI assistant (educore.assistant): questions for applicants and students, drafts for staff */
+  assistant?: "ask" | "draft" | null;
+  /** View as (educore.access.view_as): ICT seeing this person's EduCore, read-only */
+  viewing_by?: { user: string; full_name: string } | null;
   csrf_token: string;
 }
 

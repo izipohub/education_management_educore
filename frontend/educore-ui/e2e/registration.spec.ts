@@ -14,7 +14,7 @@ async function signIn(page: Page, login: string) {
 
 test("a returning student with fees paid sees the year's courses, ready to register", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Registration 2027" })).toBeVisible();
   await expect(page.getByText("Year 2 courses")).toBeVisible();
   // the year's required courses are chosen and cannot be dropped
@@ -28,7 +28,7 @@ test("a returning student with fees paid sees the year's courses, ready to regis
 
 test("a student who owes fees sees what blocks them", async ({ page }) => {
   await signIn(page, "student1.kmp");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   await expect(page.getByText("Before you can register")).toBeVisible();
   await expect(page.getByText("Outstanding fees: N$ 10,150.00")).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit registration" })).toBeDisabled();
@@ -37,7 +37,7 @@ test("a student who owes fees sees what blocks them", async ({ page }) => {
 
 test("the faculty officer sees the submitted registrations of their faculty and campus", async ({ page }) => {
   await signIn(page, "faculty-officer.fst.osh");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   // a faculty officer has senior students only: no choice of group
   await expect(page.getByRole("group", { name: "Students" })).toHaveCount(0);
   await expect(tableRow(page, "Martha Shilongo").getByText("32")).toBeVisible();
@@ -55,7 +55,7 @@ test("the faculty officer sees the submitted registrations of their faculty and 
 
 test("the faculty officer has the students' course changes to decide", async ({ page }) => {
   await signIn(page, "faculty-officer.fst.osh");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   await page.getByRole("tab", { name: /^Course changes/ }).click();
   await expect(page.getByText("Course changes until 28-02-2027")).toBeVisible();
   await expect(page.getByText("No course changes here")).toBeVisible();
@@ -65,7 +65,7 @@ test("the faculty officer has the students' course changes to decide", async ({ 
 
 test("the registrar has first-year and senior students under one Registration item", async ({ page }) => {
   await signIn(page, "registrar");
-  await page.getByRole("link", { name: "Registration", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   const groups = page.getByRole("group", { name: "Students" });
   await expect(groups.getByRole("button", { name: "First-year students" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: /^To register/ })).toBeVisible();

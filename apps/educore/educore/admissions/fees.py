@@ -11,7 +11,7 @@
   line against it with ERPNext's own reconciliation, and marks the fee paid. A deposit below the fee, or for an
   application already settled, is left for Finance with a note on the application.
 - Finance may waive the fee, with a reason (WAIVE_ROLES); admissions does not: it is a decision on money owed.
-- Card payments (DPO) come once the university's merchant account exists; card_payments_enabled stays off.
+- Or online through DPO (educore.finance.online_payments), once ICT connects the university's DPO account.
 
 The booking runs as a system action: it is the consequence of the bank statement, not of anyone's accounting rights.
 """
@@ -143,10 +143,39 @@ def _note(applicant: str, text: str):
 	frappe.db.set_value("Student Applicant", applicant, "educore_fee_note", text, update_modified=False)
 
 
+def book_fee(doc, fee: float, on, bank_gl: str, company: str, reference: str):
+	"""The application fee as a submitted Journal Entry: bank_gl debit, Application Fees credit, on the campus cost
+	center of the first choice. From the bank statement or from DPO."""
+	from educore.finance.student_fees import ensure_fiscal_year
+
+	cost_center = (
+		frappe.db.get_value("Campus", doc.campus, "cost_center")
+		if doc.get("campus")
+		else frappe.get_cached_value("Company", company, "cost_center")
+	)
+	ensure_fiscal_year(on, company)
+	entry = frappe.get_doc(
+		{
+			"doctype": "Journal Entry",
+			"voucher_type": "Bank Entry",
+			"company": company,
+			"posting_date": getdate(on),
+			"cheque_no": reference[:140],
+			"cheque_date": getdate(on),
+			"user_remark": _("Application fee {0}").format(doc.name),
+			"accounts": [
+				{"account": bank_gl, "debit_in_account_currency": fee, "cost_center": cost_center},
+				{"account": rules.settings().fee_income_account, "credit_in_account_currency": fee, "cost_center": cost_center},
+			],
+		}
+	)
+	entry.insert(ignore_permissions=True)
+	entry.submit()
+	return entry
+
+
 def _record_payment(applicant: str, bank_transaction: str) -> bool:
 	from erpnext.accounts.doctype.bank_reconciliation_tool.bank_reconciliation_tool import _reconcile_vouchers
-
-	from educore.finance.student_fees import ensure_fiscal_year
 
 	doc = frappe.get_doc("Student Applicant", applicant)
 	txn = frappe.get_doc("Bank Transaction", bank_transaction)
@@ -164,31 +193,8 @@ def _record_payment(applicant: str, bank_transaction: str) -> bool:
 		)
 		return False
 
-	settings = rules.settings()
-	bank_gl, company = frappe.db.get_value("Bank Account", settings.fee_bank_account, ["account", "company"])
-	cost_center = (
-		frappe.db.get_value("Campus", doc.campus, "cost_center")
-		if doc.get("campus")
-		else frappe.get_cached_value("Company", company, "cost_center")
-	)
-	ensure_fiscal_year(txn.date, company)
-	entry = frappe.get_doc(
-		{
-			"doctype": "Journal Entry",
-			"voucher_type": "Bank Entry",
-			"company": company,
-			"posting_date": txn.date,
-			"cheque_no": (txn.reference_number or txn.name)[:140],
-			"cheque_date": txn.date,
-			"user_remark": _("Application fee {0}").format(applicant),
-			"accounts": [
-				{"account": bank_gl, "debit_in_account_currency": fee, "cost_center": cost_center},
-				{"account": settings.fee_income_account, "credit_in_account_currency": fee, "cost_center": cost_center},
-			],
-		}
-	)
-	entry.insert(ignore_permissions=True)
-	entry.submit()
+	bank_gl, company = frappe.db.get_value("Bank Account", rules.settings().fee_bank_account, ["account", "company"])
+	entry = book_fee(doc, fee, txn.date, bank_gl, company, txn.reference_number or txn.name)
 	_reconcile_vouchers(txn.name, [{"payment_doctype": "Journal Entry", "payment_name": entry.name, "amount": fee}])
 
 	values = {
@@ -211,7 +217,7 @@ def _record_payment(applicant: str, bank_transaction: str) -> bool:
 @frappe.whitelist(methods=["POST"])
 def match_now() -> int:
 	"""For Finance and the Registrar: match the bank statement without waiting for the hour"""
-	frappe.only_for(("Accounts User", "Accounts Manager", "Registrar", "System Manager"))
+	frappe.only_for(("Accounts User", "Accounts Manager", "Registrar"))
 	return match_bank_transactions()
 
 
@@ -219,7 +225,7 @@ def match_now() -> int:
 
 
 #: who may waive an application fee: finance, not admissions
-WAIVE_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "System Manager")
+WAIVE_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer")
 
 
 def waive(applicant: str, reason: str):

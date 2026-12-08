@@ -3,7 +3,7 @@ import { record, signIn, tableRow } from "./support";
 
 test("the lecturer opens a module's register and finds who is below the minimum", async ({ page }) => {
   await signIn(page, "lecturer.accf.kmp");
-  await page.getByRole("link", { name: "My modules" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My modules" }).click();
   await tableRow(page, "ACC1511").getByRole("link", { name: "Attendance" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /^ACC1511/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Attendance/ })).toHaveAttribute("aria-selected", "true");
@@ -33,7 +33,7 @@ test("the head of department sees attendance on the class page", async ({ page }
 
 test("a student sees their class attendance", async ({ page }) => {
   await signIn(page, "student2.kmp");
-  await page.getByRole("link", { name: "My studies" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My studies" }).click();
   await expect(page.getByRole("heading", { name: /Class attendance 2026/ })).toBeVisible();
   await expect(page.getByText("Below the 80% required").first()).toBeVisible();
 });
