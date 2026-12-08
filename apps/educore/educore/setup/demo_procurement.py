@@ -27,7 +27,11 @@ SUPPLIERS = ("Namib Office Supplies", "Kalahari Furniture Works", "Windhoek Comp
 
 
 def create() -> str:
+	from educore.procurement import assets
+
 	frappe.set_user("Administrator")
+	# campus stores, asset categories and their accounts: install skipped them on a site without a company yet
+	assets.ensure_defaults()
 	_budgets()
 	_items()
 	_requests()
