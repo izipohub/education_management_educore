@@ -1,0 +1,76 @@
+{
+ "creation": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Online Payment Settings",
+ "description": "Card and instant-EFT payments through DPO (educore.finance.online_payments): the university's DPO company token, and the ERPNext bank account the payments are booked to until DPO settles them into the university's bank.",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Online Payments On",
+   "default": "0"
+  },
+  {
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "DPO Test Environment",
+   "default": "1",
+   "description": "Payments go to DPO's sandbox: no money moves."
+  },
+  {
+   "fieldname": "company_token",
+   "fieldtype": "Password",
+   "label": "DPO Company Token",
+   "length": 140
+  },
+  {
+   "fieldname": "service_type",
+   "fieldtype": "Data",
+   "label": "DPO Service Type",
+   "description": "The service type number DPO gave the university."
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency",
+   "default": "NAD"
+  },
+  {
+   "fieldname": "time_limit_hours",
+   "fieldtype": "Int",
+   "label": "Hours to Pay",
+   "default": "5",
+   "description": "How long the DPO payment page stays open."
+  },
+  {
+   "fieldname": "bank_account",
+   "fieldtype": "Link",
+   "options": "Bank Account",
+   "label": "Booked To (Bank Account)",
+   "description": "The ERPNext bank account for DPO (a clearing account): Finance transfers from it when DPO settles into the university's bank."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "report": 1,
+   "export": 1,
+   "delete": 0
+  }
+ ],
+ "track_changes": 1,
+ "issingle": 1
+}

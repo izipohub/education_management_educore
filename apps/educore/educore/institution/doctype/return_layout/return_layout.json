@@ -1,0 +1,39 @@
+{
+ "creation": "2026-12-08 16:00:00.000000",
+ "modified": "2026-12-08 16:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Return Layout",
+ "autoname": "field:report",
+ "description": "The columns of a return or claim (educore.institution.returns), as the office that submits it set them.",
+ "fields": [
+  {
+   "fieldname": "report",
+   "fieldtype": "Data",
+   "label": "Report",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "columns",
+   "fieldtype": "Table",
+   "options": "Return Layout Column",
+   "label": "Columns"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 0,
+   "create": 0
+  }
+ ],
+ "track_changes": 1
+}

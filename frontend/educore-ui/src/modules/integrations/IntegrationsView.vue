@@ -13,9 +13,12 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import SettingRow from "@/core/ui/SettingRow.vue";
+import PaymentsPanel from "./PaymentsPanel.vue";
+import TextsPanel from "./TextsPanel.vue";
+import AssistantPanel from "./AssistantPanel.vue";
 import { type Integrations, getIntegrations, saveIntegrations, syncMoodleNow, testMoodle } from "./api";
 
-/** Integrations, for ICT: connecting Moodle, so classes, students and lecturers are kept in it */
+/** Integrations, for ICT: Moodle (classes, students and lecturers kept in it), paying online through DPO, texts through Twilio and the AI assistant through Ollama */
 const toast = useToast();
 const data = ref<Integrations | null>(null);
 const error = ref("");
@@ -124,7 +127,7 @@ async function syncNow() {
 
 <template>
   <section class="integrations">
-    <PageHeader title="Integrations" subtitle="The learning platforms kept in step with EduCore's classes" />
+    <PageHeader title="Integrations" subtitle="Moodle, paying online and the other services EduCore works with" />
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!data" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
@@ -197,6 +200,10 @@ async function syncNow() {
           </tbody>
         </table>
       </EcPanel>
+
+      <PaymentsPanel />
+      <TextsPanel />
+      <AssistantPanel />
     </template>
   </section>
 </template>

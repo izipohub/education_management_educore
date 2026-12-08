@@ -1,0 +1,170 @@
+{
+ "creation": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Online Payment",
+ "description": "A payment started on DPO's page by a student (fees) or an applicant (application fee). Booked once DPO confirms it; never booked twice.",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "fields": [
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Select",
+   "options": "Student fees\nApplication fee",
+   "label": "For",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "options": "Student",
+   "label": "Student",
+   "search_index": 1
+  },
+  {
+   "fieldname": "applicant",
+   "fieldtype": "Link",
+   "options": "Student Applicant",
+   "label": "Applicant",
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "options": "Customer",
+   "label": "Customer"
+  },
+  {
+   "fieldname": "payer_name",
+   "fieldtype": "Data",
+   "label": "Payer",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Data",
+   "label": "Currency"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "options": "Started\nPaid\nNot paid\nCancelled\nExpired",
+   "label": "Status",
+   "default": "Started",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "started_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Started By",
+   "search_index": 1
+  },
+  {
+   "fieldname": "trans_token",
+   "fieldtype": "Data",
+   "label": "DPO Token",
+   "unique": 1
+  },
+  {
+   "fieldname": "trans_ref",
+   "fieldtype": "Data",
+   "label": "DPO Reference"
+  },
+  {
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test"
+  },
+  {
+   "fieldname": "result_code",
+   "fieldtype": "Data",
+   "label": "DPO Result"
+  },
+  {
+   "fieldname": "result_text",
+   "fieldtype": "Small Text",
+   "label": "DPO Says"
+  },
+  {
+   "fieldname": "checked_on",
+   "fieldtype": "Datetime",
+   "label": "Last Checked"
+  },
+  {
+   "fieldname": "paid_on",
+   "fieldtype": "Datetime",
+   "label": "Paid On"
+  },
+  {
+   "fieldname": "voucher_type",
+   "fieldtype": "Link",
+   "options": "DocType",
+   "label": "Booked As"
+  },
+  {
+   "fieldname": "voucher",
+   "fieldtype": "Dynamic Link",
+   "options": "voucher_type",
+   "label": "Voucher"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note for Finance"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Student Fees Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Cashier",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "track_changes": 1,
+ "autoname": "format:OP-{YYYY}-{#####}",
+ "title_field": "payer_name"
+}
