@@ -20,7 +20,7 @@ test("the department returns an assessment plan with the reason; the lecturer su
   // the lecturer: the reason, the faculty's types, then the plan submitted again
   const lecturer = await (await browser.newContext()).newPage();
   await signIn(lecturer, "lecturer.comp.osh");
-  await lecturer.getByRole("link", { name: "My modules" }).click();
+  await lecturer.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My modules", exact: true }).click();
   await tableRow(lecturer, "CMP2521").getByRole("link").first().click();
   await lecturer.getByRole("tab", { name: "Gradebook" }).click();
   await expect(lecturer.getByText("Add a second test before the project")).toBeVisible();

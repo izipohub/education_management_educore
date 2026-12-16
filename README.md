@@ -42,6 +42,9 @@ docker compose exec frappe bash -lc 'cd frappe-bench && \
 
 Development logins are kept in a local, git-ignored `CREDS.md`.
 
+For a presentation, load the same on a separate site with `demo_students.create --kwargs "{'showcase': True}"`
+for about two hundred more students; see [docs/demo-walkthrough.md](docs/demo-walkthrough.md).
+
 ### Vue app
 
 ```

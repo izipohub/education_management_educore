@@ -83,6 +83,7 @@ class TestStaffAttendance(IntegrationTestCase):
 		self._logs("2026-11-25", ("IN", "08:00:00"))  # no check-out
 		self._logs("2026-11-26")  # absent
 		self._logs("2026-11-27", ("IN", "08:10:00"), ("OUT", "16:50:00"))  # within the grace
+		self._logs("2026-11-30", ("IN", "08:00:00"), ("OUT", "17:00:00"))  # on time: the month's report doesn't hang on the demo's dates
 		self._logs("2026-12-03")  # absent
 		week = attendance.days([self.cashier], "2026-11-21", "2026-11-27")[self.cashier]
 		self.assertEqual([d["flags"] for d in week], [[], [], ["Late"], ["Left early"], ["No check-out"], ["Absent"], []])

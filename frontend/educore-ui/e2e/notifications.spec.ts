@@ -3,14 +3,19 @@ import { signIn } from "./support";
 
 test("the bell shows what waits, and opens it", async ({ page }) => {
   await signIn(page, "head-of-department.comp");
-  await page.getByRole("button", { name: /^Notifications/ }).click();
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toHaveAttribute("aria-label", /\d+ unread/);
+  const unread = Number((await bell.getAttribute("aria-label"))!.match(/(\d+) unread/)![1]);
+  await bell.click();
   const panel = page.getByRole("dialog", { name: "Notifications" });
   const summary = panel.getByRole("button").filter({ hasText: "Waiting for you in EduCore" }).first();
   await expect(summary).toContainText("Leave applications to decide");
   await page.screenshot({ path: "e2e/results/notifications.png" });
   await summary.click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible(); // nothing unread now
+  // the summary is read now; anything else (the leave application's own message) still waits
+  const left = unread - 1 ? `Notifications, ${unread - 1} unread` : "Notifications";
+  await expect(page.getByRole("button", { name: left, exact: true })).toBeVisible();
 });
 
 test("EduCore installs as an app when the browser offers it", async ({ page }) => {

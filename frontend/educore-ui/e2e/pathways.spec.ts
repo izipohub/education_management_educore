@@ -65,10 +65,10 @@ test("a new applicant chooses how they are applying", async ({ page }) => {
   );
   await signIn(page, "applicant");
   await expect(page.getByRole("heading", { name: "Start your application" })).toBeVisible();
-  for (const name of ["Undergraduate", "Mature Age Entry", "Recognition of Prior Learning", "Credit transfer", "Re-admission", "Postgraduate"]) {
+  for (const name of ["School leaver", "Mature Age Entry", "Recognition of Prior Learning", "Credit transfer", "Re-admission", "Postgraduate"]) {
     await expect(page.getByRole("radio", { name: new RegExp(`^${name.replace("/", "\\/")}`) })).toBeVisible();
   }
-  await expect(page.getByRole("radio", { name: /^Undergraduate/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^School leaver/ })).toBeChecked();
   await expect(page.getByText("Are you a citizen or permanent resident of Namibia?")).toBeVisible();
   await page.screenshot({ path: "e2e/results/pathway-start.png", fullPage: true });
 });
