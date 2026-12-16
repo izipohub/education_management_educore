@@ -1,4 +1,5 @@
-"""Students and guardians see only their own (their wards') records.
+"""Students and guardians see only their own (their wards') records, and a guardian sees an adult student's only with
+the student's consent.
 
 Education restricts Student this way (education.education.doctype.student.student), but not the records
 that point to a student: a student or guardian with read access to Program Enrollment, Sales Invoice, Student
@@ -7,6 +8,11 @@ Attendance, Student Leave Application or Assessment Result saw every record thei
 REST API). These hooks apply the same rule to those DocTypes, and to Guardian: a student or guardian sees only
 their own guardians.
 
+University students are mostly adults, whose records are their own: a guardian sees a student's record (the Student,
+results, attendance, enrolments, fees) only while the student is under 18 or has chosen to share it with that guardian
+(Student Guardian.educore_shares_records, which the student sets in the app: educore.api.v1.student.share_with_guardian).
+A student with no date of birth on record counts as an adult. Guardians stay reachable as next of kin either way.
+
 Who is restricted is decided per DocType: a user holding Student or Guardian and no other role that can
 read *this* DocType. (Education's own test looks at read access to Student, which would wrongly restrict
 staff such as the Bursar, who read invoices but not student records.) Everyone else is unaffected.
@@ -14,8 +20,30 @@ staff such as the Bursar, who read invoices but not student records.) Everyone e
 
 import frappe
 from frappe.permissions import get_valid_perms
+from frappe.utils import add_years, getdate, nowdate
 
 PORTAL_ROLES = ("Student", "Guardian")
+#: the age of majority (Namibia's Child Care and Protection Act 3 of 2015, s 9): from 18 a student decides who sees
+#: their records
+ADULT_AGE = 18
+
+
+def is_minor(date_of_birth, on=None) -> bool:
+	"""Under 18 on the day; without a date of birth a student counts as an adult"""
+	if not date_of_birth:
+		return False
+	return getdate(add_years(getdate(date_of_birth), ADULT_AGE)) > getdate(on or nowdate())
+
+
+def guardian_sees(student: str, guardian: str) -> bool:
+	"""May this guardian see this student's records: the student is a minor or shares them with the guardian"""
+	if is_minor(frappe.db.get_value("Student", student, "date_of_birth")):
+		return True
+	return bool(
+		frappe.db.get_value(
+			"Student Guardian", {"parenttype": "Student", "parent": student, "guardian": guardian}, "educore_shares_records"
+		)
+	)
 
 
 def _restricted(user: str, doctype: str) -> bool:
@@ -30,11 +58,16 @@ def _own_students(user: str) -> list[str]:
 	students = frappe.get_all("Student", filters={"user": user}, pluck="name")
 	guardians = get_guardians_for_user(user)
 	if guardians:
-		students += frappe.get_all(
+		rows = frappe.get_all(
 			"Student Guardian",
 			filters={"parenttype": "Student", "guardian": ("in", guardians)},
-			pluck="parent",
+			fields=["parent", "educore_shares_records"],
 		)
+		births = dict(
+			frappe.get_all("Student", filters={"name": ("in", [r.parent for r in rows] or [""])}, fields=["name", "date_of_birth"], as_list=True)
+		)
+		# a ward under 18, or an adult who shares their records with this guardian
+		students += sorted({r.parent for r in rows if r.educore_shares_records or is_minor(births.get(r.parent))})
 	return students
 
 
@@ -83,6 +116,27 @@ def has_permission(doc, ptype=None, user=None, debug=False):
 	if not _restricted(user, doc.doctype):
 		return True
 	return doc.get("student") in _own_students(user)
+
+
+# --- the Student itself, for guardians ------------------------------------------------------------------
+# Education lets a Guardian read their wards' Student records; an adult ward's only with the student's consent.
+
+
+def student_query_conditions(user=None, doctype="Student"):
+	user = user or frappe.session.user
+	if not _restricted(user, "Student"):
+		return ""
+	students = _own_students(user)
+	if not students:
+		return "1=0"
+	return "`tabStudent`.`name` in ({0})".format(", ".join(frappe.db.escape(s) for s in students))
+
+
+def student_has_permission(doc, ptype=None, user=None, debug=False):
+	user = user or frappe.session.user
+	if not _restricted(user, "Student"):
+		return True
+	return doc.name in _own_students(user)
 
 
 # --- lecturers -------------------------------------------------------------------------------------------

@@ -1100,12 +1100,43 @@ CUSTOM_FIELDS["Student"].extend(_student_particulars())
 # completing the programme: confirmed by the Registrar from the graduation list (educore.api.v1.graduation)
 CUSTOM_FIELDS["Student"].extend(
 	[
-		{"fieldname": "educore_completion_section", "label": "Completion", "fieldtype": "Section Break", "insert_after": "educore_support_needs", "collapsible": 1},
+		{"fieldname": "educore_completion_section", "label": "Completion", "fieldtype": "Section Break", "insert_after": "educore_accommodations", "collapsible": 1},
 		{"fieldname": "educore_completed_on", "label": "Completed On", "fieldtype": "Date", "read_only": 1, "insert_after": "educore_completion_section"},
 		{"fieldname": "educore_completed_programme", "label": "Programme Completed", "fieldtype": "Link", "options": "Program", "read_only": 1, "insert_after": "educore_completed_on"},
 		{"fieldname": "educore_completion_reference", "label": "Approved By", "fieldtype": "Data", "read_only": 1, "insert_after": "educore_completed_programme", "description": "The Senate or board meeting that approved the award."},
 	]
 )
+# the accommodations Student Affairs approved for a student (extra examination time, a reader, a seat near the
+# front): what lecturers and invigilators provide, without the diagnosis behind it, which stays in the support part
+# (permlevel 1). Its own permlevel, so lecturers read it for the students they teach and nothing else of support
+# (educore.setup.permissions.PERMLEVEL, educore.api.v1.student_records.set_accommodations)
+CUSTOM_FIELDS["Student"].extend(
+	[
+		{
+			"fieldname": "educore_accommodations",
+			"label": "Approved Accommodations",
+			"fieldtype": "Small Text",
+			"read_only": 1,
+			"permlevel": 2,
+			"insert_after": "educore_support_needs",
+			"description": "What lecturers and invigilators provide, set by Student Affairs. No diagnosis or medical detail.",
+		},
+	]
+)
+# an adult student decides whether a guardian sees their records (educore.academics.student_access); set by the
+# student in the app (educore.api.v1.student.share_with_guardian), never by staff or the guardian
+CUSTOM_FIELDS["Student Guardian"] = [
+	{
+		"fieldname": "educore_shares_records",
+		"label": "Student Shares Records",
+		"fieldtype": "Check",
+		"read_only": 1,
+		"in_list_view": 1,
+		"insert_after": "relation",
+		"description": "The student lets this guardian see their results, attendance and fees. Under 18, the guardian sees them anyway.",
+	},
+	{"fieldname": "educore_shared_on", "label": "Shared or Withdrawn On", "fieldtype": "Datetime", "read_only": 1, "insert_after": "educore_shares_records"},
+]
 # interrupting or cancelling studies: decided by the Registry (educore.api.v1.studies_requests)
 CUSTOM_FIELDS["Student"].extend(
 	[

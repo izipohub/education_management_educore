@@ -241,3 +241,69 @@ def update_my_details(values: dict | str) -> dict:
 	student = _current_student().name
 	changed = contact_details.update(student, values or {})
 	return {**contact_details.of(student), "changed": changed}
+
+
+# --- who sees the student's records -------------------------------------------------------------------------
+
+
+def _guardians(student: str) -> dict:
+	from educore.academics.student_access import is_minor
+
+	minor = is_minor(frappe.db.get_value("Student", student, "date_of_birth"))
+	rows = frappe.get_all(
+		"Student Guardian",
+		filters={"parenttype": "Student", "parent": student},
+		fields=["guardian", "guardian_name", "relation", "educore_shares_records", "educore_shared_on"],
+		order_by="idx asc",
+	)
+	return {
+		# under 18 a guardian sees the student's records whatever is chosen here
+		"minor": minor,
+		"guardians": [
+			{
+				"guardian": r.guardian,
+				"name": r.guardian_name,
+				"relation": r.relation,
+				"shares": bool(r.educore_shares_records),
+				"sees": minor or bool(r.educore_shares_records),
+				"since": str(r.educore_shared_on) if r.educore_shared_on else None,
+				# signs in to EduCore: only then is there anything for them to see
+				"has_login": bool(frappe.db.get_value("Guardian", r.guardian, "user")),
+			}
+			for r in rows
+		],
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def my_guardians() -> dict:
+	"""The student's guardians and whether each sees their results, attendance and fees"""
+	return _guardians(_current_student().name)
+
+
+@frappe.whitelist(methods=["POST"])
+def share_with_guardian(guardian: str, share: int | str | bool) -> dict:
+	"""The student, and only the student, shares their records with one of their guardians or withdraws it"""
+	from frappe.utils import cint, now_datetime
+
+	student = _current_student().name
+	row = frappe.db.get_value(
+		"Student Guardian", {"parenttype": "Student", "parent": student, "guardian": guardian}, ["name", "educore_shares_records"], as_dict=True
+	)
+	if not row:
+		frappe.throw(_("This is not one of your guardians"), frappe.PermissionError)
+	share = 1 if str(share).strip().lower() in ("1", "true", "yes") else 0
+	if cint(row.educore_shares_records) != share:
+		frappe.db.set_value("Student Guardian", row.name, {"educore_shares_records": share, "educore_shared_on": now_datetime()})
+		name = frappe.db.get_value("Guardian", guardian, "guardian_name")
+		frappe.get_doc(
+			{
+				"doctype": "Comment",
+				"comment_type": "Info",
+				"reference_doctype": "Student",
+				"reference_name": student,
+				"comment_email": frappe.session.user,
+				"content": (_("The student shared their records with {0}") if share else _("The student stopped sharing their records with {0}")).format(name),
+			}
+		).insert(ignore_permissions=True)
+	return _guardians(student)

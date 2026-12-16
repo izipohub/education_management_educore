@@ -1,3 +1,4 @@
+import type { ExaminerVerdict } from "./externalExaminers";
 import { get, post } from "@/core/api/client";
 
 export type SheetStatus = "Not started" | "Draft" | "Submitted" | "Moderated" | "Approved" | "Published";
@@ -72,6 +73,10 @@ export interface Sheet {
   return_note: string | null;
   entries: Entry[];
   summary: Summary | null;
+  /** the external examiner's review of the moderated marks, for the board (educore.api.v1.external_examiners) */
+  examiner: ExaminerVerdict | null;
+  /** the external examiners appointed to the module this year */
+  examiners: string[];
   trail: Record<"submitted_by" | "submitted_on" | "moderated_by" | "moderated_on" | "approved_by" | "approved_on" | "board_reference" | "published_on", string | null>;
   rules: Rules;
   supp_status: "Open" | "Submitted" | "Published" | null;

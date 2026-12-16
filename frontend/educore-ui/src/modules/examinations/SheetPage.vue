@@ -174,6 +174,14 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
       </template>
     </EcPanel>
 
+    <EcPanel v-if="sheet && (sheet.examiner || (sheet.examiners.length && ['Moderated', 'Approved'].includes(sheet.status)))" title="External examiner">
+      <p v-if="sheet.examiner" class="examiner">
+        <strong>{{ sheet.examiner.verdict }}</strong><template v-if="sheet.examiner.report">: {{ sheet.examiner.report }}</template>
+        <span class="ec-muted"> ({{ sheet.examiner.by }})</span>
+      </p>
+      <p v-else class="examiner ec-muted">{{ sheet.examiners.join(", ") }} {{ sheet.examiners.length === 1 ? "has" : "have" }} not reviewed these marks yet.</p>
+    </EcPanel>
+
     <EcPanel v-if="sheet" title="Results" :note="sheet.status === 'Not started' ? 'No marks yet' : undefined" flush>
       <table v-if="rows.length" class="ec-table marks">
         <colgroup>
@@ -326,6 +334,10 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
 </template>
 
 <style scoped>
+.examiner {
+  margin: 0;
+}
+
 .own-work {
   margin: 0;
   font-size: 0.875rem;

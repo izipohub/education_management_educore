@@ -55,8 +55,12 @@ export interface StudentRecord {
   studies: { left_on: string | null; interrupted_until: string | null; note: string | null };
   completion: { on: string; programme: string | null; reference: string | null } | null;
   personal: { email: string | null; mobile: string | null; date_of_birth: string | null; gender: string | null; nationality: string | null; address: string | null; city: string | null };
-  particulars: Partial<Personal>;
-  guardians: { name: string; relation: string | null; phone: string | null; email: string | null; address: string | null }[];
+  /** educore_accommodations: what Student Affairs approved for lecturers and invigilators to provide (no diagnosis) */
+  particulars: Partial<Personal> & { educore_accommodations?: string | null };
+  /** sees_records: the guardian sees the student's results, attendance and fees (under 18, or the student shares them) */
+  guardians: { name: string; relation: string | null; phone: string | null; email: string | null; address: string | null; sees_records: boolean }[];
+  /** Student Affairs records the approved accommodations (setAccommodations) */
+  may_set_accommodations: boolean;
   /** sponsors paying the student's fees, by year (educore.finance.sponsors) */
   /** the parts of the record this person sees (educore.api.v1.student_records.PARTS); the others are not sent */
   sees: RecordPart[];
@@ -118,6 +122,9 @@ export interface CardsWaiting {
   campuses: string[];
 }
 export const cardsWaiting = (campus?: string) => get<CardsWaiting>("educore.api.v1.cards.waiting", campus ? { campus } : {});
+/** Student Affairs: what lecturers and invigilators provide (extra time, a reader); empty clears it */
+export const setAccommodations = (student: string, accommodations: string) =>
+  post<{ accommodations: string | null }>(`${API}.set_accommodations`, { student_id: student, accommodations });
 export const liftRecordHold = (hold: string, note: string) => post<StudentRecord>(`${API}.lift_hold`, { hold, note });
 
 export type RecordPart = "results" | "attendance" | "fees" | "requests" | "discipline" | "particulars" | "documents" | "support";

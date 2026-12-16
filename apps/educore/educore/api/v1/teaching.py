@@ -71,6 +71,9 @@ def my_classes(academic_year: str | None = None) -> dict:
 			student["programme"] = enrollment.program if enrollment else None
 			student["offering"] = enrollment.educore_programme_offering if enrollment else None
 			student["mode_of_study"] = enrollment.educore_mode_of_study if enrollment else None
+			# what Student Affairs approved for the student (extra time, a reader), for the lecturer to provide; never the
+			# disability or support needs behind it (educore.setup.custom_fields, permlevel 1)
+			student["accommodations"] = frappe.db.get_value("Student", student.student, "educore_accommodations") or None
 		co_lecturers = frappe.get_all(
 			"Student Group Instructor",
 			filters={"parent": group.name, "instructor": ("not in", instructors)},

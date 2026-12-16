@@ -144,6 +144,43 @@
    "read_only": 1
   },
   {
+   "fieldname": "examiner_section",
+   "fieldtype": "Section Break",
+   "label": "External Examiner",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "examiner_verdict",
+   "fieldtype": "Select",
+   "label": "Verdict",
+   "options": "\nEndorsed\nConcerns raised",
+   "read_only": 1,
+   "description": "The external examiner's review of the moderated marks, for the examination board."
+  },
+  {
+   "fieldname": "examiner_report",
+   "fieldtype": "Small Text",
+   "label": "Report",
+   "read_only": 1
+  },
+  {
+   "fieldname": "examiner_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "examiner_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "examiner_on",
+   "fieldtype": "Datetime",
+   "label": "Reviewed On",
+   "read_only": 1
+  },
+  {
    "fieldname": "supp_section",
    "fieldtype": "Section Break",
    "label": "Supplementary Examination",
@@ -231,7 +268,7 @@
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-16 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -260,6 +297,12 @@
   "approved_on",
   "board_reference",
   "published_on",
+  "examiner_section",
+  "examiner_verdict",
+  "examiner_report",
+  "examiner_column",
+  "examiner_by",
+  "examiner_on",
   "supp_section",
   "supp_status",
   "supp_submitted_on",

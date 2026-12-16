@@ -18,7 +18,7 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type RecordHold, type RecordPart, type StudentRecord, getStudent, liftRecordHold, placeRecordHold, replaceCard, setStudentPhoto } from "./api";
+import { type RecordHold, type RecordPart, type StudentRecord, getStudent, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
 import Checkbox from "primevue/checkbox";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import StatTile from "@/core/ui/StatTile.vue";
@@ -113,6 +113,29 @@ async function saveHold(action: () => Promise<StudentRecord>, done: string) {
 }
 const placeHold = () => holdReason.value.trim() && saveHold(() => placeRecordHold(props.name, holdReason.value), "Hold placed");
 const liftHold = () => lifting.value && liftNote.value.trim() && saveHold(() => liftRecordHold(lifting.value!.name, liftNote.value), "Hold lifted");
+
+// approved accommodations: Student Affairs records what lecturers and invigilators provide, never the diagnosis
+const editingAccommodations = ref(false);
+const accommodationsText = ref("");
+const savingAccommodations = ref(false);
+function editAccommodations() {
+  accommodationsText.value = record.value?.particulars.educore_accommodations ?? "";
+  editingAccommodations.value = true;
+}
+async function saveAccommodations() {
+  if (!record.value) return;
+  savingAccommodations.value = true;
+  try {
+    const saved = await setAccommodations(record.value.name, accommodationsText.value);
+    record.value.particulars.educore_accommodations = saved.accommodations;
+    editingAccommodations.value = false;
+    toast.add({ severity: "success", summary: "Accommodations saved", detail: "Lecturers see them on their class lists", life: 3000 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not saved", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    savingAccommodations.value = false;
+  }
+}
 
 const back = computed(() => ({ to: { name: "students", query: route.query }, label: "Students" }));
 const p = computed(() => record.value?.particulars ?? {});
@@ -527,13 +550,26 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
           <dl v-if="record.guardians.length" class="ec-facts stacked">
             <div v-for="g in record.guardians" :key="g.name">
               <dt>{{ g.relation === "Others" ? "Next of kin" : g.relation }}</dt>
-              <dd>{{ g.name }}<template v-if="g.phone"> · {{ g.phone }}</template><template v-if="g.email"> · {{ g.email }}</template></dd>
+              <dd>
+                {{ g.name }}<template v-if="g.phone"> · {{ g.phone }}</template><template v-if="g.email"> · {{ g.email }}</template>
+                <span class="kin-access">{{ g.sees_records ? "Sees the student's results and fees" : "Next of kin only: the student has not shared their records" }}</span>
+              </dd>
             </div>
           </dl>
           <p v-else class="none ec-muted">Not recorded</p>
         </EcPanel>
         <EcPanel v-if="sees('support')" title="Special support requirements">
           <p class="none">{{ p.educore_disability ? (p.educore_support_needs || "Disability or impairment declared") : "None declared" }}</p>
+        </EcPanel>
+        <EcPanel
+          v-if="record.may_set_accommodations || p.educore_accommodations !== undefined"
+          title="Approved accommodations"
+          note="Lecturers of the student's modules see this, not the support needs"
+        >
+          <p class="none">{{ p.educore_accommodations || "None approved" }}</p>
+          <template v-if="record.may_set_accommodations" #footer>
+            <EcButton :label="p.educore_accommodations ? 'Change accommodations' : 'Add accommodations'" variant="ghost" size="sm" @click="editAccommodations" />
+          </template>
         </EcPanel>
         <EcPanel v-if="sees('documents')" title="Admission documents" flush>
           <table v-if="record.documents.length" class="ec-table">
@@ -663,11 +699,32 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
       <EcButton label="Replace card" :loading="savingCard" :disabled="!replaceReason.trim()" @click="doReplace" />
     </template>
   </EcModal>
+  <EcModal
+    :open="editingAccommodations"
+    title="Approved accommodations"
+    description="What lecturers and invigilators provide, such as 25% extra time in examinations or a reader. Leave out the diagnosis: lecturers see this text."
+    @update:open="(v: boolean) => (editingAccommodations = v)"
+  >
+    <EcField label="Accommodations" for="accommodations" hint="Empty removes them">
+      <Textarea id="accommodations" v-model="accommodationsText" rows="3" maxlength="500" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="editingAccommodations = false" />
+      <EcButton label="Save" :loading="savingAccommodations" @click="saveAccommodations" />
+    </template>
+  </EcModal>
   <CameraCapture v-model:open="camera" :saving="uploading" title="Student photograph" @capture="savePhoto" />
   <ReportMisconductModal v-if="record" v-model:open="reporting" :students="[{ student: record.name, student_name: record.student_name }]" />
 </template>
 
 <style scoped>
+.kin-access {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--ec-muted);
+  font-size: 0.75rem;
+}
+
 .alerts {
   padding: 0.85rem 1rem;
   border: 1px solid color-mix(in srgb, #b7791f 35%, var(--ec-border));

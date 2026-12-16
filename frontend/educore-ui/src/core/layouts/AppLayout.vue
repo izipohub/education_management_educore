@@ -79,6 +79,7 @@ import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
+import { APPOINT_ROLES, EXAMINER_ROLES } from "@/modules/examinations/externalExaminers";
 import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
@@ -183,6 +184,8 @@ const NAV: NavItem[] = [
   { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"], section: "Examinations", from: "approvals" },
   { label: "Examinations", icon: FileCheck, to: "/examinations", roles: EXAMINATION_ROLES, approvals: EXAMS, section: "Examinations" },
   { label: "Examination timetable", icon: CalendarClock, to: "/examination-timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"], section: "Examinations" },
+  { label: "External examiners", icon: UserCheck, to: "/external-examiners", roles: APPOINT_ROLES, section: "Examinations" },
+  { label: "External examining", icon: FileCheck, to: "/examiner", roles: EXAMINER_ROLES },
   { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer"], section: "Examinations" },
   { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer"], section: "Examinations" },
   { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, approvals: ["graduation"], section: "Examinations" },

@@ -20,7 +20,11 @@ permission_query_conditions = {
 	**{d: "educore.academics.student_access.query_conditions" for d in _STUDENT_RECORDS},
 	"Guardian": "educore.academics.student_access.guardian_query_conditions",
 	# a lecturer sees the students they teach (Education lets them see every student)
-	"Student": "educore.academics.student_access.lecturer_query_conditions",
+	# and a guardian an adult ward's record only with the student's consent
+	"Student": [
+		"educore.academics.student_access.lecturer_query_conditions",
+		"educore.academics.student_access.student_query_conditions",
+	],
 	# a disciplinary or appeals committee's register is for its members (educore.institution.committees)
 	"Committee Meeting": "educore.institution.committees.register_query_conditions",
 	"Committee Resolution": "educore.institution.committees.register_query_conditions",
@@ -28,7 +32,10 @@ permission_query_conditions = {
 has_permission = {
 	**{d: "educore.academics.student_access.has_permission" for d in _STUDENT_RECORDS},
 	"Guardian": "educore.academics.student_access.guardian_has_permission",
-	"Student": "educore.academics.student_access.lecturer_has_permission",
+	"Student": [
+		"educore.academics.student_access.lecturer_has_permission",
+		"educore.academics.student_access.student_has_permission",
+	],
 	"Committee Meeting": "educore.institution.committees.register_has_permission",
 	"Committee Resolution": "educore.institution.committees.register_has_permission",
 }

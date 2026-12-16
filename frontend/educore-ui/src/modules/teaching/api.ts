@@ -6,6 +6,8 @@ export interface ClassStudent {
   programme: string | null;
   offering: string | null;
   mode_of_study: string | null;
+  /** what Student Affairs approved for the student (extra time, a reader), for the lecturer to provide; never the reason */
+  accommodations: string | null;
 }
 
 export interface CourseClass {
