@@ -184,33 +184,69 @@ def prerequisites(course: str) -> list[str]:
 # --- what a student has passed, and what is open to them ----------------------------------------------
 
 PASSED, REPEAT, BLOCKED, OPEN = "passed", "repeat", "blocked", "open"
+#: a course whose supplementary or special examination is still to be written: not passed, not a repeat either,
+#: since the second sitting may pass it (a failed second sitting makes it a repeat)
+SECOND_SITTING = "second sitting"
 
 
-def results_by_course(student: str) -> dict[str, str]:
-	"""The student's latest published result per course (educore.academics.results)"""
-	rows = frappe.db.sql(
-		"""select ms.course, e.result from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
+def _attempts(student: str) -> list:
+	"""The student's published results, oldest first, with whether a second sitting is still to be written"""
+	return frappe.db.sql(
+		"""select ms.course, e.result, e.special_granted, ms.supp_status from `tabMark Sheet Entry` e
+		join `tabMark Sheet` ms on ms.name = e.parent
 		where ms.status = 'Published' and e.student = %s order by ms.academic_year asc, ms.published_on asc""",
 		student,
 		as_dict=True,
 	)
+
+
+def _awaits_second_sitting(row) -> str | None:
+	"""Supplementary or Special while that examination is still to be written: a supplementary result stands
+	until the supplementary results are published (educore.academics.results.work_out_supplementary), a special
+	examination is granted on an absence and written at the same sitting"""
+	from educore.academics import results
+
+	if row.result == results.SUPPLEMENTARY:
+		return "Supplementary"
+	if row.result == results.ABSENT and row.special_granted and row.supp_status != "Published":
+		return "Special"
+	return None
+
+
+def results_by_course(student: str) -> dict[str, str]:
+	"""The student's latest published result per course (educore.academics.results)"""
 	latest: dict[str, str] = {}
-	for row in rows:
+	for row in _attempts(student):
 		# a pass stands; a later attempt replaces an earlier failure
 		if latest.get(row.course) != "Pass":
 			latest[row.course] = row.result
 	return latest
 
 
+def second_sittings(student: str) -> dict[str, str]:
+	"""Courses whose latest published attempt waits on a second sitting: course: Supplementary or Special"""
+	latest: dict[str, object] = {}
+	for row in _attempts(student):
+		if getattr(latest.get(row.course), "result", None) != "Pass":
+			latest[row.course] = row
+	return {course: sitting for course, row in latest.items() if (sitting := _awaits_second_sitting(row))}
+
+
 def course_states(student: str, program: str, year: int) -> dict[str, dict]:
-	"""Each curriculum course for this student: passed already, a repeat (not passed earlier), blocked by a
-	prerequisite not yet passed (with which), or open"""
+	"""Each curriculum course for this student: passed already, waiting on a supplementary or special examination
+	still to be written, a repeat (not passed earlier), blocked by a prerequisite not yet passed (with which), or
+	open"""
 	results = results_by_course(student)
 	passed = {c for c, r in results.items() if r == "Pass"}
+	pending = second_sittings(student)
 	states = {}
 	for c in curriculum(program, student):
 		if c["course"] in passed:
 			states[c["course"]] = {"state": PASSED, "missing": []}
+			continue
+		if c["course"] in pending:
+			# the supplementary or special examination is still to be written: not registered again for now
+			states[c["course"]] = {"state": SECOND_SITTING, "missing": [], "sitting": pending[c["course"]]}
 			continue
 		missing = [p for p in c["prerequisites"] if p not in passed]
 		if missing:
@@ -354,8 +390,9 @@ def blockers(student: str, offering: str, period) -> list[str]:
 
 
 def check_courses(program: str, year: int, chosen: list[str], student: str | None = None):
-	"""Every course is on the programme and open to the student (not passed already, prerequisites passed); the
-	year's required courses and the required repeats are all chosen; within the credit limit"""
+	"""Every course is on the programme and open to the student (not passed already, no second sitting still to
+	write, prerequisites passed); the year's required courses and the required repeats are all chosen; within the
+	credit limit"""
 	courses = {c["course"]: c for c in curriculum(program, student)}
 	unknown = [c for c in chosen if c not in courses]
 	if unknown:
@@ -365,13 +402,19 @@ def check_courses(program: str, year: int, chosen: list[str], student: str | Non
 		state = states.get(course, {})
 		if state.get("state") == PASSED:
 			frappe.throw(_("{0} is passed already").format(courses[course]["course_name"]))
+		if state.get("state") == SECOND_SITTING:
+			frappe.throw(
+				_("{0}: the {1} examination is still to be written; register for it again only if it is not passed").format(
+					courses[course]["course_name"], _(state["sitting"]).lower()
+				)
+			)
 		if state.get("state") == BLOCKED:
 			frappe.throw(
 				_("{0} needs {1} passed first").format(courses[course]["course_name"], ", ".join(state["missing"]))
 			)
 	open_required = [
 		c for c in courses.values()
-		if c["required"] and states.get(c["course"], {}).get("state") not in (PASSED, BLOCKED)
+		if c["required"] and states.get(c["course"], {}).get("state") not in (PASSED, BLOCKED, SECOND_SITTING)
 		and (c["year"] == year or states.get(c["course"], {}).get("state") == REPEAT)
 	]
 	missing = [c["course_name"] for c in open_required if c["course"] not in chosen]

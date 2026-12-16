@@ -89,7 +89,14 @@ def _with_states(student: str, program: str, year: int) -> list[dict]:
 	out = []
 	for c in courses:
 		state = states.get(c["course"], {"state": rules.OPEN, "missing": []})
-		out.append({**c, "state": state["state"], "missing": [names.get(m, m) for m in state["missing"]]})
+		out.append(
+			{
+				**c,
+				"state": state["state"],
+				"missing": [names.get(m, m) for m in state["missing"]],
+				"sitting": state.get("sitting"),
+			}
+		)
 	return out
 
 

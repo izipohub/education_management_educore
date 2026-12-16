@@ -8,7 +8,7 @@ import ProgressSpinner from "primevue/progressspinner";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
 import { formatDate, formatMoney } from "@/core/format";
-import { type CurriculumCourse, type RegistrationState, myRegistration, saveCourses, submitRegistration } from "./api";
+import { type CurriculumCourse, type RegistrationState, myRegistration, saveCourses, secondSittingReason, submitRegistration } from "./api";
 import CourseChangesCard from "./CourseChangesCard.vue";
 
 const toast = useToast();
@@ -25,7 +25,7 @@ function adopt(next: RegistrationState) {
   chosen.value = next.registration?.courses.length
     ? [...next.registration.courses]
     : (next.courses ?? [])
-        .filter((c) => c.state === "repeat" || (c.year === year && c.state !== "passed" && c.state !== "blocked"))
+        .filter((c) => c.state === "repeat" || (c.year === year && c.state !== "passed" && c.state !== "blocked" && c.state !== "second sitting"))
         .map((c) => c.course);
 }
 
@@ -46,15 +46,18 @@ const editable = computed(
 const year = computed(() => state.value?.year_of_study ?? 1);
 /** courses not passed earlier: taken again first */
 const repeats = computed(() => (state.value?.courses ?? []).filter((c) => c.state === "repeat"));
-const yearCourses = computed(() => (state.value?.courses ?? []).filter((c) => c.year === year.value && c.state !== "passed" && c.state !== "repeat"));
-const otherCourses = computed(() => (state.value?.courses ?? []).filter((c) => c.year !== year.value && c.state !== "passed" && c.state !== "repeat"));
+/** courses whose supplementary or special examination is still to be written: not registered again for now */
+const secondSittings = computed(() => (state.value?.courses ?? []).filter((c) => c.state === "second sitting"));
+const listed = (c: CurriculumCourse) => c.state !== "passed" && c.state !== "repeat" && c.state !== "second sitting";
+const yearCourses = computed(() => (state.value?.courses ?? []).filter((c) => c.year === year.value && listed(c)));
+const otherCourses = computed(() => (state.value?.courses ?? []).filter((c) => c.year !== year.value && listed(c)));
 const blockedReason = (c: CurriculumCourse) => (c.state === "blocked" ? `Needs ${c.missing?.join(", ")} passed first` : "");
 const credits = computed(() =>
   (state.value?.courses ?? []).filter((c) => chosen.value.includes(c.course)).reduce((sum, c) => sum + c.credits, 0),
 );
 const overLimit = computed(() => Boolean(state.value?.max_credits) && credits.value > state.value!.max_credits!);
 const blocked = computed(() => (state.value?.blockers?.length ?? 0) > 0);
-const locked = (c: CurriculumCourse) => c.state === "blocked" || (c.required && (c.year === year.value || c.state === "repeat"));
+const locked = (c: CurriculumCourse) => c.state === "blocked" || c.state === "second sitting" || (c.required && (c.year === year.value || c.state === "repeat"));
 
 async function act(run: () => Promise<RegistrationState>, message: string) {
   busy.value = true;
@@ -147,8 +150,19 @@ const headerLine = computed(() => {
               <span class="name">{{ c.course_name }} <span class="sub">{{ c.code }} · year {{ c.year }} · not passed earlier</span></span>
               <span class="sub">{{ c.credits }} cr</span>
             </label>
-            <p class="group-label">Year {{ year }}</p>
           </template>
+          <template v-if="secondSittings.length">
+            <p class="group-label">Supplementary and special examinations</p>
+            <label v-for="c in secondSittings" :key="c.course" class="course blocked">
+              <Checkbox v-model="chosen" :value="c.course" disabled :input-id="`c-${c.course}`" />
+              <span class="name">
+                {{ c.course_name }} <span class="sub">{{ c.code }} · year {{ c.year }}</span>
+                <span class="reason">{{ secondSittingReason(c.sitting) }}</span>
+              </span>
+              <span class="sub">{{ c.credits }} cr</span>
+            </label>
+          </template>
+          <p v-if="repeats.length || secondSittings.length" class="group-label">Year {{ year }}</p>
           <label v-for="c in yearCourses" :key="c.course" class="course" :class="{ blocked: c.state === 'blocked' }">
             <Checkbox v-model="chosen" :value="c.course" :disabled="!editable || locked(c)" :input-id="`c-${c.course}`" />
             <span class="name">

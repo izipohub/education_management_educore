@@ -1,4 +1,5 @@
 import { get, post } from "@/core/api/client";
+import type { CourseState, SecondSitting } from "./api";
 
 const API = "educore.api.v1.course_changes";
 
@@ -28,8 +29,9 @@ export interface ChangeCourse {
   semester: string;
   required: boolean;
   registered: boolean;
-  state: "passed" | "repeat" | "blocked" | "open";
+  state: CourseState;
   missing: string[];
+  sitting?: SecondSitting | null;
 }
 
 export interface MyChanges {

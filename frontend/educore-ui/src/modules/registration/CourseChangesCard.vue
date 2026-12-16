@@ -7,6 +7,7 @@ import { formatDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
+import { secondSittingReason } from "./api";
 import { type ChangeCourse, type MyChanges, myChanges, requestChange } from "./courseChanges";
 
 /**
@@ -41,7 +42,16 @@ const credits = computed(
     addable.value.filter((c) => add.value.includes(c.course)).reduce((t, c) => t + c.credits, 0),
 );
 const overLimit = computed(() => Boolean(state.value?.max_credits) && credits.value > (state.value?.max_credits ?? 0));
-const why = (c: ChangeCourse) => (c.state === "blocked" ? `Needs ${c.missing.join(", ")} passed first` : c.state === "repeat" ? "Not passed earlier" : `Year ${c.year}`);
+const why = (c: ChangeCourse) =>
+  c.state === "blocked"
+    ? `Needs ${c.missing.join(", ")} passed first`
+    : c.state === "second sitting"
+      ? secondSittingReason(c.sitting)
+      : c.state === "repeat"
+        ? "Not passed earlier"
+        : `Year ${c.year}`;
+/** not to be added: a prerequisite missing, or a supplementary or special examination still to write */
+const closed = (c: ChangeCourse) => c.state === "blocked" || c.state === "second sitting";
 
 async function ask() {
   busy.value = true;
@@ -77,8 +87,8 @@ async function ask() {
       </label>
       <template v-if="addable.length">
         <p class="group-label">Add</p>
-        <label v-for="c in addable" :key="c.course" class="course" :class="{ blocked: c.state === 'blocked' }">
-          <Checkbox v-model="add" :value="c.course" :disabled="c.state === 'blocked'" :input-id="`add-${c.course}`" />
+        <label v-for="c in addable" :key="c.course" class="course" :class="{ blocked: closed(c) }">
+          <Checkbox v-model="add" :value="c.course" :disabled="closed(c)" :input-id="`add-${c.course}`" />
           <span class="name">{{ c.course_name }} <span class="sub">{{ c.code }} · {{ why(c) }}</span></span>
           <span class="sub">{{ c.credits }} cr</span>
         </label>

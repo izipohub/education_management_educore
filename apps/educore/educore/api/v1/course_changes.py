@@ -102,6 +102,7 @@ def mine() -> dict:
 				"registered": c["course"] in current,
 				"state": state["state"],
 				"missing": state["missing"],
+				"sitting": state.get("sitting"),
 			}
 		)
 	out["registration"] = {"name": registration.name, "program": registration.program, "year_of_study": year, "courses": courses}

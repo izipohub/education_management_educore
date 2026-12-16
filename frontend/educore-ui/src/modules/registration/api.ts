@@ -2,6 +2,12 @@ import { get, post } from "@/core/api/client";
 import type { Semester } from "@/modules/curriculum/api";
 
 export type RegistrationStatus = "Draft" | "Submitted" | "Returned" | "Approved";
+export type CourseState = "passed" | "second sitting" | "repeat" | "blocked" | "open";
+export type SecondSitting = "Supplementary" | "Special";
+
+/** why a course waiting on its second sitting is not registered again */
+export const secondSittingReason = (sitting?: SecondSitting | null) =>
+  `${sitting === "Special" ? "Special" : "Supplementary"} examination still to write; registered again only if not passed`;
 
 export interface CurriculumCourse {
   course: string;
@@ -11,10 +17,13 @@ export interface CurriculumCourse {
   year: number;
   semester: string;
   required: boolean;
-  /** for this student, from their published results: passed already, a repeat, blocked by a prerequisite, open */
-  state?: "passed" | "repeat" | "blocked" | "open";
+  /** for this student, from their published results: passed already, a supplementary or special examination still
+   * to write, a repeat, blocked by a prerequisite, open */
+  state?: CourseState;
   /** the prerequisites not passed yet, when blocked */
   missing?: string[];
+  /** the examination still to write, when "second sitting" */
+  sitting?: SecondSitting | null;
 }
 
 export interface MyRegistration {

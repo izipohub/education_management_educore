@@ -40,8 +40,8 @@ test("the faculty officer sees the submitted registrations of their faculty and 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Registration", exact: true }).click();
   // a faculty officer has senior students only: no choice of group
   await expect(page.getByRole("group", { name: "Students" })).toHaveCount(0);
-  // her year-2 courses and Computer Systems, whose supplementary she still writes: 48 credits
-  await expect(tableRow(page, "Martha Shilongo").getByText("48")).toBeVisible();
+  // her year-2 courses only: Computer Systems waits on the supplementary she still writes, so it is not repeated (32 credits)
+  await expect(tableRow(page, "Martha Shilongo").getByText("32")).toBeVisible();
   await openRow(page, "Martha Shilongo");
   await expect(record(page).getByText("Data Structures and Algorithms")).toBeVisible();
   await expect(record(page).getByRole("button", { name: "Approve" })).toBeEnabled();

@@ -74,8 +74,10 @@ students and `/registrations` for faculty officers).
 - **Prerequisites and repeats** (from published results, educore.registration.rules.course_states): the faculty sets
   a course's prerequisites in a curriculum version (set on the course when the version is approved, so they hold
   wherever it is taught; no circles). At
-  registration a course passed already is not offered; a course not passed earlier is a repeat, offered first and,
-  if required, must be taken; a course whose prerequisite is not passed cannot be chosen, with the reason shown;
+  registration a course passed already is not offered; a course whose supplementary or special examination is still
+  to be written is not offered either (shown with the reason: the second sitting may pass it), and becomes a repeat
+  only if that sitting is failed; a course not passed earlier is a repeat, offered first and, if required, must be
+  taken; a course whose prerequisite is not passed cannot be chosen, with the reason shown;
   the year's required courses must be taken unless a prerequisite blocks them. The approval page marks repeats.
 - **Course changes** (educore.api.v1.course_changes): once their registration is approved, a student asks to add or
   drop courses until the year's course change date, one request at a time; the faculty officer approves or declines
