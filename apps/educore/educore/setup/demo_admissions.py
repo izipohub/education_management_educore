@@ -110,8 +110,9 @@ def _fee_bank_account():
 		settings.fee_bank_account = account
 		settings.fee_namibian = settings.fee_namibian or 150
 		settings.fee_international = settings.fee_international or 300
-		settings.fee_paper_local = settings.fee_paper_local or 200
-		settings.fee_paper_international = settings.fee_paper_international or 350
+		# a paper application costs more than one made online; the field defaults equal the online fees
+		settings.fee_paper_local = 200
+		settings.fee_paper_international = 350
 		settings.save(ignore_permissions=True)
 
 

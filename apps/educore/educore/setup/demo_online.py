@@ -1,6 +1,7 @@
 """Online applications for the demo (development only), one per kind of route, made through the applicant API:
 Nangula Haufiku (school leaver, BACC at Oshakati) and Ndinelao Shikongo (postgraduate, the MBA) have submitted,
 with documents waiting to be checked and the fee not received; Festus Nangolo (mature age entry) has a draft;
+Nelago Shinedima (applicant@, school leaver) has a complete draft, ready to submit;
 Tomas Iipinge (school leaver, BCS at Windhoek) holds a conditional offer awaiting his response.
 
 Called from demo_students.create, after the users exist. Re-running changes nothing once it is there.
@@ -119,6 +120,29 @@ APPLICATIONS = {
 			"choices": ["BBA-KMP-PT", "DAF-KMP-FT"],
 		},
 		("National ID or Passport", "Birth Certificate", "Curriculum Vitae"),
+		False,
+	),
+	# a school leaver's draft, complete and ready to submit (left for you to try): 29 points, short of Biology for nursing
+	f"applicant@{DOMAIN}": (
+		"Nelago",
+		"Shinedima",
+		{
+			"pathway": "School leaver",
+			"personal": {"date_of_birth": "2008-03-14", "gender": "Female", "nationality": "Namibia", "city": "Outapi", **_particulars("Ms", "08031400123", "+264817890105", "Oshiwambo", "Omusati", "Mother", "Aina Shinedima", "Parent or guardian")},
+			"school": {"centre_number": "DEMO-201"},
+			"exam_number": "DEMO-201-0311",
+			"exam_year": 2026,
+			"results": [
+				{"subject": "English Second Language", "level": "NSSCO", "grade": "C"},
+				{"subject": "Mathematics", "level": "NSSCO", "grade": "B"},
+				{"subject": "Physical Science", "level": "NSSCO", "grade": "C"},
+				{"subject": "Biology", "level": "NSSCO", "grade": "D"},
+				{"subject": "Geography", "level": "NSSCO", "grade": "B"},
+				{"subject": "Oshindonga First Language", "level": "NSSCO", "grade": "A"},
+			],
+			"choices": ["BCS-OSH-FT", "BNS-WHK-FT", "DIT-OSH-FT"],
+		},
+		("National ID or Passport", "Birth Certificate", "NSSC Statement of Results or Certificate"),
 		False,
 	),
 	# offered a place, with a condition, awaiting their response

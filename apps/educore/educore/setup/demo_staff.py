@@ -257,8 +257,9 @@ CAMPUS_POINTS = {"Windhoek Campus": (-22.5609, 17.0658), "Oshakati Campus": (-17
 
 def _attendance():
 	"""Campus points; checking in since last Monday; everyone who checks in arrived and left on time every working
-	day since, except the Windhoek registry officer last week: late on Tuesday (explained), early on Wednesday, absent on Thursday and
-	at the Ministry on Friday"""
+	day since, except the Windhoek registry officer last week: late on the second working day (explained), early on the
+	third, absent on the fourth and at the Ministry on the fifth. A public holiday (say Human Rights Day) is skipped, so
+	the absence always falls on a day that is judged"""
 	from frappe.utils import get_datetime, now_datetime
 
 	from educore.staff import attendance
@@ -276,7 +277,10 @@ def _attendance():
 	registry = frappe.db.get_value("Employee", {"user_id": "registry-officer.whk" + D})
 	staff = attendance.checking(frappe.get_all("Employee", filters={"status": "Active"}, pluck="name", limit=0))
 	leave_days = attendance._leave(list(staff), monday, getdate())
-	special = {1: ("08:41", "17:10", None), 2: ("07:58", "15:20", None), 3: None, 4: ("07:55", "17:00", "Meeting at the Ministry of Higher Education")}
+	holidays = attendance._holidays(monday, add_days(monday, 4))
+	workdays = [offset for offset in range(5) if getdate(add_days(monday, offset)) not in holidays]
+	cases = (("08:41", "17:10", None), ("07:58", "15:20", None), None, ("07:55", "17:00", "Meeting at the Ministry of Higher Education"))
+	special = dict(zip(workdays[1:], cases))
 
 	def log(employee, day, at, kind, away=None):
 		campus = frappe.db.get_value("Employee", employee, "branch")
@@ -310,5 +314,5 @@ def _attendance():
 			log(employee, getdate(), f"07:{40 + n % 15:02d}", attendance.IN)
 	if registry:
 		frappe.set_user("registry-officer.whk" + D)
-		attendance.explain(registry, add_days(monday, 1), "The taxi broke down on the way in.")
+		attendance.explain(registry, add_days(monday, workdays[1]), "The taxi broke down on the way in.")
 		frappe.set_user("Administrator")
