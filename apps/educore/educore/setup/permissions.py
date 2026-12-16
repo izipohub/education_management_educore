@@ -94,6 +94,14 @@ PERMLEVEL = (
 	("Student", 1, "Accommodation Officer", ("read",)),
 	# their own record (Education lets a student read only their own)
 	("Student", 1, "Student", ("read",)),
+	# approved accommodations (educore_accommodations): set by Student Affairs, read by those who provide them.
+	# Lecturers read them only for the students they teach (educore.academics.student_access.lecturer_has_permission)
+	("Student", 2, "Student Affairs Officer", ("read", "write")),
+	("Student", 2, "Registrar", ("read",)),
+	("Student", 2, "Registry Officer", ("read",)),
+	("Student", 2, "Examinations Officer", ("read",)),
+	("Student", 2, "Instructor", ("read",)),
+	("Student", 2, "Student", ("read",)),
 )
 
 #: (DocType, role): read the records the user created themselves, nothing else and no writing. Applicants read

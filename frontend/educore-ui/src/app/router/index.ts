@@ -12,6 +12,7 @@ import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, ASSESSMENT_TYPE_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
+import { APPOINT_ROLES, EXAMINER_ROLES } from "@/modules/examinations/externalExaminers";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
 import { ICT_ROLES } from "@/modules/integrations/api";
 import { ALLOCATION_ROLES } from "@/modules/teaching/allocation";
@@ -327,6 +328,26 @@ export const router = createRouter({
           component: () => import("@/modules/examinations/ExaminationsView.vue"),
           props: { view: "timetable" },
           meta: { title: "Examination timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"] },
+        },
+        {
+          path: "external-examiners",
+          name: "external-examiners",
+          component: () => import("@/modules/examinations/ExternalExaminersView.vue"),
+          meta: { title: "External examiners", roles: APPOINT_ROLES },
+        },
+        // the external examiner's portal: the modules they are appointed to, each class's moderated marks
+        {
+          path: "examiner",
+          name: "examiner",
+          component: () => import("@/modules/examinations/ExaminerView.vue"),
+          meta: { title: "External examining", roles: EXAMINER_ROLES },
+        },
+        {
+          path: "examiner/:group",
+          name: "examiner-sheet",
+          component: () => import("@/modules/examinations/ExaminerSheetPage.vue"),
+          props: true,
+          meta: { title: "External examining", roles: EXAMINER_ROLES },
         },
         {
           path: "examination-rules",

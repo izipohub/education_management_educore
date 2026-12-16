@@ -1,0 +1,143 @@
+{
+ "actions": [],
+ "creation": "2026-12-16 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "name": "External Examiner Appointment",
+ "owner": "Administrator",
+ "modified": "2026-12-16 18:00:00.000000",
+ "modified_by": "Administrator",
+ "description": "An external examiner appointed by the Registrar to review a module's moderated marks for one academic year (educore.api.v1.external_examiners).",
+ "field_order": [
+  "examiner",
+  "examiner_name",
+  "institution",
+  "column_1",
+  "course",
+  "academic_year",
+  "campus",
+  "status_section",
+  "status",
+  "appointed_by",
+  "appointed_on",
+  "ended_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "examiner",
+   "fieldtype": "Link",
+   "label": "Examiner",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "examiner_name",
+   "fieldtype": "Data",
+   "label": "Examiner Name",
+   "fetch_from": "examiner.full_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "institution",
+   "fieldtype": "Data",
+   "label": "Home Institution",
+   "description": "Where the examiner works: an external examiner comes from outside the university."
+  },
+  {
+   "fieldname": "column_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Module",
+   "options": "Course",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "description": "Empty: the module's classes on every campus."
+  },
+  {
+   "fieldname": "status_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Active\nEnded",
+   "default": "Active",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "appointed_by",
+   "fieldtype": "Link",
+   "label": "Appointed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "appointed_on",
+   "fieldtype": "Date",
+   "label": "Appointed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ended_on",
+   "fieldtype": "Date",
+   "label": "Ended On",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "links": [],
+ "autoname": "format:EXA-{YYYY}-{#####}",
+ "track_changes": 1,
+ "title_field": "examiner_name"
+}

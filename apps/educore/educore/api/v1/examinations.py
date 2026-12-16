@@ -17,6 +17,7 @@ from frappe.utils import flt, now_datetime
 from educore import notifications
 from educore.access import approvals
 from educore.academics import gradebook, notify, results
+from educore.api.v1.external_examiners import verdict_of
 from educore.api.v1.teaching import _instructors
 from educore.api.v1.teaching_allocation import _courses
 
@@ -96,6 +97,19 @@ def _sheet(group: str, create: bool = False):
 	return doc
 
 
+def _examiners(g) -> list[str]:
+	"""The external examiners appointed to the class's module this year"""
+	return [
+		a.examiner_name or a.examiner
+		for a in frappe.get_all(
+			"External Examiner Appointment",
+			filters={"course": g.course, "academic_year": g.academic_year, "status": "Active"},
+			fields=["examiner", "examiner_name", "campus"],
+		)
+		if not a.campus or a.campus == g.campus
+	]
+
+
 def _out(doc, group: str) -> dict:
 	g = frappe.db.get_value("Student Group", group, ["course", "campus", "academic_year"], as_dict=True)
 	code = frappe.db.get_value("Course", g.course, "educore_course_code")
@@ -128,6 +142,9 @@ def _out(doc, group: str) -> dict:
 		"supp_status": (doc.supp_status or ("Open" if any(results.second_sitting(e) for e in doc.entries) and doc.status == "Published" else None)) if doc else None,
 		"supp_board_reference": doc.supp_board_reference if doc else None,
 		"summary": results.summary(doc) if doc else None,
+		# the external examiner's review of the moderated marks, for the board (educore.api.v1.external_examiners)
+		"examiner": verdict_of(doc),
+		"examiners": _examiners(g),
 		"trail": {f: (str(doc.get(f)) if doc and doc.get(f) else None) for f in (
 			"submitted_by", "submitted_on", "moderated_by", "moderated_on", "approved_by", "approved_on", "board_reference", "published_on")},
 		"rules": _rules(),

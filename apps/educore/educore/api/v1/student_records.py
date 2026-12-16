@@ -52,6 +52,12 @@ PARTS = {
 }
 
 
+#: who approves a student's accommodations (Student Affairs, which keeps disability support), and who else reads them
+#: for their own work; lecturers read them on their class lists (educore.api.v1.teaching)
+ACCOMMODATION_ROLES = ("Student Affairs Officer",)
+ACCOMMODATION_READERS = ("Registrar", "Registry Officer", "Examinations Officer", "Student Affairs Officer")
+ACCOMMODATIONS_MAX = 500
+
 #: who keeps the student's official photo (the one on the student card)
 PHOTO_ROLES = ("Registrar", "Registry Officer")
 PHOTO_TYPES, PHOTO_MB = (".jpg", ".jpeg", ".png"), 2
@@ -193,10 +199,20 @@ def student(name: str) -> dict:
 		particulars = {k: v for k, v in particulars.items() if k not in ("educore_disability", "educore_support_needs")}
 	else:
 		particulars.update({k: doc.get(k) for k in ("educore_disability", "educore_support_needs")})
+	# approved accommodations: for those who provide them as well as those who support the student
+	if "support" in sees or set(frappe.get_roles()) & set(ACCOMMODATION_READERS):
+		particulars["educore_accommodations"] = doc.get("educore_accommodations")
+	from educore.academics.student_access import is_minor
+
+	minor = is_minor(doc.date_of_birth)
 	guardians = []
 	for row in doc.guardians:
 		g = frappe.db.get_value("Guardian", row.guardian, ["mobile_number", "email_address", "work_address"], as_dict=True) or {}
-		guardians.append({"name": row.guardian_name, "relation": row.relation, "phone": g.get("mobile_number"), "email": g.get("email_address"), "address": g.get("work_address")})
+		guardians.append({
+			"name": row.guardian_name, "relation": row.relation, "phone": g.get("mobile_number"), "email": g.get("email_address"), "address": g.get("work_address"),
+			# whether the guardian may see the student's records: under 18, or the student shares them (educore.academics.student_access)
+			"sees_records": minor or bool(row.get("educore_shares_records")),
+		})
 	holds = _holds(name)
 	cases = _cases(name) if "discipline" in sees else None
 	studies = {
@@ -243,6 +259,8 @@ def student(name: str) -> dict:
 		},
 		"particulars": particulars,
 		"guardians": guardians,
+		# Student Affairs sets the accommodations lecturers and invigilators provide (set_accommodations)
+		"may_set_accommodations": bool(set(frappe.get_roles()) & set(ACCOMMODATION_ROLES)),
 		"sponsors": [
 			{**s, "cover": _cover(s)}
 			for s in frappe.get_all(
@@ -503,3 +521,21 @@ def replace_card(student_id: str, reason: str, lost: int | str = 1) -> dict:
 	cards.require()
 	cards.replace(student_id, reason, bool(int(lost)))
 	return student(student_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_accommodations(student_id: str, accommodations: str | None = None) -> dict:
+	"""Student Affairs records what lecturers and invigilators are to provide (extra time, a reader). Only what to
+	provide: the disability or diagnosis stays in the support part, which lecturers never see. Empty clears it."""
+	if not set(frappe.get_roles()) & set(ACCOMMODATION_ROLES):
+		frappe.throw(_("Accommodations are approved by Student Affairs"), frappe.PermissionError)
+	doc = frappe.get_doc("Student", student_id)
+	doc.check_permission("read")  # campus scope
+	text = (accommodations or "").strip() or None
+	if text and len(text) > ACCOMMODATIONS_MAX:
+		frappe.throw(_("Keep accommodations under {0} characters: what to provide, not why").format(ACCOMMODATIONS_MAX))
+	if text == (doc.get("educore_accommodations") or None):
+		return {"accommodations": text}
+	frappe.db.set_value("Student", doc.name, "educore_accommodations", text)
+	doc.add_comment("Info", _("Approved accommodations changed by {0}").format(frappe.session.user))
+	return {"accommodations": text}

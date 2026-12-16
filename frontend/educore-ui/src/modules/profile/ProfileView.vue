@@ -14,6 +14,7 @@ import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import NotificationSettings from "./NotificationSettings.vue";
 import MyContactDetails from "@/modules/student/MyContactDetails.vue";
+import MyGuardians from "@/modules/student/MyGuardians.vue";
 import { type Profile, changePassword, getProfile, removePhoto, setPhoto } from "./api";
 
 /**
@@ -121,6 +122,7 @@ async function savePassword() {
       </EcPanel>
 
       <MyContactDetails v-if="profile.student" />
+      <MyGuardians v-if="profile.student" />
 
       <EcPanel title="Password" :note="profile.last_password_reset ? `Last changed ${formatDate(profile.last_password_reset)}` : undefined">
         <form class="password" @submit.prevent="ready && savePassword()">

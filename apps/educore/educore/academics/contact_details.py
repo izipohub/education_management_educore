@@ -84,7 +84,11 @@ def update(student: str, values: dict) -> list[str]:
 		guardian.save(ignore_permissions=True)
 		relation = GUARDIAN_RELATIONS.get(kin["educore_kin_relationship"], "Others")
 		if row:
-			frappe.db.set_value(row.doctype, row.name, {"guardian_name": guardian.guardian_name, "relation": relation})
+			update = {"guardian_name": guardian.guardian_name, "relation": relation}
+			if "educore_kin_name" in changed and row.get("educore_shares_records"):
+				# another person: what the student shared with the last one is not shared with them
+				update.update({"educore_shares_records": 0, "educore_shared_on": frappe.utils.now_datetime()})
+			frappe.db.set_value(row.doctype, row.name, update)
 		else:
 			doc.append("guardians", {"guardian": guardian.name, "guardian_name": guardian.guardian_name, "relation": relation})
 			doc.save(ignore_permissions=True)

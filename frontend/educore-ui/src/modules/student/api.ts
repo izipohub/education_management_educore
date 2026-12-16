@@ -135,3 +135,25 @@ export interface MyDetails {
 }
 export const getMyDetails = () => get<MyDetails>("educore.api.v1.student.my_details");
 export const updateMyDetails = (values: Record<string, string>) => post<MyDetails>("educore.api.v1.student.update_my_details", { values });
+
+/** a guardian of the student, and whether they see the student's results, attendance and fees */
+export interface MyGuardian {
+  guardian: string;
+  name: string;
+  relation: string | null;
+  /** the student shares their records with this guardian */
+  shares: boolean;
+  /** they see them: under 18, or shared */
+  sees: boolean;
+  since: string | null;
+  /** has an EduCore sign-in; without one there is nothing for them to see */
+  has_login: boolean;
+}
+export interface MyGuardians {
+  /** under 18: guardians see the student's records whatever is chosen */
+  minor: boolean;
+  guardians: MyGuardian[];
+}
+export const getMyGuardians = () => get<MyGuardians>("educore.api.v1.student.my_guardians");
+export const shareWithGuardian = (guardian: string, share: boolean) =>
+  post<MyGuardians>("educore.api.v1.student.share_with_guardian", { guardian, share: share ? 1 : 0 });

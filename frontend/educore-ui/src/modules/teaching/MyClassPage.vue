@@ -74,7 +74,10 @@ const row = (r: Record<string, unknown>) => r as unknown as ClassStudent;
 const columns: Column[] = [
   { key: "student_name", label: "Student" },
   { key: "programme", label: "Programme", wide: true },
+  { key: "accommodations", label: "Accommodations" },
 ];
+/** students with approved accommodations, for the note above the list */
+const accommodated = computed(() => (cls.value?.students ?? []).filter((s) => s.accommodations).length);
 </script>
 
 <template>
@@ -82,6 +85,9 @@ const columns: Column[] = [
     <div class="module">
       <EcTabs v-model="current" :tabs="tabs" label="Module" />
 
+      <p v-if="cls && tab === 'students' && accommodated" class="accommodations-note">
+        {{ accommodated === 1 ? "1 student has" : `${accommodated} students have` }} accommodations approved by Student Affairs. Please provide them in class and in your assessments.
+      </p>
       <DataTable v-if="cls && tab === 'students'" :columns="columns" :rows="rows" row-key="student" noun="students" :empty-title="search ? 'No student matches' : 'No students in this module yet'">
         <template #toolbar>
           <IconField class="search">
@@ -94,6 +100,10 @@ const columns: Column[] = [
         <template #cell-student_name="{ row: r }">
           <span class="who">{{ row(r).student_name }}</span>
           <span class="sub">{{ row(r).student }}</span>
+        </template>
+        <template #cell-accommodations="{ row: r }">
+          <span v-if="row(r).accommodations" class="accommodation">{{ row(r).accommodations }}</span>
+          <span v-else class="sub">None</span>
         </template>
         <template #cell-programme="{ row: r }">
           {{ row(r).programme }}
@@ -121,6 +131,16 @@ const columns: Column[] = [
 .search {
   flex: 1;
   max-width: 22rem;
+}
+
+.accommodations-note {
+  margin: 0;
+  color: var(--ec-muted);
+  font-size: 0.8125rem;
+}
+
+.accommodation {
+  font-size: 0.8125rem;
 }
 
 .who {
