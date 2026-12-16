@@ -1077,7 +1077,23 @@ def _student_particulars() -> list[dict]:
 	end = next(i for i, f in enumerate(fields) if f["fieldname"] == "educore_support_needs")
 	copied = [dict(f) for f in fields[start : end + 1]]
 	copied[0]["insert_after"] = "siblings"
+	for f in copied:
+		if f["fieldname"] in CONFIDENTIAL_STUDENT_FIELDS:
+			f["permlevel"] = 1
 	return copied
+
+
+#: identity documents, minority status and disability: on the Student, readable only by the roles whose work needs
+#: them (educore.setup.permissions.PERMLEVEL), not by every lecturer and academic officer who can open a student
+CONFIDENTIAL_STUDENT_FIELDS = (
+	"educore_minority_group",
+	"educore_national_id",
+	"educore_passport_number",
+	"educore_passport_expiry",
+	"educore_study_permit",
+	"educore_disability",
+	"educore_support_needs",
+)
 
 
 CUSTOM_FIELDS["Student"].extend(_student_particulars())

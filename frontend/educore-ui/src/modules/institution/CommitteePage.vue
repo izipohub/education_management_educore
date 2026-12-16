@@ -230,7 +230,9 @@ async function storeAbout() {
               </td>
             </tr>
             <tr v-if="!data.resolutions.length">
-              <td :colspan="data.can_record ? 4 : 3" class="ec-muted">No resolutions recorded</td>
+              <td :colspan="data.can_record ? 4 : 3" class="ec-muted">
+                {{ data.confidential ? "Kept for the committee's members and the Registrar's office" : "No resolutions recorded" }}
+              </td>
             </tr>
           </tbody>
         </table>

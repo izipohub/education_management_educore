@@ -91,8 +91,10 @@ POSITIONS = {
 	"Finance": {
 		"Bursar": (*DESK, "Bursar", "Accounts Manager", "Prepared Report User"),
 		"Finance Officer": (*DESK, "Finance Officer", "Accounts User"),
-		"Student Fees Officer": (*STAFF, "Student Fees Officer", "Accounts User"),
-		"Cashier": (*STAFF, "Cashier", "Accounts User"),
+		# the fees office and cashiers work on EduCore's screens, which post to the ledger themselves; ERPNext's
+		# Accounts User would let them make or change journal entries and payments directly
+		"Student Fees Officer": (*STAFF, "Student Fees Officer"),
+		"Cashier": (*STAFF, "Cashier"),
 		"Financial Aid Officer": (*STAFF, "Financial Aid Officer"),
 		"Internal Auditor": (*DESK, "Auditor", "Prepared Report User"),
 	},
@@ -154,5 +156,7 @@ def sync():
 			doc.role_profile = position
 		for role in roles:
 			doc.append("roles", {"role": role})
-		# saving a Role Profile updates the roles of every user who holds it
+		# saving a Role Profile updates the roles of every user who holds it, from a background job; done here too, so
+		# a role taken off a position (Accounts User from the cashiers) has left its holders once migrate ends
 		doc.save(ignore_permissions=True)
+		doc.update_all_users()

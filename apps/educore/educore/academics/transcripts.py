@@ -64,7 +64,9 @@ def request(student: str, copies: int, delivery: str, recipient: str | None = No
 			"requested_by": frappe.session.user,
 			"requested_on": nowdate(),
 		}
-	).insert(ignore_permissions=True)
+	)
+	doc.flags.educore_request = True
+	doc.insert(ignore_permissions=True)
 	if fee:
 		doc.db_set("fee_invoice", _invoice(doc))
 	return doc.name

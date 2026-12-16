@@ -1,5 +1,5 @@
-"""The approval matrix, for the Registrar: which positions may give each approval
-(educore.access.approvals). Integrity rules (nobody approves their own request; campus and faculty scope)
+"""The approval matrix, for the Registrar (academic approvals) and the Bursar (finance and campus facilities):
+which positions may give each approval (educore.access.approvals). Integrity rules (nobody approves their own request; campus and faculty scope)
 are fixed in each process and not set here."""
 
 import frappe
@@ -8,9 +8,15 @@ from frappe import _
 from educore.access import approvals
 
 
-def _require():
-	if "Registrar" not in frappe.get_roles():
-		frappe.throw(_("The approval matrix is the Registrar's"), frappe.PermissionError)
+def _require(key: str | None = None):
+	if key is None:
+		if not any(approvals.keeps(k) for k in approvals.APPROVALS):
+			frappe.throw(_("The approval matrix is kept by the Registrar and the Bursar"), frappe.PermissionError)
+	elif not approvals.keeps(key):
+		frappe.throw(
+			_("{0} is kept by the {1}").format(_(approvals.APPROVALS[key][1]), " / ".join(_(k) for k in approvals.keepers(key))),
+			frappe.PermissionError,
+		)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -27,6 +33,8 @@ def matrix() -> dict:
 				"defaults": list(defaults),
 				"is_default": approvals.is_default(key),
 				"eligible": list(approvals.positions_for(key)),
+				"can_change": approvals.keeps(key),
+				"kept_by": list(approvals.keepers(key)),
 			}
 			for key, (area, label, description, defaults) in approvals.APPROVALS.items()
 		],
@@ -37,7 +45,8 @@ def matrix() -> dict:
 @frappe.whitelist(methods=["POST"])
 def save(key: str, positions: list | str) -> dict:
 	"""The positions for one approval; at least one. Reset with reset()."""
-	_require()
+	approvals.holders(key)  # an unknown approval: a plain error
+	_require(key)
 	positions = frappe.parse_json(positions) if isinstance(positions, str) else (positions or [])
 	if not positions:
 		frappe.throw(_("Choose at least one position, or go back to the default"))
@@ -47,6 +56,7 @@ def save(key: str, positions: list | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def reset(key: str) -> dict:
-	_require()
+	approvals.holders(key)
+	_require(key)
 	approvals.set_holders(key, [])
 	return matrix()

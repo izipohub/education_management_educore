@@ -12,6 +12,10 @@ export interface Approval {
   is_default: boolean;
   /** the positions it can be given to */
   eligible: string[];
+  /** whether this person keeps it: the Registrar the academic approvals, the Bursar finance and campus facilities */
+  can_change: boolean;
+  /** the positions that choose who gives it */
+  kept_by: string[];
 }
 export interface ApprovalMatrix {
   approvals: Approval[];

@@ -1,7 +1,9 @@
 """The approval matrix: which positions may give each approval.
 
-The Registrar chooses the positions for each approval (Approval Matrix, the Approval matrix screen in
-Setup). An approval nobody has configured uses its default below: the choices the university made when
+The Registrar chooses the positions for each academic approval and the Bursar for each finance and
+campus facilities approval (Approval Matrix, the Approval matrix screen in Setup); finance approvals go only to
+finance management or the executive. Every change is kept in the matrix's version history, which the Internal
+Auditor reads. An approval nobody has configured uses its default below: the choices the university made when
 each process was built. ICT (System Manager) holds none: it runs the system, it does not approve. Only the
 built-in Administrator account holds every approval, to put things right.
 
@@ -103,14 +105,38 @@ POSITION_LABELS = {"Executive Management": "Executive Management (Vice-Chancello
 NEEDS = {"admission_decision": "Academics User", "admission_reconsider": "Academics User"}
 
 
+#: who keeps each area's approvals on the matrix: the Bursar the money and the campus's facilities (finance and
+#: administration), the Registrar every academic approval. Nobody keeps both, so no one position can hand itself
+#: the approvals of the other side.
+KEEPERS = {"Finance": ("Bursar",), "Campus facilities": ("Bursar",)}
+DEFAULT_KEEPERS = ("Registrar",)
+#: positions an area's approvals can go to, where not every position may hold them: spending, writing off and
+#: waiving the university's money stays with finance management and the executive
+ELIGIBLE = {"Finance": ("Executive Management", "Bursar", "Finance Officer")}
+
+
+def keepers(key: str) -> tuple[str, ...]:
+	"""The positions that choose who gives this approval"""
+	_check(key)
+	return KEEPERS.get(APPROVALS[key][0], DEFAULT_KEEPERS)
+
+
+def keeps(key: str, user: str | None = None) -> bool:
+	return bool(set(frappe.get_roles(user)) & {*keepers(key), ALWAYS})
+
+
 def positions_for(key: str) -> tuple[str, ...]:
 	"""The positions that can be given this approval"""
 	_check(key)
+	out = POSITIONS
+	area = ELIGIBLE.get(APPROVALS[key][0])
+	if area:
+		out = tuple(p for p in out if p in area)
 	needed = NEEDS.get(key)
-	if not needed:
-		return POSITIONS
-	jobs = all_positions()
-	return tuple(p for p in POSITIONS if needed in jobs.get(p, ()))
+	if needed:
+		jobs = all_positions()
+		out = tuple(p for p in out if needed in jobs.get(p, ()))
+	return out
 
 
 def _check(key: str):
