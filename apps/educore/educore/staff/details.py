@@ -25,6 +25,24 @@ KINDS = {
 LEVELS = ("Under Graduate", "Graduate", "Post Graduate")
 
 
+#: what HR verifies before it changes: the bank account payroll pays into, and identity numbers
+VERIFIED_FIELDS = ("bank_name", "bank_ac_no", "iban", "educore_national_id", "passport_number")
+
+
+def no_self_verified_changes(doc, method=None):
+	"""Employee validate: nobody changes the bank account or identity numbers on their own staff record, whatever
+	their role (an HR officer or payroll officer could otherwise redirect their own pay through Frappe's REST API).
+	They ask for it on My details, and another member of HR verifies it (decide)."""
+	if doc.is_new() or frappe.session.user == "Administrator" or doc.user_id != frappe.session.user:
+		return
+	changed = [f for f in VERIFIED_FIELDS if doc.meta.has_field(f) and doc.has_value_changed(f)]
+	if changed:
+		frappe.throw(
+			_("Ask for a change to your own bank account or identity numbers on My details; another member of HR verifies it"),
+			frappe.PermissionError,
+		)
+
+
 def save_contact(employee: str, values: dict):
 	doc = frappe.get_doc("Employee", employee)
 	for field in CONTACT:

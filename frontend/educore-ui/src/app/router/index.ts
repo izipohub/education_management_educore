@@ -434,7 +434,7 @@ export const router = createRouter({
           path: "approval-matrix",
           name: "approval-matrix",
           component: () => import("@/modules/setup/ApprovalMatrixView.vue"),
-          meta: { title: "Approval matrix", roles: ["Registrar"] },
+          meta: { title: "Approval matrix", roles: ["Registrar", "Bursar"] },
         },
         {
           path: "integrations",

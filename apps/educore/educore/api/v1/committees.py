@@ -84,9 +84,12 @@ def committee(name: str) -> dict:
 		fields=["name", "meeting_date", "status", "venue", "notes"],
 		order_by="meeting_date desc",
 	)
+	readable = com.can_read(name)
+	if not readable:
+		meetings = [{**m, "notes": None} for m in meetings]
 	resolutions = frappe.get_all(
 		"Committee Resolution",
-		filters={"committee": name},
+		filters={"committee": name} if readable else {"name": ("is", "not set")},
 		fields=["name", "reference", "resolved_on", "title", "decision", "meeting", "reference_doctype", "reference_name", "status", "rescinded_on", "rescinded_reason"],
 		order_by="resolved_on desc, reference desc",
 	)
@@ -129,6 +132,8 @@ def committee(name: str) -> dict:
 		"roles": list(ROLES),
 		"can_edit": com.can_keep(),
 		"can_record": com.can_record(name),
+		# a disciplinary or appeals committee: its notes and resolutions are for its members
+		"confidential": not readable,
 	}
 
 
@@ -295,6 +300,8 @@ def rescind_resolution(name: str, reason: str) -> dict:
 def resolutions(committee_name: str) -> list[dict]:
 	"""A committee's resolutions, to cite one"""
 	_require()
+	if not com.can_read(committee_name):
+		return []
 	return [
 		{"value": r.name, "label": f"{r.reference} · {r.title}", "resolved_on": str(r.resolved_on)}
 		for r in frappe.get_all(

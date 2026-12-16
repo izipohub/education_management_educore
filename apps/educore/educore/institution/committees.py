@@ -103,6 +103,48 @@ def can_record(committee: str) -> bool:
 	return can_keep() or is_secretary(committee)
 
 
+#: committees whose work is about one student or staff member: their meetings and resolutions are for their members,
+#: the Registrar's office and the Internal Auditor, not every member of staff
+CONFIDENTIAL_KINDS = ("Disciplinary", "Appeals")
+#: who reads a confidential committee's meetings and resolutions besides its members
+CONFIDENTIAL_READERS = (*KEEP_ROLES, "Auditor")
+
+
+def is_confidential(committee: str) -> bool:
+	return frappe.get_cached_value("Committee", committee, "kind") in CONFIDENTIAL_KINDS
+
+
+def can_read(committee: str, user: str | None = None) -> bool:
+	"""Every member of staff reads a committee's register, except a disciplinary or appeals committee's"""
+	user = user or frappe.session.user
+	if user == "Administrator" or not is_confidential(committee):
+		return True
+	if set(frappe.get_roles(user)) & set(CONFIDENTIAL_READERS):
+		return True
+	return any(m.user == user for m in members(committee))
+
+
+def _readable_confidential(user: str) -> list[str]:
+	"""The confidential committees this person sits on"""
+	rows = frappe.get_all("Committee Member", filters={"user": user, "parenttype": "Committee"}, fields=["parent", "from_date", "until"])
+	return sorted({r.parent for r in rows if in_office(r)})
+
+
+def register_query_conditions(user=None, doctype=None):
+	"""Committee Meeting and Committee Resolution, through Frappe's lists and REST API"""
+	user = user or frappe.session.user
+	if user == "Administrator" or set(frappe.get_roles(user)) & set(CONFIDENTIAL_READERS):
+		return ""
+	kinds = ", ".join(frappe.db.escape(k) for k in CONFIDENTIAL_KINDS)
+	mine = _readable_confidential(user)
+	own = " or `tab{0}`.`committee` in ({1})".format(doctype, ", ".join(frappe.db.escape(c) for c in mine)) if mine else ""
+	return f"(`tab{doctype}`.`committee` not in (select name from `tabCommittee` where kind in ({kinds})){own})"
+
+
+def register_has_permission(doc, ptype=None, user=None, debug=False):
+	return not doc.get("committee") or can_read(doc.committee, user)
+
+
 def secretary_of() -> list[str]:
 	"""The committees the signed-in person is secretary of"""
 	user = frappe.session.user

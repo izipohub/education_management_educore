@@ -61,6 +61,8 @@ export interface Committee {
   can_edit: boolean;
   /** its secretary or the Registrar's office: meetings and resolutions */
   can_record: boolean;
+  /** a disciplinary or appeals committee this person does not sit on: its notes and resolutions are not sent */
+  confidential?: boolean;
 }
 
 export type CommitteeInput = { committee_name?: string; kind: string; faculty: string | null; active: boolean; terms_of_reference: string; members: Member[] };

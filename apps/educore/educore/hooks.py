@@ -12,15 +12,25 @@ required_apps = ["erpnext", "hrms", "education"]
 after_install = "educore.setup.install.after_migrate"
 after_migrate = "educore.setup.install.after_migrate"
 
-# Students and guardians see only their own (their wards') enrolments and fee invoices, as Education
-# does for Student; staff are unaffected
+# Students and guardians see only their own (their wards') records, as Education does for Student; lecturers
+# see the students they teach, and a disciplinary or appeals committee's register is for its members
+#: records about a student: a student or guardian sees only their own (educore.academics.student_access)
+_STUDENT_RECORDS = ("Program Enrollment", "Sales Invoice", "Student Attendance", "Student Leave Application", "Assessment Result")
 permission_query_conditions = {
-	"Program Enrollment": "educore.academics.student_access.query_conditions",
-	"Sales Invoice": "educore.academics.student_access.query_conditions",
+	**{d: "educore.academics.student_access.query_conditions" for d in _STUDENT_RECORDS},
+	"Guardian": "educore.academics.student_access.guardian_query_conditions",
+	# a lecturer sees the students they teach (Education lets them see every student)
+	"Student": "educore.academics.student_access.lecturer_query_conditions",
+	# a disciplinary or appeals committee's register is for its members (educore.institution.committees)
+	"Committee Meeting": "educore.institution.committees.register_query_conditions",
+	"Committee Resolution": "educore.institution.committees.register_query_conditions",
 }
 has_permission = {
-	"Program Enrollment": "educore.academics.student_access.has_permission",
-	"Sales Invoice": "educore.academics.student_access.has_permission",
+	**{d: "educore.academics.student_access.has_permission" for d in _STUDENT_RECORDS},
+	"Guardian": "educore.academics.student_access.guardian_has_permission",
+	"Student": "educore.academics.student_access.lecturer_has_permission",
+	"Committee Meeting": "educore.institution.committees.register_has_permission",
+	"Committee Resolution": "educore.institution.committees.register_has_permission",
 }
 
 scheduler_events = {
@@ -64,7 +74,12 @@ doc_events = {
 	"User Permission": {"after_insert": "educore.academics.lecturers.on_user_permission_change"},
 	"Employee": {
 		# assets are handed over before a member of staff is marked as having left (educore.procurement.assets)
-		"validate": ["educore.staff.leave.no_self_permission", "educore.procurement.assets.check_leaving"],
+		# nobody changes their own bank account or identity numbers: HR verifies them (educore.staff.details)
+		"validate": [
+			"educore.staff.leave.no_self_permission",
+			"educore.procurement.assets.check_leaving",
+			"educore.staff.details.no_self_verified_changes",
+		],
 		"on_update": "educore.academics.lecturers.on_employee_update",
 	},
 	# Faculties, schools and departments live in ERPNext's Department tree

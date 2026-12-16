@@ -207,7 +207,7 @@ const NAV: NavItem[] = [
   { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Enquiry categories", icon: ListTree, to: "/enquiry-categories", roles: CATEGORY_ROLES, section: "Setup" },
-  { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["Registrar"], section: "Setup" },
+  { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["Registrar", "Bursar"], section: "Setup" },
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
   { label: "View as", icon: Eye, to: "/view-as", roles: ICT_ROLES, section: "Setup" },
   { label: "Access audit", icon: ShieldAlert, to: "/access-audit", roles: AUDIT_ROLES, section: "Institution" },

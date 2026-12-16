@@ -43,3 +43,19 @@ test("ICT does not keep the approval matrix", async ({ page }) => {
   await signIn(page, "ict-administrator");
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approval matrix" })).toHaveCount(0);
 });
+
+test("the Registrar keeps the academic approvals and the Bursar the finance ones", async ({ page, browser }) => {
+  await signIn(page, "registrar");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approval matrix" }).click();
+  const waivers = page.getByRole("listitem").filter({ hasText: "Fee waivers" });
+  await expect(waivers).toContainText("Kept by the Bursar");
+  await expect(page.getByRole("button", { name: "Change who gives Fee waivers" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change who gives Graduation" })).toBeVisible();
+
+  const bursar = await browser.newPage();
+  await signIn(bursar, "bursar");
+  await bursar.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approval matrix" }).click();
+  await expect(bursar.getByRole("button", { name: "Change who gives Fee waivers" })).toBeVisible();
+  await expect(bursar.getByRole("listitem").filter({ hasText: "Graduation" })).toContainText("Kept by the Registrar");
+  await bursar.close();
+});

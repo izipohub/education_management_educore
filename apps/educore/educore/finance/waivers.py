@@ -21,7 +21,33 @@ LATE_FEE_ITEM = "Late Registration Fee"
 #: who decides on waivers: the approval matrix's "fee_waiver" (educore.access.approvals; the Bursar by default)
 
 
+#: set only by the decision (approve, reject, withdraw) and the credit note, never by a save
+DECISION_FIELDS = ("status", "decided_by", "decided_on", "decision_note", "amount", "credit_note")
+#: what is waived; fixed once the waiver is decided
+TERMS = ("student", "academic_year", "waive", "value")
+
+
+def _guard(doc):
+	"""A save (the screens, or Frappe's REST API, which every signed-in user can call) only asks for a waiver or
+	changes a request still waiting; the decision is approve()/reject()/withdraw(), which check the approval matrix"""
+	if doc.is_new():
+		doc.status = REQUESTED
+		for field in DECISION_FIELDS[1:]:
+			doc.set(field, None)
+		# the demo data sets an earlier requester and date; anyone else asks in their own name, today
+		if frappe.session.user != "Administrator" or not doc.requested_by:
+			doc.requested_by, doc.requested_on = frappe.session.user, nowdate()
+		return
+	if doc.flags.educore_decision:
+		return
+	if any(doc.has_value_changed(f) for f in DECISION_FIELDS + ("requested_by", "requested_on")):
+		frappe.throw(_("A waiver is decided by the holder of the Fee waivers approval"), frappe.PermissionError)
+	if doc.status != REQUESTED and any(doc.has_value_changed(f) for f in TERMS):
+		frappe.throw(_("This waiver is {0}; it can no longer be changed").format(doc.status.lower()), frappe.PermissionError)
+
+
 def validate_waiver(doc, method=None):
+	_guard(doc)
 	doc.reason = (doc.reason or "").strip()
 	if not doc.reason:
 		frappe.throw(_("Give the reason for the waiver"))
@@ -42,9 +68,6 @@ def validate_waiver(doc, method=None):
 		},
 	):
 		frappe.throw(_("The late registration fee of {0} in {1} is waived already").format(doc.student_name or doc.student, doc.academic_year))
-	if not doc.requested_by:
-		doc.requested_by = frappe.session.user
-		doc.requested_on = nowdate()
 
 
 def request(student: str, academic_year: str, waive: str, value: float, reason: str) -> str:

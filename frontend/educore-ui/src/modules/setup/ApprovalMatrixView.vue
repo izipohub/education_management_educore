@@ -11,7 +11,8 @@ import PageHeader from "@/core/ui/PageHeader.vue";
 import { type Approval, type ApprovalMatrix, getMatrix, resetApproval, saveApproval } from "./approvalMatrix";
 
 /**
- * The approval matrix, for the Registrar: which positions give each approval. The rules that keep approvals
+ * The approval matrix: which positions give each approval. The Registrar keeps the academic approvals and the
+ * Bursar the finance and campus facilities ones; each sees the rest without changing them. The rules that keep approvals
  * honest are not set here: nobody approves their own request, and campus and faculty scope still apply.
  */
 const toast = useToast();
@@ -79,7 +80,15 @@ const reset = () => editing.value && run(() => resetApproval(editing.value!.key)
               <span>{{ a.positions.map(label).join(", ") }}</span>
               <span v-if="!a.is_default" class="changed">Changed from the default</span>
             </div>
-            <EcButton label="Change" variant="ghost" size="sm" :aria-label="`Change who gives ${a.label}`" @click="edit(a)" />
+            <EcButton
+              v-if="a.can_change"
+              label="Change"
+              variant="ghost"
+              size="sm"
+              :aria-label="`Change who gives ${a.label}`"
+              @click="edit(a)"
+            />
+            <span v-else class="ec-muted keeper">Kept by the {{ a.kept_by.join(" or the ") }}</span>
           </li>
         </ul>
       </EcPanel>
@@ -148,6 +157,10 @@ const reset = () => editing.value && run(() => resetApproval(editing.value!.key)
 
 .name {
   font-weight: 600;
+}
+
+.keeper {
+  font-size: 0.75rem;
 }
 
 .changed {
