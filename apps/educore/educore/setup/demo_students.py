@@ -139,7 +139,8 @@ def _unreferenced_deposit():
 	line.submit()
 
 
-def create():
+def create(showcase=False):
+	"""showcase=True adds presentation-scale students, payments and 2027 applications (educore.setup.demo_showcase)"""
 	_assert_development_site()
 	ensure_academic_year(2026)
 	ensure_academic_year(2027)
@@ -169,6 +170,12 @@ def create():
 			copy_particulars(student)
 		enrolled += 1
 
+	if showcase:
+		from educore.setup import demo_showcase
+
+		print(f"{demo_showcase.enrol()} more students enrolled for 2026 (showcase)")
+		frappe.db.commit()
+
 	_unreferenced_deposit()
 	for first, last, offering in APPLICANTS:
 		_applicant(first, last, offering, 2027, email=_paper_email(first, last))
@@ -181,10 +188,16 @@ def create():
 			frappe.db.set_value("Student Applicant", applicant, "educore_decision_reason", reason)
 			apply_workflow(frappe.get_doc("Student Applicant", applicant), "Reject")
 
+	if showcase:
+		print(f"2027 applications (showcase): {demo_showcase.applications()}")
+
 	from educore.setup.demo_finance import invoice_and_pay
 	from educore.setup.demo_teaching import create_course_groups
 
 	fees = invoice_and_pay()
+	if showcase:
+		print(f"Showcase fees: {demo_showcase.pay()}")
+		frappe.db.commit()
 	from educore.setup.demo_finance import create_sponsors
 
 	print(f"Sponsors: {create_sponsors()}")
@@ -207,6 +220,8 @@ def create():
 	print(f"{demo_attendance.create()} class registers taken")
 	from educore.setup import demo_results
 
+	if showcase:
+		demo_results.WIDER.update(demo_showcase.students())
 	print(f"{demo_results.create()} mark sheets created")
 	from educore.setup import demo_gradebook
 

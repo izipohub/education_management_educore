@@ -256,8 +256,8 @@ CAMPUS_POINTS = {"Windhoek Campus": (-22.5609, 17.0658), "Oshakati Campus": (-17
 
 
 def _attendance():
-	"""Campus points; checking in since last Monday; everyone who checks in arrived and left on time last week,
-	except the Windhoek registry officer: late on Tuesday (explained), early on Wednesday, absent on Thursday and
+	"""Campus points; checking in since last Monday; everyone who checks in arrived and left on time every working
+	day since, except the Windhoek registry officer last week: late on Tuesday (explained), early on Wednesday, absent on Thursday and
 	at the Ministry on Friday"""
 	from frappe.utils import get_datetime, now_datetime
 
@@ -294,9 +294,10 @@ def _attendance():
 		doc.insert()
 
 	for n, employee in enumerate(sorted(staff)):
-		for offset in range(5):
+		# every working day up to yesterday, so a demo loaded mid-week has no one absent on this week's first days
+		for offset in range((getdate() - monday).days):
 			day = add_days(monday, offset)
-			if (employee, day) in leave_days:
+			if getdate(day).weekday() >= 5 or (employee, day) in leave_days:
 				continue
 			times = (f"07:{40 + (n + offset) % 15:02d}", f"17:{(n * 3 + offset) % 25:02d}", None)
 			if employee == registry and offset in special:

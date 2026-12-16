@@ -23,8 +23,15 @@ SUPPLEMENTARY = {"CMP1521 OSH 2026": "student1.osh@educore.localhost"}
 ABSENT = {"EDU1521 OSH 2026": "student2.osh@educore.localhost"}
 
 
+#: students whose marks spread as a real class's do, some failing (the showcase's: educore.setup.demo_showcase);
+#: the standard demo's students pass, but for the cases above
+WIDER: set[str] = set()
+
+
 def _mark(student: str, course: str, salt: str, low: int, high: int) -> int:
 	digest = int(hashlib.sha256(f"{student}|{course}|{salt}".encode()).hexdigest(), 16)
+	if student in WIDER:
+		low, high = low - 22, min(high + 10, 96)
 	return low + digest % (high - low + 1)
 
 
