@@ -36,6 +36,7 @@ DEFAULTS = {
 	"attendance_bars_exam": 0,
 	"remark_days": 10,
 	"ca_close_days": 3,
+	"recognition_cap": 50,
 	"probation_share": 50,
 	"min_attendance": 0,
 	"students_see_scores": 1,
@@ -443,6 +444,25 @@ def published_of(student: str) -> list[dict]:
 		student,
 		as_dict=True,
 	)
+	# results recognised without a class mark sheet (educore.academics.recognition)
+	from educore.academics import recognition
+
+	for r in recognition.approved(student):
+		rows.append(
+			frappe._dict(
+				academic_year=r.academic_year or "",
+				course=r.course,
+				student_group=None,
+				final_mark=r.final_mark,
+				grade=r.grade,
+				result=r.result,
+				published_on=None,
+				recognised=r.kind,
+				from_institution=r.from_institution,
+			)
+		)
+	rows.sort(key=lambda r: r.course)
+	rows.sort(key=lambda r: r.academic_year or "", reverse=True)
 	for r in rows:
 		r["code"] = frappe.db.get_value("Course", r.course, "educore_course_code")
 		r["credits"] = credits(r.course, student)

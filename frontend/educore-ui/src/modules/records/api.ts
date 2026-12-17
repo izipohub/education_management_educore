@@ -151,7 +151,14 @@ export interface CourseResult {
   final_mark: number | null;
   grade: string | null;
   result: string;
+  /** a result recognised without a class mark sheet: an earlier result, an exemption or a credit transfer */
+  recognised?: "Earlier result" | "Exemption" | "Credit transfer" | null;
+  from_institution?: string | null;
 }
+
+/** how a result reads: an exemption or credit transfer has no mark, and says so */
+export const resultLabel = (r: Pick<CourseResult, "result" | "recognised" | "from_institution">) =>
+  r.recognised === "Exemption" ? "Exempted" : r.recognised === "Credit transfer" ? `Credit transfer${r.from_institution ? `, ${r.from_institution}` : ""}` : r.result;
 
 export interface RecordHold {
   name: string;

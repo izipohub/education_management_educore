@@ -10,6 +10,7 @@ import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useSession } from "@/core/auth/session";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
@@ -17,6 +18,7 @@ import EcTabs from "@/core/ui/EcTabs.vue";
 import ExamTimetableTab from "./ExamTimetableTab.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import SettingRow from "@/core/ui/SettingRow.vue";
+import HistoryImport from "./HistoryImport.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import ModuleSchemes from "./ModuleSchemes.vue";
 import { type Rules, type SheetRow, type SheetStatus, type SheetsPage, ROUNDING, type Rounding, getRules, listSheets, publish, saveRules } from "./api";
@@ -33,6 +35,7 @@ const props = withDefaults(defineProps<{ view?: View }>(), { view: "sheets" });
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const session = useSession();
 const LISTS: Tab[] = ["all", "Draft", "Submitted", "Moderated", "Approved", "Published", "supplementary"];
 const tab = ref<Tab>(props.view !== "sheets" ? props.view : LISTS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : "all");
 const TITLES: Record<View, [string, string]> = {
@@ -146,6 +149,7 @@ const form = reactive({
   supplementary_after_special: 1 as 0 | 1,
   remark_days: 10,
   ca_close_days: 3,
+  recognition_cap: 50,
   probation_share: 50,
   grading_scale: "" as string | null,
   students_see_scores: 1 as 0 | 1,
@@ -257,8 +261,12 @@ async function saveTheRules() {
           <SettingRow label="Credits failed for probation" help="Share of the year's credits" for="prob">
             <InputNumber v-model="form.probation_share" input-id="prob" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
+          <SettingRow label="Most of a programme by exemption or credit transfer" help="Share of the programme's credits. 0: no limit" for="rec-cap">
+            <InputNumber v-model="form.recognition_cap" input-id="rec-cap" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
+          </SettingRow>
         </EcPanel>
         <ModuleSchemes :rules="rules" />
+        <HistoryImport v-if="session.holds('recognition')" />
         <div v-if="rules.can_edit && rulesChanged" class="save-bar">
           <span class="ec-muted">Unsaved changes</span>
           <EcButton label="Undo" variant="ghost" @click="Object.assign(form, rules)" />

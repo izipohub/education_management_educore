@@ -469,6 +469,16 @@ def academic_record_html(student: str) -> str:
 		student,
 		as_dict=True,
 	)
+	# results recognised without a class mark sheet (educore.academics.recognition): earlier results in their year,
+	# exemptions and credit transfers after the years
+	from educore.academics import recognition
+
+	recognised = recognition.approved(student)
+	rows += [
+		frappe._dict(academic_year=r.academic_year, course=r.course, final_mark=r.final_mark, grade=r.grade, result=r.result, first_result=None, published_sitting=None)
+		for r in recognised
+		if r.kind == recognition.EARLIER
+	]
 	years, passed_total = "", 0
 	for year in sorted({r.academic_year for r in rows}):
 		lines, attempted, passed = "", 0, 0
@@ -496,7 +506,27 @@ def academic_record_html(student: str) -> str:
 			f"<tbody>{lines}</tbody>"
 			f"<tfoot><tr><td colspan='3'>Credits passed in {_e(year)}</td><td class='num'>{passed}</td><td colspan='3'>of {attempted} taken</td></tr></tfoot></table>"
 		)
-	if not rows:
+	credit_rows = [r for r in recognised if r.kind in recognition.RECOGNISED]
+	if credit_rows:
+		lines, credited = "", 0
+		for r in credit_rows:
+			code = frappe.db.get_value("Course", r.course, "educore_course_code")
+			credits = registration_rules.credits(r.course, student)
+			credited += credits
+			how = _("Exempted") if r.kind == recognition.EXEMPTION else _("Credit transfer: {0}").format(r.from_institution)
+			lines += (
+				f"<tr><td>{_e(code or r.course)}</td><td>{_e(r.course)}</td><td class='num'>{_e(registration_rules.nqf_level(r.course, student))}</td>"
+				f"<td class='num'>{credits}</td><td>{_e(how)}</td><td>{_e(r.board_reference)}</td></tr>"
+			)
+		passed_total += credited
+		years += (
+			"<div class='section'>Recognised modules</div>"
+			"<table class='list'><thead><tr><th>Code</th><th>Course</th><th class='num'>NQF</th><th class='num'>Credits</th>"
+			"<th>Recognised as</th><th>Approved by</th></tr></thead>"
+			f"<tbody>{lines}</tbody>"
+			f"<tfoot><tr><td colspan='3'>Credits by recognition</td><td class='num'>{credited}</td><td colspan='2'></td></tr></tfoot></table>"
+		)
+	if not rows and not credit_rows:
 		years = "<p>No results have been published yet.</p>"
 
 	identity_label, identity = (
@@ -536,7 +566,7 @@ def academic_record_html(student: str) -> str:
 		+ years
 		+ f"<p style='margin-top:12px;color:#6b6f7a;font-size:8.5pt'>Grades: {_e(bands)}. Pass mark {flt(rules.pass_mark):g}. "
 		"A supplementary pass is recorded at the university's set mark. Only results approved by an examination board "
-		"and published appear on this record.</p>"
+		"and published appear on this record; recognised modules are listed with the meeting that approved them.</p>"
 		"<table class='sign'><tr>"
 		"<td><div class='line'>Registrar<br><span style='color:#6b6f7a'>Office of the Registrar</span></div></td>"
 		"<td><div class='stamp'>Official stamp</div></td>"

@@ -36,10 +36,10 @@ def _readers() -> tuple[str, ...]:
 	return (*READ_ROLES, *approvals.holders_of(PLAN, MODERATION, MARKS, RESULTS))
 RULE_FIELDS = (
 	"ca_weight", "exam_admission_ca", "exam_subminimum", "rounding", "min_attendance", "attendance_bars_exam", "pass_mark", "supplementary_from",
-	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "probation_share", "grading_scale", "students_see_scores",
+	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "recognition_cap", "probation_share", "grading_scale", "students_see_scores",
 )
 #: rules that are a share of 100
-PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share")
+PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share", "recognition_cap")
 
 
 def _has(roles) -> bool:

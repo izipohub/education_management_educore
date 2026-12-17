@@ -140,6 +140,13 @@
    "label": "Days Before the Examination the CA Closes",
    "default": "3",
    "description": "The CA of a class closes by itself this many days before its examination paper, if every CA mark is in; until then its lecturers are reminded each day. Examination marks wait for the CA to close once the paper's day has come. 0: the lecturer closes it."
+  },
+  {
+   "fieldname": "recognition_cap",
+   "fieldtype": "Percent",
+   "label": "Most of a Programme by Recognition",
+   "default": "50",
+   "description": "The share of a programme's credits a student may hold by exemption or credit transfer. 0: no limit."
   }
  ],
  "actions": [],
@@ -171,6 +178,7 @@
   "supplementary_after_special",
   "remark_days",
   "ca_close_days",
+  "recognition_cap",
   "grades_section",
   "grading_scale",
   "grades_column",

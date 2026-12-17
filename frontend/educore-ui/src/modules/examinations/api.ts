@@ -47,6 +47,8 @@ export interface Rules {
   remark_days: number;
   /** days before a class's examination its CA closes by itself; 0: the lecturer closes it */
   ca_close_days: number;
+  /** most of a programme's credits that may come from exemptions and credit transfers (%); 0: no limit */
+  recognition_cap: number;
   probation_share: number;
   /** the sheet follows its module's own CA weight, admission CA and sub-minimum */
   own_scheme?: boolean;
@@ -312,7 +314,20 @@ export function workOutSitting(e: Pick<Entry, "ca_mark" | "supp_exam_mark" | "si
 }
 
 export const myResults = () =>
-  get<{ results: { academic_year: string; course: string; code: string | null; credits: number; final_mark: number | null; grade: string | null; result: Result | null; student_group: string }[] }>(
+  get<{
+    results: {
+      academic_year: string;
+      course: string;
+      code: string | null;
+      credits: number;
+      final_mark: number | null;
+      grade: string | null;
+      result: Result | null;
+      student_group: string | null;
+      recognised?: "Earlier result" | "Exemption" | "Credit transfer" | null;
+      from_institution?: string | null;
+    }[];
+  }>(
     `${API}.my_results`,
   );
 

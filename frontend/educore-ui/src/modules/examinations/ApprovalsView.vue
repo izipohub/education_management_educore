@@ -11,13 +11,15 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { type Amendment, waitingAmendments } from "./amendments";
+import { type Recognition, waitingRecognition } from "./recognition";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import { type SheetRow, type SheetsPage, listSheets } from "./api";
 
 /**
  * The department's approvals in one queue: lecturers' assessment plans to approve and marks to moderate. A row opens
  * the module's mark sheet, where the plan is approved or returned and the marks moderated (Back returns here).
- * Changes to published results waiting for the department's recommendation or the board's approval come first.
+ * Changes to published results waiting for the department's recommendation or the board's approval come first, then
+ * exemptions and credit transfers to approve (each opens the student's record, where it is decided).
  */
 type Kind = "all" | "plans" | "marks";
 const page = ref<SheetsPage | null>(null);
@@ -40,8 +42,12 @@ async function load() {
   }
 }
 const amendments = ref<Amendment[]>([]);
+const recognitions = ref<Recognition[]>([]);
 onMounted(async () => {
   void load();
+  waitingRecognition()
+    .then((r) => (recognitions.value = r))
+    .catch(() => (recognitions.value = []));
   try {
     amendments.value = await waitingAmendments();
   } catch {
@@ -97,6 +103,22 @@ const columns: Column[] = [
             <td>{{ a.old_final_mark ?? "" }} {{ a.old_result ?? "" }} to {{ a.new_final_mark ?? "" }} {{ a.new_result ?? "" }}</td>
             <td>{{ a.can_decide ? "Record the board's decision" : "Recommend or reject" }}</td>
             <td><StatusTag kind="amendment" :value="a.status" /></td>
+          </tr>
+        </tbody>
+      </table>
+    </EcPanel>
+
+    <EcPanel v-if="recognitions.length" title="Exemptions and credit transfers" flush>
+      <table class="ec-table">
+        <tbody>
+          <tr v-for="r in recognitions" :key="r.name">
+            <td>
+              <RouterLink :to="{ name: 'student-record', params: { name: r.student } }" class="link">{{ r.student_name }}</RouterLink>
+              <div class="sub">{{ r.student }}</div>
+            </td>
+            <td>{{ r.code ? `${r.code} ` : "" }}{{ r.course }}<div class="sub">{{ r.kind }}<template v-if="r.from_institution">, {{ r.from_institution }}</template></div></td>
+            <td>{{ r.can_decide ? "Approve or reject" : "Requested by you: someone else decides" }}</td>
+            <td><StatusTag kind="recognition" :value="r.status" /></td>
           </tr>
         </tbody>
       </table>
