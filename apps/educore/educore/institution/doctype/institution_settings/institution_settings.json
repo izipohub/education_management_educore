@@ -73,6 +73,48 @@
    "fieldname": "sponsors_see_results",
    "fieldtype": "Check",
    "label": "Sponsors See Results"
+  },
+  {
+   "fieldname": "residences_section",
+   "fieldtype": "Section Break",
+   "label": "Residences"
+  },
+  {
+   "default": "1",
+   "description": "First-year students are placed before returning students",
+   "fieldname": "residence_first_years_first",
+   "fieldtype": "Check",
+   "label": "First Years First"
+  },
+  {
+   "default": "1",
+   "description": "A student who declared a disability is placed first, in an accessible room where there is one",
+   "fieldname": "residence_disability_first",
+   "fieldtype": "Check",
+   "label": "Students With A Disability First"
+  },
+  {
+   "default": "100",
+   "description": "A student whose home is at least this far away is placed before those living closer (0: distance does not count)",
+   "fieldname": "residence_distance_km",
+   "fieldtype": "Int",
+   "label": "Distance That Gives Priority (km)",
+   "non_negative": 1
+  },
+  {
+   "default": "On allocation",
+   "description": "When the residence fee is charged to the student's fee account",
+   "fieldname": "residence_fee_when",
+   "fieldtype": "Select",
+   "label": "Charge The Residence Fee",
+   "options": "On allocation\nOn check-in"
+  },
+  {
+   "default": "1",
+   "description": "An unpaid damage charge places an Accommodation hold until it is paid",
+   "fieldname": "residence_damage_hold",
+   "fieldtype": "Check",
+   "label": "Hold For Unpaid Damage"
   }
  ],
  "track_changes": 1,
@@ -125,6 +167,12 @@
   "guardian_logins",
   "guardians_see_fees",
   "sponsor_logins",
-  "sponsors_see_results"
+  "sponsors_see_results",
+  "residences_section",
+  "residence_first_years_first",
+  "residence_disability_first",
+  "residence_distance_km",
+  "residence_fee_when",
+  "residence_damage_hold"
  ]
 }

@@ -487,3 +487,122 @@ class TestGuardiansAndSponsors(IntegrationTestCase):
 		rules.save({"heads_request_access": 0, "sponsors_see_results": 1})
 		self.assertFalse(rules.on("heads_request_access"))
 		self.assertTrue(rules.on("sponsors_see_results"))
+
+
+ACCOMMODATION = "accommodation-officer.whk" + D
+STUDENT2 = "student2.whk" + D
+
+
+class TestResidences(IntegrationTestCase):
+	"""5. Residences: applications placed by the university's priority rules, fees, check-in and check-out"""
+
+	def setUp(self):
+		from educore.facilities import residences
+
+		self.res = residences
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.student2 = frappe.db.get_value("Student", {"user": STUDENT2}, "name")
+		if not self.student or not self.student2 or not frappe.db.exists("User", ACCOMMODATION):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("residences")
+		frappe.db.set_value("Student", self.student, {"gender": "Female", "educore_disability": 0})
+		frappe.db.set_value("Student", self.student2, {"gender": "Male", "educore_disability": 1})
+		self.campus = frappe.db.get_value("Student", self.student, "campus")
+		frappe.set_user(ACCOMMODATION)
+		self.women = residences.save_residence({"residence_name": "Test Women's Hall", "campus": self.campus, "gender": "Female"})
+		self.mixed = residences.save_residence({"residence_name": "Test Mixed Hall", "campus": self.campus, "gender": "Mixed"})
+		self.women_room = residences.save_room({"residence": self.women, "room_number": "W1", "beds": 1, "fee": 1500})
+		self.mixed_room = residences.save_room({"residence": self.mixed, "room_number": "M1", "beds": 1, "fee": 1200, "accessible": 1})
+		self.year = residences._current_year()
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="residences")
+
+	def _apply(self, student, **kw):
+		frappe.set_user("Administrator")
+		name = self.res.apply(student, self.year, **kw)
+		frappe.set_user(ACCOMMODATION)
+		return name
+
+	def test_disability_comes_first_and_one_application_a_year(self):
+		first = self._apply(self.student, distance_km=10)
+		second = self._apply(self.student2, distance_km=10)
+		order = [a["name"] for a in self.res.queue(self.year) if a["name"] in (first, second)]
+		self.assertEqual(order, [second, first])
+		with self.assertRaises(frappe.ValidationError):
+			self._apply(self.student)
+
+	def test_allocate_all_respects_gender_and_accessibility_and_charges_the_fee(self):
+		women = self._apply(self.student)
+		men = self._apply(self.student2)
+		self.res.allocate_all(self.year)
+		self.assertEqual(frappe.db.get_value("Residence Application", men, "room"), self.mixed_room)
+		self.assertEqual(frappe.db.get_value("Residence Application", women, "room"), self.women_room)
+		invoice = frappe.db.get_value("Residence Application", women, "fee_invoice")
+		self.assertTrue(invoice)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "grand_total"), 1500)
+
+	def test_a_full_room_and_a_room_for_others_are_refused(self):
+		men = self._apply(self.student2)
+		with self.assertRaises(frappe.ValidationError):
+			self.res.allocate(men, self.women_room)
+		self.res.allocate(men, self.mixed_room)
+		women = self._apply(self.student)
+		with self.assertRaises(frappe.ValidationError):
+			self.res.allocate(women, self.mixed_room)
+
+	def test_fee_on_check_in_when_the_university_says_so(self):
+		frappe.db.set_single_value("Institution Settings", "residence_fee_when", "On check-in")
+		app = self._apply(self.student)
+		self.res.allocate(app, self.women_room)
+		self.assertFalse(frappe.db.get_value("Residence Application", app, "fee_invoice"))
+		self.res.check_in(app)
+		self.assertTrue(frappe.db.get_value("Residence Application", app, "fee_invoice"))
+
+	def test_withdrawing_cancels_an_unpaid_fee(self):
+		app = self._apply(self.student)
+		self.res.allocate(app, self.women_room)
+		invoice = frappe.db.get_value("Residence Application", app, "fee_invoice")
+		self.res.withdraw(app)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "docstatus"), 2)
+		self.assertEqual(self.res.occupied(self.women_room, self.year), 0)
+
+	def test_damage_on_check_out_holds_until_paid(self):
+		from unittest.mock import patch
+
+		from educore.finance import charges, clearance
+
+		app = self._apply(self.student)
+		self.res.allocate(app, self.women_room)
+		self.res.check_in(app)
+		with self.assertRaises(frappe.ValidationError):
+			self.res.check_out(app, 300)
+		self.res.check_out(app, 300, "Broken window")
+		self.assertTrue(frappe.db.get_value("Residence Application", app, "damage_invoice"))
+		hold = frappe.db.get_value("Student Hold", {"student": self.student, "office": clearance.ACCOMMODATION, "status": clearance.ACTIVE}, "name")
+		self.assertTrue(hold)
+		frappe.set_user("Administrator")
+		self.res.lift_paid_damage_holds()
+		self.assertEqual(frappe.db.get_value("Student Hold", hold, "status"), clearance.ACTIVE)
+		with patch.object(charges, "unpaid", return_value=False):
+			self.res.lift_paid_damage_holds()
+		self.assertEqual(frappe.db.get_value("Student Hold", hold, "status"), clearance.LIFTED)
+
+	def test_only_the_accommodation_officer_allocates(self):
+		app = self._apply(self.student)
+		frappe.set_user(REGISTRAR)
+		with self.assertRaises(frappe.PermissionError):
+			self.res.allocate(app, self.women_room)
+		with self.assertRaises(frappe.PermissionError):
+			self.res.save_room({"residence": self.women, "room_number": "W2", "beds": 2})
+
+	def test_officer_reads_only_applicants_records(self):
+		from educore.api.v1 import student_records
+
+		frappe.set_user(ACCOMMODATION)
+		with self.assertRaises(frappe.PermissionError):
+			student_records.student(self.student)
+		self._apply(self.student)
+		self.assertEqual(student_records.student(self.student)["name"], self.student)

@@ -1,0 +1,261 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Facilities",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Residence Application",
+ "autoname": "format:RAP-{YYYY}-{#####}",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "description": "A student's application for a bed in a residence, its allocation, check-in and check-out",
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student Name",
+   "fetch_from": "student.student_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Applied\nAllocated\nChecked in\nChecked out\nNot placed\nWithdrawn",
+   "default": "Applied",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_main",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "preferred_residence",
+   "fieldtype": "Link",
+   "label": "Preferred Residence",
+   "options": "Residence"
+  },
+  {
+   "fieldname": "first_year",
+   "fieldtype": "Check",
+   "label": "First Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "needs_accessible",
+   "fieldtype": "Check",
+   "label": "Needs An Accessible Room",
+   "read_only": 1
+  },
+  {
+   "fieldname": "distance_km",
+   "fieldtype": "Int",
+   "label": "Home Distance (km)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applied_on",
+   "fieldtype": "Datetime",
+   "label": "Applied On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allocation_section",
+   "fieldtype": "Section Break",
+   "label": "Allocation"
+  },
+  {
+   "fieldname": "room",
+   "fieldtype": "Link",
+   "label": "Room",
+   "options": "Residence Room"
+  },
+  {
+   "fieldname": "residence",
+   "fieldtype": "Link",
+   "label": "Residence",
+   "options": "Residence",
+   "fetch_from": "room.residence",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "allocated_by",
+   "fieldtype": "Link",
+   "label": "Allocated By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allocated_on",
+   "fieldtype": "Datetime",
+   "label": "Allocated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_alloc",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "fee_invoice",
+   "fieldtype": "Link",
+   "label": "Residence Fee Invoice",
+   "options": "Sales Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checked_in_on",
+   "fieldtype": "Date",
+   "label": "Checked In On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "checked_out_on",
+   "fieldtype": "Date",
+   "label": "Checked Out On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "damage_section",
+   "fieldtype": "Section Break",
+   "label": "On check-out"
+  },
+  {
+   "fieldname": "damage_amount",
+   "fieldtype": "Currency",
+   "label": "Damage Charged",
+   "read_only": 1
+  },
+  {
+   "fieldname": "damage_note",
+   "fieldtype": "Small Text",
+   "label": "Damage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "damage_invoice",
+   "fieldtype": "Link",
+   "label": "Damage Invoice",
+   "options": "Sales Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note"
+  }
+ ],
+ "field_order": [
+  "student",
+  "student_name",
+  "campus",
+  "academic_year",
+  "status",
+  "column_main",
+  "preferred_residence",
+  "first_year",
+  "needs_accessible",
+  "distance_km",
+  "priority",
+  "applied_on",
+  "allocation_section",
+  "room",
+  "residence",
+  "allocated_by",
+  "allocated_on",
+  "column_alloc",
+  "fee_invoice",
+  "checked_in_on",
+  "checked_out_on",
+  "damage_section",
+  "damage_amount",
+  "damage_note",
+  "damage_invoice",
+  "note"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accommodation Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Student Affairs Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Student Fees Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

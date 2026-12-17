@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { RULE_ROLES } from "@/modules/institution/rules";
+import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import {
   Award,
   BadgeCheck,
   Banknote,
+  BedDouble,
   BookMarked,
   FileSpreadsheet,
   BookOpen,
@@ -210,6 +212,7 @@ const NAV: NavItem[] = [
   { label: "Staff access", icon: UserCog, to: "/staff-access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS, section: "Staff" },
   { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff"], approvals: ["facility_booking"], section: "Campus" },
   { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff"], section: "Campus" },
+  { label: "Residences", icon: BedDouble, to: "/residences", roles: RESIDENCE_ROLES, section: "Campus" },
   { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ROOM_ROLES, section: "Campus" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff"], section: "Institution" },

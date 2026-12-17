@@ -26,7 +26,7 @@ RECORD_ROLES = (
 	"Examinations Officer",
 	"Student Affairs Officer",
 	"Financial Aid Officer",
-	# contact details and support needs of students in residence
+	# contact details and support needs of residence applicants and residents (only those: _residence_only)
 	"Accommodation Officer",
 	)
 
@@ -71,6 +71,11 @@ def parts_seen(user: str | None = None) -> set[str]:
 	return {part for part, holders in PARTS.items() if roles & set(holders)}
 
 
+def _residence_only() -> bool:
+	"""The Accommodation Officer, and no other records role: reads only applicants and residents"""
+	return set(frappe.get_roles()) & set(RECORD_ROLES) == {"Accommodation Officer"}
+
+
 def _require_records_role():
 	if not set(frappe.get_roles()) & set(RECORD_ROLES):
 		frappe.throw(_("Student records are for the registry and faculty offices"), frappe.PermissionError)
@@ -105,6 +110,10 @@ def students(
 	"""The students this user may see, newest first, with their programme, year and what they owe"""
 	_require_records_role()
 	filters = {"enabled": 1 if status == "Active" else 0}
+	if _residence_only():
+		from educore.facilities.residences import students_in_residence_records
+
+		filters["name"] = ("in", students_in_residence_records() or [""])
 	if campus:
 		filters["campus"] = campus
 	if standing:
@@ -141,6 +150,11 @@ def student(name: str) -> dict:
 	_require_records_role()
 	doc = frappe.get_doc("Student", name)
 	doc.check_permission("read")  # campus and faculty scope
+	if _residence_only():
+		from educore.facilities.residences import students_in_residence_records
+
+		if name not in students_in_residence_records():
+			frappe.throw(_("The Accommodation Officer reads the records of residence applicants and residents"), frappe.PermissionError)
 
 	enrolments = []
 	for pe in frappe.get_all(
@@ -446,7 +460,7 @@ def _hold_office() -> str | None:
 	from educore.finance import clearance
 
 	office = clearance.office_of()
-	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS) else None
+	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS, clearance.ACCOMMODATION) else None
 
 
 def _may_hold(student: str) -> str:
@@ -454,7 +468,7 @@ def _may_hold(student: str) -> str:
 	frappe.get_doc("Student", student).check_permission("read")  # campus and faculty scope
 	office = _hold_office()
 	if not office:
-		frappe.throw(_("Holds on a student record are placed by the Registry and Student Affairs"), frappe.PermissionError)
+		frappe.throw(_("Holds on a student record are placed by the Registry, Student Affairs and Accommodation"), frappe.PermissionError)
 	return office
 
 

@@ -18,7 +18,7 @@ export interface RuleSection {
 }
 
 /** who opens the university's rules: the Registrar keeps them all, each office its own section (educore.institution.rules) */
-export const RULE_ROLES = ["Registrar", "HR Manager", "Bursar", "Financial Aid Officer"];
+export const RULE_ROLES = ["Registrar", "HR Manager", "Bursar", "Financial Aid Officer", "Accommodation Officer"];
 
 const API = "educore.api.v1.institution_rules";
 export const getRules = () => get<{ sections: RuleSection[] }>(`${API}.overview`);

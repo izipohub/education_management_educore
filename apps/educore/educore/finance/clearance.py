@@ -15,13 +15,14 @@ from frappe import _
 from frappe.utils import flt, fmt_money, nowdate
 
 ACTIVE, LIFTED = "Active", "Lifted"
-FINANCE, REGISTRY, STUDENT_AFFAIRS = "Finance", "Registry", "Student Affairs"
+FINANCE, REGISTRY, STUDENT_AFFAIRS, ACCOMMODATION = "Finance", "Registry", "Student Affairs", "Accommodation"
 
 #: who places and lifts each office's holds
 OFFICE_ROLES = {
 	FINANCE: ("Bursar", "Finance Officer", "Student Fees Officer"),
 	REGISTRY: ("Registrar", "Registry Officer"),
 	STUDENT_AFFAIRS: ("Student Affairs Officer",),
+	ACCOMMODATION: ("Accommodation Officer",),
 }
 
 

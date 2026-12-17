@@ -1,3 +1,4 @@
+import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
 import { AUDIT_ROLES } from "@/modules/audit/api";
@@ -64,6 +65,12 @@ export const router = createRouter({
           name: "university-rules",
           component: () => import("@/modules/institution/RulesView.vue"),
           meta: { title: "University rules", roles: RULE_ROLES },
+        },
+        {
+          path: "residences",
+          name: "residences",
+          component: () => import("@/modules/residences/ResidencesView.vue"),
+          meta: { title: "Residences", roles: RESIDENCE_ROLES },
         },
         {
           path: "my-wards",

@@ -435,6 +435,8 @@ def _work() -> list[dict]:
 		items += _safely(_discipline_work)
 	if _has(("Financial Aid Officer",)):
 		items += _safely(_financial_aid_work)
+	if _has(("Accommodation Officer",)):
+		items += _safely(_residence_work)
 	from educore.staff import leave as staff_leave
 
 	if staff_leave.is_hr() or staff_leave.manages():
@@ -670,6 +672,16 @@ def _finance_work() -> list:
 	from educore.api.v1 import student_payments
 
 	return [_item(_("Payments to assign"), len(student_payments._waiting()), "/student-payments")]
+
+
+def _residence_work() -> list:
+	from educore.facilities import residences
+
+	allocated = frappe.db.count("Residence Application", {"status": residences.ALLOCATED, "academic_year": residences._current_year()})
+	return [
+		_item(_("Residence applications to allocate"), len(residences.queue()), "/residences"),
+		_item(_("Allocated students to check in"), allocated, "/residences", {"tab": "residents"}),
+	]
 
 
 def _financial_aid_work() -> list:
