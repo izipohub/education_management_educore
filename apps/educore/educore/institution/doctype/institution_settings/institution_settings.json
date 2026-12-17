@@ -253,6 +253,35 @@
    "fieldtype": "Check",
    "label": "The faculty may withhold the result as an academic misconduct sanction",
    "default": "1"
+  },
+  {
+   "fieldname": "announcements_section",
+   "fieldtype": "Section Break",
+   "label": "Announcements"
+  },
+  {
+   "fieldname": "announcements_by_text",
+   "fieldtype": "Check",
+   "label": "Announcements may also go by text message (each text is charged)",
+   "default": "0"
+  },
+  {
+   "fieldname": "announcements_to_guardians",
+   "fieldtype": "Check",
+   "label": "Announcements may be shown to guardians too",
+   "default": "1"
+  },
+  {
+   "fieldname": "announcements_lecturers",
+   "fieldtype": "Check",
+   "label": "Lecturers may send announcements to their own classes",
+   "default": "1"
+  },
+  {
+   "fieldname": "announcement_days",
+   "fieldtype": "Int",
+   "label": "Days an announcement is shown, unless the sender sets a date",
+   "default": "30"
   }
  ],
  "track_changes": 1,
@@ -334,6 +363,11 @@
   "incidents_open_cases",
   "misconduct_tell_student",
   "misconduct_fail_module",
-  "misconduct_withhold"
+  "misconduct_withhold",
+  "announcements_section",
+  "announcements_by_text",
+  "announcements_to_guardians",
+  "announcements_lecturers",
+  "announcement_days"
  ]
 }

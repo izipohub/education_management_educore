@@ -5,6 +5,7 @@ import { BURSARY_ROLES } from "@/modules/bursaries/api";
 import { CLAIM_ROLES } from "@/modules/claims/api";
 import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import { REGISTER_ROLES } from "@/modules/integrity/api";
+import { SEND_ROLES as ANNOUNCE_ROLES } from "@/modules/announcements/api";
 import {
   Award,
   BadgeCheck,
@@ -55,6 +56,7 @@ import {
   Gauge,
   Gavel,
   ClipboardPen,
+  Megaphone,
   Inbox,
   ListChecks,
   ListTree,
@@ -176,6 +178,7 @@ const NAV: NavItem[] = [
   { label: "Requests", icon: Inbox, to: "/my-studies/requests", roles: STUDENT, section: "Studies" },
   { label: "Registration", icon: ClipboardCheck, to: "/registration", roles: STUDENT, section: "Studies" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: STUDENT, section: "Studies" },
+  { label: "Announcements", icon: Megaphone, to: "/announcements", roles: STUDENT, section: "Studies" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: STUDENT, section: "Studies" },
   { label: "Report a fault", icon: Wrench, to: "/maintenance", roles: STUDENT, section: "Studies" },
   { label: "University policies", icon: BookMarked, to: "/policies", roles: ["Applicant"] },
@@ -191,6 +194,7 @@ const NAV: NavItem[] = [
   { label: "Changes to studies", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
+  { label: "Announcements", icon: Megaphone, to: "/announcements", roles: [...ANNOUNCE_ROLES, "Internal Auditor"], section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
   { label: "Catalogue", icon: BookPlus, to: "/catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },

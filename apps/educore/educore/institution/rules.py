@@ -22,6 +22,7 @@ SECTIONS = {
 	"residences_section": ("Accommodation Officer",),
 	"fees_office_section": ("Bursar", "Finance Officer"),
 	"academic_integrity_section": ("Examinations Officer",),
+	"announcements_section": ("Student Affairs Officer",),
 }
 KEEPERS = ("Registrar",)
 

@@ -1105,3 +1105,96 @@ class TestAcademicIntegrity(IntegrationTestCase):
 		frappe.set_user(EXAMS)
 		doc = frappe.get_doc({"doctype": "Academic Misconduct Case", "student": self.student, "student_group": self.group, "assessment": "x", "kind": "Other", "incident_date": frappe.utils.nowdate(), "description": "x"})
 		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
+
+
+SAO_WHK = "student-affairs-officer.whk" + D
+STUDENT_OSH = "student1.osh" + D
+
+
+class TestAnnouncements(IntegrationTestCase):
+	"""11. Announcements to groups of students, within the sender's reach"""
+
+	def setUp(self):
+		from educore.institution import announcements
+
+		self.a = announcements
+		frappe.set_user("Administrator")
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.osh = frappe.db.get_value("Student", {"user": STUDENT_OSH}, "name")
+		if not (self.student and self.osh and frappe.db.exists("User", SAO_WHK)):
+			self.skipTest("run the demo setup first")
+		frappe.db.savepoint("announcements")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="announcements")
+
+	def _send(self, user, **data):
+		frappe.set_user(user)
+		doc = self.a.save_draft({"title": "Test notice", "message": "Lectures resume on Monday.", **data})
+		return self.a.publish(doc.name)
+
+	def test_student_affairs_reaches_only_its_campus(self):
+		doc = self._send(SAO_WHK, audience="All students")
+		reached = set(frappe.parse_json(doc.students))
+		self.assertIn(self.student, reached)
+		self.assertNotIn(self.osh, reached)
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": STUDENT, "reference_name": doc.name}))
+		frappe.set_user(STUDENT)
+		self.assertIn(doc.name, [x["name"] for x in self.a.for_student()])
+		frappe.set_user(STUDENT_OSH)
+		self.assertNotIn(doc.name, [x["name"] for x in self.a.for_student()])
+		frappe.set_user(SAO_WHK)
+		self.assertRaises(frappe.PermissionError, self.a.save_draft, {"title": "x", "message": "y", "audience": "Class", "student_group": "x"})
+
+	def test_a_dean_writes_to_their_faculty_only(self):
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.PermissionError, self.a.save_draft, {"title": "x", "message": "y", "audience": "All students"})
+		fst = frappe.db.get_value("Department", {"educore_unit_code": "FST"}, "name") or self.a.options()["faculties"][0]
+		doc = self._send(DEAN, audience="Faculty", faculty=fst)
+		reached = set(frappe.parse_json(doc.students))
+		self.assertIn(self.student, reached)
+		nursing = frappe.db.get_value("Student", {"user": STUDENT2}, "name")
+		self.assertNotIn(nursing, reached)
+
+	def test_a_lecturer_writes_to_their_own_class(self):
+		group = frappe.db.get_value("Examination Paper", PAPER, "student_group")
+		doc = self._send(LECTURER, audience="Class", student_group=group)
+		self.assertIn(self.student, frappe.parse_json(doc.students))
+		other = frappe.db.get_value("Student Group", {"name": ("like", "%OSH%"), "group_based_on": "Course"}, "name")
+		frappe.set_user(LECTURER)
+		draft = self.a.save_draft({"title": "x", "message": "y", "audience": "Class", "student_group": other})
+		self.assertEqual(draft.recipients, 0)
+		self.assertRaises(frappe.ValidationError, self.a.publish, draft.name)
+		frappe.db.set_single_value("Institution Settings", "announcements_lecturers", 0)
+		self.assertFalse(self.a.can_send(LECTURER))
+
+	def test_withdrawing_takes_it_back_and_reads_are_counted(self):
+		doc = self._send(SAO_WHK, audience="Campus", campus=frappe.db.get_value("Student", self.student, "campus"))
+		frappe.db.set_value("EduCore Notification", {"user": STUDENT, "reference_name": doc.name}, "read", 1)
+		self.assertEqual(self.a.read_count(doc.name), 1)
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.PermissionError, self.a.withdraw, doc.name)
+		frappe.set_user(SAO_WHK)
+		self.a.withdraw(doc.name)
+		frappe.set_user(STUDENT)
+		self.assertNotIn(doc.name, [x["name"] for x in self.a.for_student()])
+		self.assertEqual(frappe.db.count("EduCore Notification", {"reference_name": doc.name, "read": 0}), 0)
+
+	def test_guardians_see_only_what_is_meant_for_them(self):
+		plain = self._send(SAO_WHK, audience="All students")
+		shared = self._send(SAO_WHK, audience="All students", to_guardians=1)
+		seen = [x["name"] for x in self.a.for_guardians_of(self.student)]
+		self.assertIn(shared.name, seen)
+		self.assertNotIn(plain.name, seen)
+		frappe.db.set_single_value("Institution Settings", "announcements_to_guardians", 0)
+		self.assertEqual(self.a.for_guardians_of(self.student), [])
+
+	def test_texts_only_where_the_university_allows_them(self):
+		frappe.set_user(SAO_WHK)
+		doc = self.a.save_draft({"title": "x", "message": "y", "audience": "All students", "by_text": 1})
+		self.assertEqual(doc.by_text, 0)
+
+	def test_announcements_are_not_written_through_the_rest_api(self):
+		doc = frappe.get_doc({"doctype": "Announcement", "title": "x", "message": "y", "audience": "All students"})
+		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
