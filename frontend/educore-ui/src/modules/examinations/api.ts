@@ -2,6 +2,9 @@ import type { ExaminerVerdict } from "./externalExaminers";
 import { get, post } from "@/core/api/client";
 
 export type SheetStatus = "Not started" | "Draft" | "Submitted" | "Moderated" | "Approved" | "Published";
+/** the second sitting: with the lecturer, submitted (to the department, or to the board where second sittings are not
+ *  moderated), moderated (with the external examiner and the board), published */
+export type SuppStatus = "Open" | "Submitted" | "Moderated" | "Published";
 export type Result = "Pass" | "Supplementary" | "Fail" | "Not admitted" | "Absent";
 
 /** who sees the Examinations screen (educore.api.v1.examinations.READ_ROLES) */
@@ -47,6 +50,8 @@ export interface Rules {
   remark_days: number;
   /** days before a class's examination its CA closes by itself; 0: the lecturer closes it */
   ca_close_days: number;
+  /** 1: second-sitting marks are moderated and reviewed by the external examiner before the board */
+  supp_moderation: 0 | 1;
   /** most of a programme's credits that may come from exemptions and credit transfers (%); 0: no limit */
   recognition_cap: number;
   probation_share: number;
@@ -122,8 +127,16 @@ export interface Sheet {
   can_reopen_ca?: boolean;
   /** students who joined or left the class since the marks left the lecturer */
   class_changes?: { joined: string[]; left: string[] } | null;
-  supp_status: "Open" | "Submitted" | "Published" | null;
+  supp_status: SuppStatus | null;
   supp_board_reference: string | null;
+  /** 1: second-sitting marks are moderated by the department and reviewed by the external examiner before the board */
+  supp_moderation?: boolean;
+  supp_return_note?: string | null;
+  supp_trail?: Record<"submitted_on" | "moderated_by" | "moderated_on" | "published_on", string | null>;
+  /** the external examiner's review of the moderated second-sitting marks */
+  supp_examiner?: ExaminerVerdict | null;
+  can_moderate_supp?: boolean;
+  can_return_supp?: boolean;
   can_publish_supp?: boolean;
   can_grant_special?: boolean;
   can_edit?: boolean;
@@ -208,7 +221,7 @@ export interface SheetRow {
   status: SheetStatus;
   plan_status: PlanStatus | null;
   pass_rate: number | null;
-  supp_status: "Open" | "Submitted" | "Published" | null;
+  supp_status: SuppStatus | null;
   /** the user teaches it: they neither approve its plan nor moderate its marks */
   teaching: boolean;
 }
@@ -219,6 +232,8 @@ export interface SheetsPage {
   rows: SheetRow[];
   can_publish: boolean;
   can_set_rules: boolean;
+  /** second-sitting marks are moderated by the department before the board */
+  supp_moderation?: boolean;
 }
 
 export type MarkInput = Pick<Entry, "student" | "ca_mark" | "exam_mark" | "absent">;
@@ -240,6 +255,9 @@ export const saveRules = (data: Partial<Rules>) => post<Rules & { grading_scales
 export const saveSupplementary = (group: string, entries: { student: string; supp_exam_mark: number | null }[]) =>
   post<Sheet>(`${API}.save_supplementary`, { group, entries });
 export const submitSupplementary = (group: string) => post<Sheet>(`${API}.submit_supplementary`, { group });
+export const moderateSupplementary = (group: string, entries?: { student: string; supp_exam_mark: number | null }[], note?: string) =>
+  post<Sheet>(`${API}.moderate_supplementary`, { group, entries, note });
+export const returnSupplementary = (group: string, note: string) => post<Sheet>(`${API}.return_supplementary`, { group, note });
 export const publishSupplementary = (group: string, boardReference: string) =>
   post<Sheet>(`${API}.publish_supplementary`, { group, board_reference: boardReference });
 

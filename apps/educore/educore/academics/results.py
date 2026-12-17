@@ -36,6 +36,7 @@ DEFAULTS = {
 	"attendance_bars_exam": 0,
 	"remark_days": 10,
 	"ca_close_days": 3,
+	"supp_moderation": 1,
 	"recognition_cap": 50,
 	"probation_share": 50,
 	"min_attendance": 0,

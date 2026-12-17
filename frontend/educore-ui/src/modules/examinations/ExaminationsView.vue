@@ -90,7 +90,7 @@ const tabs = computed(() => [
   { label: "To approve", value: "Moderated" as Tab, count: count("Moderated") },
   { label: "Approved", value: "Approved" as Tab, count: count("Approved") },
   { label: "Published", value: "Published" as Tab, count: count("Published") },
-  { label: "Supplementary", value: "supplementary" as Tab, count: matching.value.filter((r) => r.supp_status === "Open" || r.supp_status === "Submitted").length },
+  { label: "Supplementary", value: "supplementary" as Tab, count: matching.value.filter((r) => r.supp_status === "Open" || r.supp_status === "Submitted" || r.supp_status === "Moderated").length },
 ]);
 const rows = computed(
   () =>
@@ -98,7 +98,7 @@ const rows = computed(
       tab.value === "all"
         ? true
         : tab.value === "supplementary"
-          ? r.supp_status === "Open" || r.supp_status === "Submitted"
+          ? r.supp_status === "Open" || r.supp_status === "Submitted" || r.supp_status === "Moderated"
           : tab.value === "Draft"
             ? r.status === "Draft" || r.status === "Not started"
             : r.status === tab.value,
@@ -149,6 +149,7 @@ const form = reactive({
   supplementary_after_special: 1 as 0 | 1,
   remark_days: 10,
   ca_close_days: 3,
+  supp_moderation: 1 as 0 | 1,
   recognition_cap: 50,
   probation_share: 50,
   grading_scale: "" as string | null,
@@ -236,6 +237,14 @@ async function saveTheRules() {
               @update:model-value="(v: boolean) => (form.supplementary_after_special = v ? 1 : 0)"
             />
           </SettingRow>
+          <SettingRow label="Second sittings are moderated" help="The department moderates supplementary and special examination marks and the external examiner reviews them before the board. Off: they go straight to the board" for="supp-mod">
+            <ToggleSwitch
+              :model-value="Boolean(form.supp_moderation)"
+              input-id="supp-mod"
+              :disabled="!rules.can_edit"
+              @update:model-value="(v: boolean) => (form.supp_moderation = v ? 1 : 0)"
+            />
+          </SettingRow>
           <SettingRow label="Days to ask for a re-mark or appeal" help="After the results are published. 0: no limit" for="remark">
             <InputNumber v-model="form.remark_days" input-id="remark" :min="0" :max="365" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
@@ -302,7 +311,8 @@ async function saveTheRules() {
       <template #cell-status="{ row: r }">
         <StatusTag kind="marks" :value="row(r).status" />
         <span v-if="planToApprove(row(r))" class="sub">Assessment plan to approve</span>
-        <span v-if="row(r).supp_status === 'Submitted'" class="sub">Supplementary to publish</span>
+        <span v-if="row(r).supp_status === 'Submitted'" class="sub">{{ page?.supp_moderation ? "Supplementary to moderate" : "Supplementary to publish" }}</span>
+        <span v-else-if="row(r).supp_status === 'Moderated'" class="sub">Supplementary to publish</span>
         <span v-else-if="row(r).supp_status === 'Open'" class="sub">Supplementary with lecturer</span>
       </template>
     </DataTable>

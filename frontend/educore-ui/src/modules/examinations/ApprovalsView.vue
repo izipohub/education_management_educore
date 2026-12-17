@@ -60,7 +60,8 @@ watch(year, (y, before) => {
 
 // a class the user teaches is left to another approver: nobody approves their own work
 const isPlan = (r: SheetRow) => r.status === "Draft" && r.plan_status === "Proposed" && !r.teaching;
-const isMarks = (r: SheetRow) => r.status === "Submitted" && !r.teaching;
+const isMarks = (r: SheetRow) => (r.status === "Submitted" || (r.supp_status === "Submitted" && Boolean(page.value?.supp_moderation))) && !r.teaching;
+const isSupp = (r: SheetRow) => r.status !== "Submitted" && r.supp_status === "Submitted";
 const waiting = computed(() => {
   const q = search.value.trim().toLowerCase();
   return (page.value?.rows ?? []).filter((r) => (isPlan(r) || isMarks(r)) && (!q || `${r.code} ${r.course} ${r.lecturers.join(" ")}`.toLowerCase().includes(q)));
@@ -84,7 +85,7 @@ const columns: Column[] = [
 
 <template>
   <section class="list-page">
-    <PageHeader title="Approvals" subtitle="Assessment plans to approve and marks to moderate">
+    <PageHeader title="Approvals" subtitle="Assessment plans to approve and marks to moderate, first and second sittings">
       <template #actions>
         <Select v-model="year" :options="page?.academic_years ?? []" placeholder="Year" aria-label="Academic year" size="small" class="year" />
       </template>
@@ -146,7 +147,7 @@ const columns: Column[] = [
       </template>
       <template #cell-campus="{ row: r }">{{ row(r).campus?.replace(" Campus", "") }}</template>
       <template #cell-lecturers="{ row: r }">{{ row(r).lecturers.join(", ") }}</template>
-      <template #cell-what="{ row: r }">{{ isPlan(row(r)) ? "Approve the assessment plan" : "Moderate the marks" }}</template>
+      <template #cell-what="{ row: r }">{{ isPlan(row(r)) ? "Approve the assessment plan" : isSupp(row(r)) ? "Moderate the supplementary marks" : "Moderate the marks" }}</template>
     </DataTable>
   </section>
 </template>

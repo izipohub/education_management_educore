@@ -142,6 +142,13 @@
    "description": "The CA of a class closes by itself this many days before its examination paper, if every CA mark is in; until then its lecturers are reminded each day. Examination marks wait for the CA to close once the paper's day has come. 0: the lecturer closes it."
   },
   {
+   "fieldname": "supp_moderation",
+   "fieldtype": "Check",
+   "label": "Second Sittings Are Moderated",
+   "default": "1",
+   "description": "Supplementary and special examination marks go to the department for moderation, and to the external examiner, before the examination board approves them. Off: they go straight to the board."
+  },
+  {
    "fieldname": "recognition_cap",
    "fieldtype": "Percent",
    "label": "Most of a Programme by Recognition",
@@ -153,7 +160,7 @@
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -178,6 +185,7 @@
   "supplementary_after_special",
   "remark_days",
   "ca_close_days",
+  "supp_moderation",
   "recognition_cap",
   "grades_section",
   "grading_scale",

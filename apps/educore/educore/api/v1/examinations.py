@@ -17,7 +17,7 @@ from frappe.utils import flt, now_datetime
 from educore import notifications
 from educore.access import approvals
 from educore.academics import gradebook, notify, results
-from educore.api.v1.external_examiners import verdict_of
+from educore.api.v1.external_examiners import supp_verdict_of, verdict_of
 from educore.api.v1.teaching import _instructors
 from educore.api.v1.teaching_allocation import _courses
 
@@ -36,7 +36,7 @@ def _readers() -> tuple[str, ...]:
 	return (*READ_ROLES, *approvals.holders_of(PLAN, MODERATION, MARKS, RESULTS))
 RULE_FIELDS = (
 	"ca_weight", "exam_admission_ca", "exam_subminimum", "rounding", "min_attendance", "attendance_bars_exam", "pass_mark", "supplementary_from",
-	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "recognition_cap", "probation_share", "grading_scale", "students_see_scores",
+	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "supp_moderation", "recognition_cap", "probation_share", "grading_scale", "students_see_scores",
 )
 #: rules that are a share of 100
 PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share", "recognition_cap")
@@ -230,6 +230,16 @@ def _out(doc, group: str) -> dict:
 		"ca_close_days": frappe.utils.cint(results.settings().get("ca_close_days")),
 		"class_changes": _class_changes(doc),
 		"supp_board_reference": doc.supp_board_reference if doc else None,
+		# the second sitting's moderation and external review (Examination Settings, supp_moderation)
+		"supp_moderation": supp_moderated(),
+		"supp_return_note": doc.get("supp_return_note") if doc else None,
+		"supp_trail": {
+			"submitted_on": str(doc.supp_submitted_on) if doc and doc.get("supp_submitted_on") else None,
+			"moderated_by": frappe.utils.get_fullname(doc.supp_moderated_by) if doc and doc.get("supp_moderated_by") else None,
+			"moderated_on": str(doc.supp_moderated_on) if doc and doc.get("supp_moderated_on") else None,
+			"published_on": str(doc.supp_published_on) if doc and doc.get("supp_published_on") else None,
+		},
+		"supp_examiner": supp_verdict_of(doc),
 		"summary": results.summary(doc) if doc else None,
 		# the external examiner's review of the moderated marks, for the board (educore.api.v1.external_examiners)
 		"examiner": verdict_of(doc),
@@ -490,10 +500,98 @@ def submit_supplementary(group: str) -> dict:
 	missing = [e.student_name for e in doc.entries if results.current_sitting(e) and results.sitting_mark(e, results.current_sitting(e)) is None]
 	if missing:
 		frappe.throw(_("Supplementary marks still missing for: {0}").format(", ".join(missing)))
-	doc.update({"supp_status": "Submitted", "supp_submitted_on": now_datetime()})
+	doc.update({"supp_status": "Submitted", "supp_submitted_on": now_datetime(), "supp_return_note": None})
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Supplementary marks submitted"))
 	return {**_out(doc, group), "can_edit": False}
+
+
+def supp_moderated() -> bool:
+	"""Second-sitting marks go through the department and the external examiner before the board (Examination
+	Settings, supp_moderation); off, they go from the lecturer straight to the board"""
+	return bool(frappe.utils.cint(results.rule(results.settings(), "supp_moderation")))
+
+
+def supp_publishable() -> tuple[str, ...]:
+	return ("Moderated",) if supp_moderated() else ("Submitted", "Moderated")
+
+
+def _clear_supp_review(doc):
+	doc.update({f: None for f in ("supp_moderated_by", "supp_moderated_on", "supp_examiner_verdict", "supp_examiner_report", "supp_examiner_by", "supp_examiner_on")})
+
+
+@frappe.whitelist(methods=["POST"])
+def moderate_supplementary(group: str, entries: list | str | None = None, note: str | None = None) -> dict:
+	"""The department moderates the second-sitting marks, as it does the first: marks adjusted with the reason,
+	then on to the external examiner and the board"""
+	_require(approvals.holders(MODERATION))
+	if not _in_scope(group):
+		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
+	_not_own(group)
+	doc = _sheet(group)
+	if not doc or doc.status != "Published" or doc.supp_status != "Submitted":
+		frappe.throw(_("No supplementary marks are waiting for moderation"))
+	if not supp_moderated():
+		frappe.throw(_("The university does not moderate second sittings: the marks go to the examination board"))
+	given = {e.get("student"): e.get("supp_exam_mark") for e in (frappe.parse_json(entries) or [])} if entries else {}
+	changed = []
+	for entry in doc.entries:
+		sitting = results.current_sitting(entry)
+		if not sitting or entry.student not in given:
+			continue
+		value = results.mark(given[entry.student])
+		if value is None or not 0 <= value <= 100:
+			frappe.throw(_("{0}: the mark must be between 0 and 100").format(entry.student_name))
+		if value != results.sitting_mark(entry, sitting):
+			results.set_sitting_mark(entry, sitting, value)
+			changed.append(entry)
+	if changed:
+		if not (note or "").strip():
+			frappe.throw(_("Give the reason for changing marks"))
+		for entry in changed:
+			entry.moderation_note = "; ".join(filter(None, [entry.moderation_note, _("Second sitting: {0}").format(note.strip())]))
+	doc.update({"supp_status": "Moderated", "supp_moderated_by": frappe.session.user, "supp_moderated_on": now_datetime(), "supp_return_note": None})
+	doc.save(ignore_permissions=True)
+	doc.add_comment("Workflow", _("Supplementary marks moderated") + (f": {note.strip()}" if changed else ""))
+	notifications.to_lecturers(
+		group,
+		_("Supplementary marks moderated: {0}").format(group),
+		[_("The supplementary marks for {0} are moderated.").format(group) + (_(" Some marks were changed: {0}").format(note.strip()) if changed else "")],
+		doc,
+		by_email=bool(changed),
+	)
+	return sheet(group)
+
+
+@frappe.whitelist(methods=["POST"])
+def return_supplementary(group: str, note: str) -> dict:
+	"""Back one step with a note: the department to the lecturer, the examinations office to the department"""
+	if not (note or "").strip():
+		frappe.throw(_("Say what needs changing"))
+	if not _in_scope(group):
+		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
+	doc = _sheet(group)
+	status = doc.supp_status if doc and doc.status == "Published" else None
+	if status == "Submitted" and approvals.can(MODERATION) and supp_moderated():
+		_not_own(group)
+		doc.supp_status = "Open"
+	elif status in supp_publishable() and approvals.can(RESULTS):
+		doc.supp_status = "Submitted" if status == "Moderated" else "Open"
+	else:
+		frappe.throw(_("The supplementary marks cannot be returned from here"), frappe.PermissionError)
+	# marks that change are reviewed again
+	_clear_supp_review(doc)
+	doc.supp_return_note = note.strip()
+	doc.save(ignore_permissions=True)
+	doc.add_comment("Workflow", _("Supplementary marks returned: {0}").format(note.strip()))
+	if doc.supp_status == "Open":
+		notifications.to_lecturers(
+			group,
+			_("Supplementary marks returned: {0}").format(group),
+			[_("{0} has returned the supplementary marks for {1}: {2}").format(frappe.utils.get_fullname(frappe.session.user), group, note.strip()), _("Please correct them and submit them again.")],
+			doc,
+		)
+	return sheet(group)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -503,8 +601,8 @@ def publish_supplementary(group: str, board_reference: str) -> dict:
 	if not _in_scope(group):
 		frappe.throw(_("This class is not in your department, faculty or campus"), frappe.PermissionError)
 	doc = _sheet(group)
-	if not doc or doc.supp_status != "Submitted":
-		frappe.throw(_("No supplementary marks are waiting to be published"))
+	if not doc or doc.supp_status not in supp_publishable():
+		frappe.throw(_("No supplementary marks are waiting to be published") if not doc or doc.supp_status != "Submitted" else _("The department moderates the supplementary marks first"))
 	if not (board_reference or "").strip():
 		frappe.throw(_("Give the examination board meeting that approved the results"))
 	rules_, bands = results.rules_for(doc), results.grade_bands()
@@ -513,6 +611,9 @@ def publish_supplementary(group: str, board_reference: str) -> dict:
 	# sitting opens again for those students
 	again = any(results.current_sitting(e, rules_) for e in doc.entries)
 	doc.update({"supp_status": "Open" if again else "Published", "supp_board_reference": board_reference.strip(), "supp_published_on": now_datetime()})
+	if again:
+		# the next round is moderated and reviewed afresh; this one's review stays in the comments
+		_clear_supp_review(doc)
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Supplementary results published: {0}").format(board_reference.strip()))
 	results.update_standing([e.student for e in doc.entries], doc.academic_year)
@@ -531,7 +632,7 @@ def grant_special(group: str, student: str, reason: str) -> dict:
 	if not (reason or "").strip():
 		frappe.throw(_("Give the reason for the special examination"))
 	doc = _sheet(group)
-	if not doc or doc.status != "Published" or doc.supp_status in ("Submitted", "Published"):
+	if not doc or doc.status != "Published" or doc.supp_status in ("Submitted", "Moderated", "Published"):
 		frappe.throw(_("Special examinations are granted on published results, before the supplementary sitting closes"))
 	entry = next((e for e in doc.entries if e.student == student), None)
 	if not entry or entry.result != results.ABSENT:
@@ -598,6 +699,7 @@ def sheets(academic_year: str | None = None) -> dict:
 		"rows": rows,
 		"can_publish": approvals.can(RESULTS),
 		"can_set_rules": _has(RULES_ROLES),
+		"supp_moderation": supp_moderated(),
 	}
 
 
@@ -619,8 +721,16 @@ def sheet(group: str) -> dict:
 		"can_return_plan": approvals.can(PLAN) and status == "Draft" and bool(doc.plan_status),
 		"can_approve": approvals.can(MARKS) and status == "Moderated",
 		"can_publish": approvals.can(RESULTS) and status == "Approved",
-		"can_publish_supp": approvals.can(RESULTS) and status == "Published" and bool(doc and doc.supp_status == "Submitted"),
-		"can_grant_special": _has(EXAM_ROLES) and status == "Published" and bool(doc) and doc.supp_status not in ("Submitted", "Published"),
+		"can_publish_supp": approvals.can(RESULTS) and status == "Published" and bool(doc and doc.supp_status in supp_publishable()),
+		# the second sitting moderated by the department (someone who does not teach the class), as the first is
+		"can_moderate_supp": approvals.can(MODERATION) and status == "Published" and bool(doc and doc.supp_status == "Submitted") and supp_moderated() and not teaching,
+		"can_return_supp": status == "Published"
+		and bool(doc)
+		and (
+			(approvals.can(MODERATION) and doc.supp_status == "Submitted" and supp_moderated() and not teaching)
+			or (approvals.can(RESULTS) and doc.supp_status in supp_publishable())
+		),
+		"can_grant_special": _has(EXAM_ROLES) and status == "Published" and bool(doc) and doc.supp_status not in ("Submitted", "Moderated", "Published"),
 		# a closed CA reopened by the department, while the marks are with the lecturer
 		"can_reopen_ca": approvals.can(MODERATION) and status == "Draft" and bool(doc and doc.get("ca_closed")) and not teaching,
 	}
