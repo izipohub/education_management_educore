@@ -39,6 +39,8 @@ def matrix() -> dict:
 			for key, (area, label, description, defaults) in approvals.APPROVALS.items()
 		],
 		"positions": [{"role": p, "label": approvals.POSITION_LABELS.get(p, p)} for p in approvals.POSITIONS],
+		# approvals nobody holds any more, after a leaver or a change of positions
+		"unheld": approvals.unheld(),
 	}
 
 

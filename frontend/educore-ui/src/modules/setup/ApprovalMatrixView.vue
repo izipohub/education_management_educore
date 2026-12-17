@@ -35,6 +35,7 @@ const areas = computed(() => {
   for (const a of data.value?.approvals ?? []) out.set(a.area, [...(out.get(a.area) ?? []), a]);
   return [...out.entries()];
 });
+const unheld = computed(() => (data.value?.unheld ?? []).map((key) => data.value?.approvals.find((a) => a.key === key)?.label ?? key));
 const label = (role: string) => data.value?.positions.find((p) => p.role === role)?.label ?? role;
 const choices = computed(() => (editing.value ? editing.value.eligible.map((role) => ({ role, label: label(role) })) : []));
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -66,6 +67,10 @@ const reset = () => editing.value && run(() => resetApproval(editing.value!.key)
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!data" class="card"><EcSkeleton shape="lines" :rows="8" label="Loading" /></div>
     <template v-else>
+      <Message v-if="unheld.length" severity="warn" :closable="false">
+        No one holds {{ unheld.length === 1 ? "this approval" : "these approvals" }} any more, so only the system administrator could give
+        {{ unheld.length === 1 ? "it" : "them" }}: {{ unheld.join(", ") }}. Choose who gives {{ unheld.length === 1 ? "it" : "them" }} below.
+      </Message>
       <p class="ec-muted rules">
         Whoever holds an approval, nobody approves their own request, and campus and faculty scope still apply. ICT does not approve anything.
       </p>

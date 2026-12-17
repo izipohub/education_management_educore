@@ -556,6 +556,7 @@ def _approval_work(mine: list[str]) -> list:
 	"""What waits for the approvals this user holds (the approval matrix, educore.access.approvals). Each queue
 	on its own: one this person may not read adds nothing, the others still show."""
 	from educore.academics import catalogue_setup, curriculum_versions as versions
+	from educore.staff import access as staff_access
 	from educore.api.v1 import admissions, course_changes, curriculum, discipline, examinations, registration, studies_requests, waivers
 	from educore.api.v1 import payroll as payroll_api
 	from educore.registration import rules as reg_rules
@@ -565,6 +566,9 @@ def _approval_work(mine: list[str]) -> list:
 
 	def count(rows, test):
 		return sum(1 for r in rows if test(r))
+
+	def access_work():
+		return [_item(_("Staff access to confirm"), staff_access.waiting(), "/staff-access")]
 
 	builders = {
 		"admission_decision": lambda: [
@@ -579,6 +583,8 @@ def _approval_work(mine: list[str]) -> list:
 		],
 		"curriculum_version": lambda: [_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum")],
 		"catalogue": lambda: [_item(_("Course and programme proposals to decide"), catalogue_setup.waiting(), "/catalogue")],
+		# one queue for the three kinds of staff position: each holder sees the requests they may confirm
+		**dict.fromkeys(("access_academic", "access_finance", "access_other"), access_work),
 		"curriculum_senate": lambda: [
 			_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum")
 		],
@@ -601,9 +607,10 @@ def _approval_work(mine: list[str]) -> list:
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
 	}
-	items = []
+	items, done = [], set()
 	for key in mine:
-		if key in builders:
+		if key in builders and builders[key] not in done:
+			done.add(builders[key])
 			items += _safely(builders[key])
 	return items
 

@@ -221,3 +221,122 @@ class TestRoleDuties(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, catalogue.save_unit, {"department_name": "Another", "code": "DSCI", "unit_type": "Academic Department"})
 		closed = catalogue.save_unit({"department_name": "Department of Data Science", "code": "DSCI", "unit_type": "Academic Department", "parent_department": faculty, "disabled": 1}, unit.name)
 		self.assertEqual(closed.disabled, 1)
+
+
+HR = "hr-officer" + D
+HR_MANAGER = "hr-manager" + D
+BURSAR = "bursar" + D
+
+
+class TestStaffAccess(IntegrationTestCase):
+	"""2. Staff access asked for by HR, confirmed by the side it belongs to, and closed when staff leave"""
+
+	def setUp(self):
+		from educore.staff import access
+
+		self.access = access
+		self.employee = frappe.db.get_value("Employee", {"user_id": LECTURER, "status": "Active"}, "name")
+		self.whk = frappe.db.get_value("Campus", {"campus_code": "WHK"}, "name")
+		if not self.employee or not frappe.db.exists("User", HR):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("staff_access")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="staff_access")
+
+	def _ask(self, position="Registry Officer", action="Give", user=HR, **extra):
+		frappe.set_user(user)
+		return self.access.request(self.employee, position, action, extra.get("campuses", [self.whk]), extra.get("units", []), "Covers the registry desk")
+
+	def test_hr_asks_and_the_registrar_confirms_an_academic_position(self):
+		request = self._ask()
+		self.assertEqual(request.approval, "access_academic")
+		for user in (BURSAR, HR):
+			frappe.set_user(user)
+			self.assertRaises(frappe.PermissionError, self.access.confirm, request.name)
+		frappe.set_user(REGISTRAR)
+		self.access.confirm(request.name)
+		self.assertIn("Registry Officer", self.access._held(LECTURER))
+		self.assertIn("Registry Officer", frappe.get_roles(LECTURER))
+		self.assertTrue(frappe.db.exists("User Permission", {"user": LECTURER, "allow": "Campus", "for_value": self.whk}))
+
+	def test_finance_positions_are_confirmed_by_the_bursar(self):
+		request = self._ask("Cashier")
+		self.assertEqual(request.approval, "access_finance")
+		frappe.set_user(REGISTRAR)
+		self.assertRaises(frappe.PermissionError, self.access.confirm, request.name)
+		frappe.set_user(BURSAR)
+		self.access.confirm(request.name)
+		self.assertIn("Cashier", self.access._held(LECTURER))
+
+	def test_removing_a_position_keeps_the_roles_others_give(self):
+		first = self._ask()
+		frappe.set_user(REGISTRAR)
+		self.access.confirm(first.name)
+		request = self._ask("Registry Officer", "Remove")
+		frappe.set_user(REGISTRAR)
+		self.access.confirm(request.name)
+		roles = frappe.get_roles(LECTURER)
+		self.assertNotIn("Registry Officer", roles)
+		self.assertIn("Lecturer", roles)
+		self.assertIn("University Staff", roles)
+
+	def test_who_may_ask(self):
+		frappe.set_user(STUDENT)
+		self.assertRaises(frappe.PermissionError, self.access.request, self.employee, "Registry Officer", "Give", [], [], "x")
+		frappe.set_user(REGISTRY)
+		self.assertRaises(frappe.PermissionError, self.access.request, self.employee, "Registry Officer", "Give", [], [], "x")
+		self.assertRaises(frappe.ValidationError, self._ask, "Student")
+		self.assertRaises(frappe.ValidationError, self._ask, "Lecturer")  # already held
+		self.assertRaises(frappe.ValidationError, self._ask, "Bursar", "Remove")  # not held
+		# a head asks only for academic positions in their own units
+		frappe.set_user(HOD)
+		self.assertRaises(frappe.PermissionError, self.access.request, self.employee, "Cashier", "Give", [], [self._comp()], "x")
+		self.assertEqual(self.access.request(self.employee, "Timetable Officer", "Give", [], [self._comp()], "Builds the timetable").status, "Requested")
+
+	def _comp(self):
+		return frappe.db.get_value("Department", {"educore_unit_code": "COMP"}, "name")
+
+	def test_nobody_confirms_access_for_themselves(self):
+		frappe.set_user(HR_MANAGER)
+		own = frappe.db.get_value("Employee", {"user_id": REGISTRAR}, "name")
+		if not own:
+			return
+		request = self.access.request(own, "Timetable Officer", "Give", [], [], "Extra duty")
+		frappe.set_user(REGISTRAR)
+		self.assertRaises(frappe.PermissionError, self.access.confirm, request.name)
+
+	def test_a_leaver_loses_their_login_and_positions_on_the_relieving_date(self):
+		doc = frappe.get_doc("Employee", self.employee)
+		doc.status = "Left"
+		doc.relieving_date = frappe.utils.nowdate()
+		doc.flags.ignore_permissions = True
+		doc.flags.ignore_mandatory = True
+		doc.save()
+		login = frappe.get_doc("User", LECTURER)
+		self.assertFalse(login.enabled)
+		self.assertFalse(login.role_profiles)
+		self.assertNotIn("Lecturer", frappe.get_roles(LECTURER))
+		instructor = frappe.db.get_value("Instructor", {"educore_user": LECTURER}, "status")
+		if instructor:
+			self.assertEqual(instructor, "Left")
+
+	def test_a_grace_period_keeps_the_login_open(self):
+		frappe.db.set_single_value("Institution Settings", "leaver_login_grace_days", 7)
+		frappe.db.set_value("Employee", self.employee, {"status": "Left", "relieving_date": frappe.utils.add_days(frappe.utils.nowdate(), -3)})
+		self.access.close_leavers()
+		self.assertIn("Lecturer", self.access._held(LECTURER))
+		frappe.db.set_single_value("Institution Settings", "leaver_login_grace_days", 0)
+		self.access.close_leavers()
+		self.assertFalse(frappe.db.get_value("User", LECTURER, "enabled"))
+		self.assertFalse(self.access._held(LECTURER))
+
+	def test_the_matrix_lists_approvals_nobody_holds(self):
+		self.assertIsInstance(approvals.unheld(), list)
+		approvals.set_holders("facility_booking", ["Campus Director"])
+		holders = approvals.users_holding("facility_booking")
+		for user in holders:
+			frappe.db.set_value("User", user, "enabled", 0)
+		self.assertIn("facility_booking", approvals.unheld())

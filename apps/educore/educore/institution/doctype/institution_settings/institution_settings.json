@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -20,6 +20,26 @@
    "fieldtype": "Int",
    "label": "Months Before A Policy Review To Show It",
    "default": "3"
+  },
+  {
+   "fieldname": "staff_access_section",
+   "fieldtype": "Section Break",
+   "label": "Staff access"
+  },
+  {
+   "default": "1",
+   "description": "Heads of department, deans and campus directors may ask for academic positions for their own staff; HR always may",
+   "fieldname": "heads_request_access",
+   "fieldtype": "Check",
+   "label": "Heads Of Unit Request Access"
+  },
+  {
+   "default": "0",
+   "description": "A leaver's login closes this many days after their relieving date (0: on the day)",
+   "fieldname": "leaver_login_grace_days",
+   "fieldtype": "Int",
+   "label": "Days After Relieving Before The Login Closes",
+   "non_negative": 1
   }
  ],
  "track_changes": 1,
@@ -62,5 +82,11 @@
    "print": 1
   }
  ],
- "issingle": 1
+ "issingle": 1,
+ "field_order": [
+  "policy_review_notice_months",
+  "staff_access_section",
+  "heads_request_access",
+  "leaver_login_grace_days"
+ ]
 }

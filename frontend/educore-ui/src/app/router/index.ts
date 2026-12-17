@@ -11,6 +11,7 @@ import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { CATALOGUE_APPROVALS, CATALOGUE_ROLES } from "@/modules/catalogue/api";
+import { ACCESS_APPROVALS, ACCESS_ROLES } from "@/modules/hr/access";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, ASSESSMENT_TYPE_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
 import { APPOINT_ROLES, EXAMINER_ROLES } from "@/modules/examinations/externalExaminers";
@@ -451,6 +452,12 @@ export const router = createRouter({
           name: "payroll",
           component: () => import("@/modules/hr/PayrollView.vue"),
           meta: { title: "Payroll", roles: PAYROLL_ROLES, approvals: ["payroll"] },
+        },
+        {
+          path: "staff-access",
+          name: "staff-access",
+          component: () => import("@/modules/hr/StaffAccessView.vue"),
+          meta: { title: "Staff access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS },
         },
         {
           path: "approval-matrix",

@@ -24,6 +24,7 @@ import {
   KeyRound,
   Landmark,
   BookPlus,
+  UserCog,
   LibraryBig,
   LogOut,
   PanelLeftClose,
@@ -78,6 +79,7 @@ import EcButton from "@/core/ui/EcButton.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
 import { CATALOGUE_APPROVALS, CATALOGUE_ROLES } from "@/modules/catalogue/api";
+import { ACCESS_APPROVALS, ACCESS_ROLES } from "@/modules/hr/access";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
@@ -202,6 +204,7 @@ const NAV: NavItem[] = [
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
+  { label: "Staff access", icon: UserCog, to: "/staff-access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS, section: "Staff" },
   { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff"], approvals: ["facility_booking"], section: "Campus" },
   { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff"], section: "Campus" },
   { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ROOM_ROLES, section: "Campus" },
