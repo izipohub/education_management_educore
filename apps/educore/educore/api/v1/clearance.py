@@ -54,7 +54,9 @@ def student(name: str) -> dict:
 	"""One student's clearance: what they owe, their invoices, who sponsors them, every hold"""
 	_require()
 	_in_scope(name)
+	from educore.api.v1 import refunds as refunds_api
 	from educore.api.v1 import waivers as waivers_api
+	from educore.finance import refunds
 
 	doc = frappe.db.get_value("Student", name, ["name", "student_name", "campus", "student_email_id"], as_dict=True)
 	return {
@@ -81,6 +83,9 @@ def student(name: str) -> dict:
 		# fee waivers (educore.api.v1.waivers): requested here, decided by the Bursar
 		"waivers": waivers_api.of_student(name),
 		"waiver_years": waivers_api.years_of(name),
+		# paying back a credit balance (educore.api.v1.refunds): asked for here, decided by the Bursar
+		"refunds": refunds_api.of_student(name),
+		"credit_balance": refunds.credit_balance(name),
 		"sponsors": frappe.get_all(
 			"Sponsorship",
 			filters={"student": name, "status": ("!=", "Withdrawn")},

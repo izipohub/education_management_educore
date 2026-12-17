@@ -16,7 +16,12 @@
   "rules_column",
   "max_credits",
   "approval_needed",
-  "notify_students"
+  "notify_students",
+  "refund_section",
+  "refund_before_start",
+  "refund_lines",
+  "refund_column",
+  "refund_rules"
  ],
  "fields": [
   {
@@ -106,11 +111,42 @@
    "label": "Transcripts Need Financial Clearance",
    "default": "1",
    "description": "An official transcript is issued only to students financially cleared."
+  },
+  {
+   "fieldname": "refund_section",
+   "fieldtype": "Section Break",
+   "label": "Refunds when a student withdraws",
+   "description": "Applied as a credit note when a cancellation or interruption of studies, or a dropped module on fees per credit or module, is approved"
+  },
+  {
+   "fieldname": "refund_before_start",
+   "fieldtype": "Percent",
+   "label": "Share Refunded Before Classes Start",
+   "default": "100"
+  },
+  {
+   "fieldname": "refund_lines",
+   "fieldtype": "Select",
+   "label": "Fees Refunded",
+   "options": "Tuition only\nAll fees",
+   "default": "Tuition only",
+   "description": "Tuition only: registration, examination and other fees are kept"
+  },
+  {
+   "fieldname": "refund_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refund_rules",
+   "fieldtype": "Table",
+   "label": "After Classes Start",
+   "options": "Refund Rule",
+   "description": "Withdrawing up to so many days after classes start refunds this share; after the last step, nothing"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 16:00:00.000000",
+ "modified": "2026-12-17 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Academics",
  "name": "Registration Settings",

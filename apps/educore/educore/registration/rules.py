@@ -29,12 +29,19 @@ SETTINGS_DEFAULTS = {
 	"notify_students": 1,
 	"clearance_max_owing": 0,
 	"graduation_needs_clearance": 1,
+	# the refund schedule (educore.finance.refunds)
+	"refund_before_start": 100,
+	"refund_lines": "Tuition only",
 }
 
 
 def ensure_defaults():
 	"""From every migrate: the defaults above for anything a site has never set"""
 	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Registration Settings'"))
+	if "refund_before_start" not in stored:
+		from educore.finance import refunds
+
+		refunds.seed()
 	for field, value in SETTINGS_DEFAULTS.items():
 		if field not in stored:
 			frappe.db.set_single_value("Registration Settings", field, value)

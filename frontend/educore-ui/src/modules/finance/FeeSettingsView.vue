@@ -17,7 +17,7 @@ import { type FeeSettings, getFeeSettings, saveFeeSettings } from "./api";
 
 /**
  * What applicants and students pay, and where it is booked: application fees and the ERPNext accounts, the
- * deposit and balance allowed before registering, and each year's late registration fee. The Bursar changes
+ * deposit and balance allowed before registering, the refund schedule, and each year's late registration fee. The Bursar changes
  * them; finance officers read them. The Registrar's screens show them, read only.
  */
 const toast = useToast();
@@ -45,7 +45,7 @@ onMounted(async () => {
 const editable = computed(() => Boolean(saved.value?.can_edit));
 const changed = computed(() => {
   if (!saved.value || !form.value) return false;
-  const pick = (d: FeeSettings) => JSON.stringify([d.application, d.registration, d.late_fees, d.regional_countries, d.instalment_plans]);
+  const pick = (d: FeeSettings) => JSON.stringify([d.application, d.registration, d.late_fees, d.regional_countries, d.instalment_plans, d.refunds]);
   return pick(saved.value) !== pick(form.value) || JSON.stringify([...feeFree.value].sort()) !== JSON.stringify(freeOf(saved.value).sort());
 });
 const bank = computed(() => form.value?.bank_accounts.find((b) => b.name === form.value?.application.fee_bank_account));
@@ -65,6 +65,7 @@ async function save() {
         // every year shown, so a year whose instalments were all removed goes back to fees due in full
         instalment_plans: Object.fromEntries(form.value.academic_years.map((y) => [y, form.value!.instalment_plans[y] ?? []])),
         fee_free_routes: feeFree.value,
+        refunds: { before_start: form.value.refunds.before_start, lines: form.value.refunds.lines, rules: form.value.refunds.rules },
       }),
     );
     toast.add({ severity: "success", summary: "Fee settings saved", life: 2500 });
@@ -96,6 +97,13 @@ function addInstalment() {
 }
 function removeInstalment(index: number) {
   if (form.value && planYear.value) form.value.instalment_plans[planYear.value].splice(index, 1);
+}
+// the refund schedule's steps after classes start
+function addRefundStep() {
+  if (!form.value) return;
+  const rules = form.value.refunds.rules;
+  const last = rules[rules.length - 1];
+  rules.push({ within_days: last ? last.within_days + 30 : 14, share: last ? Math.max(0, last.share - 25) : 50 });
 }
 /** stored as 0 or 1 */
 const needsClearance = computed({
@@ -207,6 +215,22 @@ const transcriptNeedsClearance = computed({
         <SettingRow label="Student card replacement fee" help="Invoiced when a lost or damaged card is replaced; the first card and yearly renewals are free" for="card-fee">
           <InputNumber v-model="form.registration.card_replacement_fee" input-id="card-fee" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
         </SettingRow>
+      </EcPanel>
+
+      <EcPanel title="Refunds when a student withdraws" note="A credit note when a cancellation, interruption or dropped module is approved">
+        <SettingRow label="Refunded before classes start" for="refund-before">
+          <InputNumber v-model="form.refunds.before_start" input-id="refund-before" :min="0" :max="100" suffix=" %" :disabled="!editable" fluid />
+        </SettingRow>
+        <SettingRow label="Fees refunded" help="Tuition only: registration, examination and other fees are kept" for="refund-lines">
+          <Select v-model="form.refunds.lines" input-id="refund-lines" :options="form.refunds.line_options" :disabled="!editable" fluid />
+        </SettingRow>
+        <p class="caption">After classes start, from the start of the year, or of the semester for a dropped module. After the last step, nothing.</p>
+        <div v-for="(step, index) in form.refunds.rules" :key="index" class="instalment">
+          <InputNumber v-model="step.within_days" :min="0" :max="365" prefix="Up to " suffix=" days" :disabled="!editable" :aria-label="`Step ${index + 1}, days after classes start`" />
+          <InputNumber v-model="step.share" :min="0" :max="100" suffix=" %" :disabled="!editable" :aria-label="`Step ${index + 1}, share refunded`" />
+          <EcButton v-if="editable" label="Remove" size="sm" variant="ghost" @click="form.refunds.rules.splice(index, 1)" />
+        </div>
+        <EcButton v-if="editable" label="Add a step" size="sm" variant="ghost" @click="addRefundStep" />
       </EcPanel>
 
       <EcPanel title="Late registration fee" note="Per academic year; the dates are the Registrar's">

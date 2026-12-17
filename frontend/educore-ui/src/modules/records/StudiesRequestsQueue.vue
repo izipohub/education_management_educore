@@ -3,7 +3,7 @@ import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import { useToast } from "primevue/usetoast";
 import { onMounted, ref, watch } from "vue";
-import { formatDate } from "@/core/format";
+import { formatDate, formatMoney } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -96,6 +96,7 @@ const approveNote = (r: StudiesRequest) =>
             {{ what(r) }}
             <div class="ec-muted">{{ r.reason }}</div>
             <div v-if="r.review_note" class="ec-muted">Declined: {{ r.review_note }}</div>
+            <div v-if="r.refunded" class="ec-muted">{{ formatMoney(r.refunded) }} refunded by credit note</div>
           </td>
           <td class="ec-nowrap">{{ r.last_day ? formatDate(r.last_day) : "" }}</td>
           <td class="acts">

@@ -9,8 +9,8 @@ A Fee Structure (one per programme offering and year, educore.finance.student_fe
 
 A course the student has taken before and not passed may have its own rate (a repeat rate), for universities that
 charge repeats less (or more). An approved course change on fees per credit or module raises an extra invoice for
-what is added and a credit note for what is dropped (educore.api.v1.course_changes); on fees per year, a course
-change changes nothing.
+what is added and a credit note for what is dropped, by the refund schedule (educore.finance.refunds,
+educore.api.v1.course_changes); on fees per year, a course change changes nothing.
 """
 
 import frappe
@@ -192,8 +192,10 @@ def _append_tuition(invoice, structure, student: str, program: str | None, cours
 
 
 def drop_share(registration, course: str) -> float:
-	"""The share of a dropped course's tuition credited back (refund rules come in with educore.finance.refunds)"""
-	return 1.0
+	"""The share of a dropped course's tuition credited back: the refund schedule, from its semester's start"""
+	from educore.finance import refunds
+
+	return refunds.drop_share(registration, course)
 
 
 def _drop_credit(invoice, structure, registration, courses: list[str], reference: str) -> str | None:

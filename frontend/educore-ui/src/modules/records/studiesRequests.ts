@@ -26,6 +26,8 @@ export interface StudiesRequest {
   submitted_on: string | null;
   reviewed_on: string | null;
   review_note: string | null;
+  /** approved cancellations and interruptions: what the refund schedule credited */
+  refunded?: number | null;
 }
 
 export interface MyStudiesRequests {

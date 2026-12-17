@@ -5,8 +5,9 @@
 - Cancellation: the student leaves; the Student is no longer active, and returning means applying again.
 
 Either way the student comes off this year's class lists (their Course Enrollments for the year are removed; the
-Teaching screen shows the lists as out of date) and the registration stays on record. What is owed or refunded is
-Finance's to decide; the request's dates are on the student's record for them.
+Teaching screen shows the lists as out of date) and the registration stays on record. The university's refund
+schedule (educore.finance.refunds) credits the share of the year's fees refunded for the last day attended; paying
+back a credit balance is Finance's (a fee refund).
 
 - Campus transfer: the same programme at another campus, from an academic year the student has not registered for
   yet. Once approved the student belongs to the new campus (its Registry and Finance), and registers there from that
@@ -15,7 +16,7 @@ Finance's to decide; the request's dates are on the student's record for them.
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, now_datetime, nowdate
+from frappe.utils import flt, getdate, now_datetime, nowdate
 
 from educore.access import approvals
 from educore.academics import notify
@@ -45,6 +46,12 @@ def _serialise(doc) -> dict:
 		"submitted_on": str(doc.submitted_on) if doc.submitted_on else None,
 		"reviewed_on": str(doc.reviewed_on) if doc.reviewed_on else None,
 		"review_note": doc.review_note,
+		# what the refund schedule credited when it was approved (educore.finance.refunds)
+		"refunded": -flt(
+			sum(frappe.get_all("Sales Invoice", filters={"educore_studies_request": doc.name, "docstatus": 1}, pluck="grand_total"))
+		)
+		if doc.status == APPROVED
+		else None,
 	}
 
 
@@ -222,8 +229,14 @@ def _apply(doc):
 	else:
 		values.update({"enabled": 0, "educore_left_reason": _("Studies cancelled ({0})").format(doc.name)})
 	frappe.db.set_value("Student", doc.student, values)
+	from educore.finance import refunds
+
+	notes = refunds.withdraw(doc)
+	refunded = -flt(sum(frappe.get_all("Sales Invoice", filters={"name": ("in", notes or [""])}, pluck="grand_total")), 2)
 	frappe.get_doc("Student", doc.student).add_comment(
-		"Info", _("{0} approved: last day attending {1}. {2}").format(doc.request_type, frappe.utils.formatdate(doc.last_day), doc.reason)
+		"Info",
+		_("{0} approved: last day attending {1}. {2}").format(doc.request_type, frappe.utils.formatdate(doc.last_day), doc.reason)
+		+ (" " + _("Refunded by credit note: {0} ({1}).").format(frappe.utils.fmt_money(refunded), ", ".join(notes)) if notes else ""),
 	)
 
 
