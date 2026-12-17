@@ -35,9 +35,11 @@ PLAN, MODERATION, MARKS, RESULTS = "assessment_plan", "moderation", "marks", "re
 def _readers() -> tuple[str, ...]:
 	return (*READ_ROLES, *approvals.holders_of(PLAN, MODERATION, MARKS, RESULTS))
 RULE_FIELDS = (
-	"ca_weight", "exam_admission_ca", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share", "grading_scale",
-	"students_see_scores",
+	"ca_weight", "exam_admission_ca", "exam_subminimum", "rounding", "min_attendance", "attendance_bars_exam", "pass_mark", "supplementary_from",
+	"supplementary_cap", "supplementary_after_special", "remark_days", "probation_share", "grading_scale", "students_see_scores",
 )
+#: rules that are a share of 100
+PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share")
 
 
 def _has(roles) -> bool:
@@ -49,9 +51,15 @@ def _require(roles, message=None):
 		frappe.throw(message or _("Not permitted"), frappe.PermissionError)
 
 
-def _rules() -> dict:
+def _rules(doc=None) -> dict:
+	"""The university's rules, with the module's own scheme where its sheet has one"""
 	s = results.settings()
-	return {**{f: s.get(f) for f in RULE_FIELDS}, "bands": [{"grade": g, "from": t} for g, t in results.grade_bands()]}
+	rules = results.rules_for(doc)
+	return {
+		**{f: results.rule(rules, f) if f in results.DEFAULTS else s.get(f) for f in RULE_FIELDS},
+		"own_scheme": bool(doc and doc.get("own_scheme")),
+		"bands": [{"grade": g, "from": t} for g, t in results.grade_bands()],
+	}
 
 
 def _teaches(group: str) -> bool:
@@ -75,10 +83,74 @@ def _in_scope(group: str) -> bool:
 	return not campus or campus in campuses()
 
 
+def _class_list(group: str) -> dict[str, str]:
+	"""The class's students now (student: name)"""
+	return {
+		s.student: s.student_name
+		for s in frappe.get_all("Student Group Student", filters={"parent": group, "active": 1}, fields=["student", "student_name"], order_by="idx asc")
+	}
+
+
+def _has_marks(doc, entry) -> bool:
+	return any(results.mark(entry.get(f)) is not None for f in ("ca_mark", "exam_mark")) or bool(entry.absent) or any(
+		s.student == entry.student for s in doc.get("scores") or []
+	)
+
+
+def _sync(doc) -> bool:
+	"""While the marks are with the lecturer, the sheet follows the class list: a student who joins is added, one
+	who leaves is taken off (or, with marks already entered, kept apart as having left until the marks are
+	submitted, so that nothing entered is lost if they come back). Returns whether anything changed."""
+	if doc.status != "Draft":
+		return False
+	students = _class_list(doc.student_group)
+	changed = False
+	keep = []
+	for entry in doc.entries:
+		if entry.student in students:
+			if entry.get("withdrawn"):
+				entry.withdrawn, changed = 0, True
+			keep.append(entry)
+		elif _has_marks(doc, entry):
+			if not entry.get("withdrawn"):
+				entry.withdrawn, entry.admission, entry.admission_reason, changed = 1, None, None, True
+			keep.append(entry)
+		else:
+			changed = True
+	on_sheet = {e.student for e in keep}
+	for student, name in students.items():
+		if student not in on_sheet:
+			keep.append(doc.append("entries", {"student": student, "student_name": name}))
+			changed = True
+	if changed:
+		doc.set("entries", keep)
+		for i, entry in enumerate(doc.entries, 1):
+			entry.idx = i
+		doc.set("scores", [s for s in doc.get("scores") or [] if s.student in on_sheet])
+		gradebook.apply(doc)
+		results.work_out_sheet(doc)
+	return changed
+
+
+def _class_changes(doc) -> dict | None:
+	"""After the marks have left the lecturer: students who joined or left the class since (the department returns
+	the sheet to bring it in step)"""
+	if not doc or doc.status in ("Draft", "Published"):
+		return None
+	students = _class_list(doc.student_group)
+	on_sheet = {e.student: e.student_name for e in doc.entries}
+	joined = [name for s, name in students.items() if s not in on_sheet]
+	left = [name for s, name in on_sheet.items() if s not in students]
+	return {"joined": joined, "left": left} if joined or left else None
+
+
 def _sheet(group: str, create: bool = False):
 	name = frappe.db.get_value("Mark Sheet", {"student_group": group})
 	if name:
-		return frappe.get_doc("Mark Sheet", name)
+		doc = frappe.get_doc("Mark Sheet", name)
+		if _sync(doc):
+			doc.save(ignore_permissions=True)
+		return doc
 	if not create:
 		return None
 	g = frappe.get_doc("Student Group", group)
@@ -90,9 +162,10 @@ def _sheet(group: str, create: bool = False):
 			"campus": g.get("campus"),
 			"academic_year": g.academic_year,
 			"status": "Draft",
-			"entries": [{"student": s.student, "student_name": s.student_name} for s in g.students if s.active],
+			"entries": [{"student": s, "student_name": n} for s, n in _class_list(group).items()],
 		}
 	)
+	results.keep_scheme(doc)
 	doc.insert(ignore_permissions=True)
 	return doc
 
@@ -110,7 +183,31 @@ def _examiners(g) -> list[str]:
 	]
 
 
+def _entry(e, rules) -> dict:
+	sitting = results.second_sitting(e, rules)
+	return {
+		**{f: e.get(f) for f in ("student", "student_name", "absent", "grade", "result", "moderation_note", "first_result", "admission", "admission_reason")},
+		# a student who has left the class: kept apart (no result) until the marks are submitted
+		"withdrawn": bool(e.get("withdrawn")),
+		# marks as numbers, empty when not entered; the final mark only once there is a result
+		"ca_mark": results.mark(e.ca_mark),
+		"exam_mark": results.mark(e.exam_mark),
+		# the mark of the second examination: the one written now, else the last one written
+		"supp_exam_mark": results.sitting_mark(e, sitting),
+		"special_exam_mark": results.mark(e.get("special_exam_mark")),
+		"final_mark": e.final_mark if e.result and e.final_mark is not None and e.result not in (results.NOT_ADMITTED, results.ABSENT) else None,
+		"first_final_mark": e.first_final_mark if e.first_result else None,
+		"writes_supplementary": bool(sitting),
+		# "Supplementary" or "Special": the examination this student writes at the supplementary sitting
+		"sitting": sitting,
+		# the second examination is still to be written or published
+		"sitting_open": bool(results.current_sitting(e, rules)),
+		"special_reason": e.special_reason,
+	}
+
+
 def _out(doc, group: str) -> dict:
+	rules = results.rules_for(doc)
 	g = frappe.db.get_value("Student Group", group, ["course", "campus", "academic_year"], as_dict=True)
 	code = frappe.db.get_value("Course", g.course, "educore_course_code")
 	return {
@@ -122,24 +219,13 @@ def _out(doc, group: str) -> dict:
 		"lecturers": frappe.get_all("Student Group Instructor", filters={"parent": group}, pluck="instructor_name"),
 		"status": doc.status if doc else "Not started",
 		"return_note": doc.return_note if doc else None,
-		"entries": [
-			{
-				**{f: e.get(f) for f in ("student", "student_name", "absent", "grade", "result", "moderation_note", "first_result")},
-				# marks as numbers, empty when not entered; the final mark only once there is a result
-				"ca_mark": results.mark(e.ca_mark),
-				"exam_mark": results.mark(e.exam_mark),
-				"supp_exam_mark": results.mark(e.supp_exam_mark),
-				"final_mark": e.final_mark if e.result and e.final_mark is not None and e.result not in (results.NOT_ADMITTED, results.ABSENT) else None,
-				"first_final_mark": e.first_final_mark if e.first_result else None,
-				"writes_supplementary": bool(results.second_sitting(e)),
-				# "Supplementary" or "Special": the examination this student writes at the supplementary sitting
-				"sitting": results.second_sitting(e),
-				"special_reason": e.special_reason,
-			}
-			for e in (doc.entries if doc else [])
-		],
-		# the supplementary sitting, once the results are published and someone has a supplementary result
-		"supp_status": (doc.supp_status or ("Open" if any(results.second_sitting(e) for e in doc.entries) and doc.status == "Published" else None)) if doc else None,
+		"entries": [_entry(e, rules) for e in (doc.entries if doc else [])],
+		# the supplementary sitting, once the results are published and someone writes a second examination
+		"supp_status": (doc.supp_status or ("Open" if any(results.current_sitting(e, rules) for e in doc.entries) and doc.status == "Published" else None)) if doc else None,
+		# the CA closed before the examination, and with it who may write it
+		"ca_closed": bool(doc and doc.get("ca_closed")),
+		"ca_closed_on": str(doc.ca_closed_on) if doc and doc.get("ca_closed_on") else None,
+		"class_changes": _class_changes(doc),
 		"supp_board_reference": doc.supp_board_reference if doc else None,
 		"summary": results.summary(doc) if doc else None,
 		# the external examiner's review of the moderated marks, for the board (educore.api.v1.external_examiners)
@@ -147,7 +233,7 @@ def _out(doc, group: str) -> dict:
 		"examiners": _examiners(g),
 		"trail": {f: (str(doc.get(f)) if doc and doc.get(f) else None) for f in (
 			"submitted_by", "submitted_on", "moderated_by", "moderated_on", "approved_by", "approved_on", "board_reference", "published_on")},
-		"rules": _rules(),
+		"rules": _rules(doc),
 		# the lecturer's assessments and scores, from which the CA is worked out (educore.academics.gradebook)
 		**(
 			gradebook.out(doc)
@@ -183,12 +269,13 @@ def save_marks(group: str, entries: list | str) -> dict:
 def _apply(doc, entries, note: str | None = None):
 	given = {e.get("student"): e for e in (frappe.parse_json(entries) or [])}
 	for entry in doc.entries:
-		if entry.student not in given:
+		if entry.student not in given or entry.get("withdrawn"):
 			continue
 		e = given[entry.student]
 		before = (entry.ca_mark, entry.exam_mark, entry.absent)
-		# with a gradebook the CA comes from its scores; the department may still adjust it when moderating
-		if note or not gradebook.uses_gradebook(doc):
+		# with a gradebook the CA comes from its scores, and once the CA is closed it stays; the department may
+		# still adjust it when moderating
+		if note or not (gradebook.uses_gradebook(doc) or doc.get("ca_closed")):
 			entry.ca_mark = results.store(e.get("ca_mark"))
 		entry.exam_mark = results.store(e.get("exam_mark"))
 		entry.absent = 1 if e.get("absent") else 0
@@ -205,6 +292,8 @@ def save_gradebook(group: str, assessments: list | str, scores: dict | str | Non
 	doc = _sheet(group, create=True)
 	if doc.status != "Draft":
 		frappe.throw(_("The marks are submitted; the department returns them if they need changing"))
+	if doc.get("ca_closed"):
+		frappe.throw(_("The CA is closed; the department reopens it if a score needs changing"))
 	gradebook.save(doc, frappe.parse_json(assessments) or [], frappe.parse_json(scores) or {})
 	doc.save(ignore_permissions=True)
 	return {**_out(doc, group), "can_edit": True}
@@ -261,14 +350,55 @@ def submit(group: str) -> dict:
 		frappe.throw(_("Nothing to submit"))
 	if gradebook.uses_gradebook(doc) and doc.plan_status != gradebook.APPROVED:
 		frappe.throw(_("The assessment plan is not approved yet"))
+	# the CA closes with the marks if the lecturer did not close it before the examination
+	if not doc.get("ca_closed") and not results.ca_only(results.rules_for(doc)):
+		results.close_ca(doc)
 	results.work_out_sheet(doc)
-	missing = [e.student_name or e.student for e in doc.entries if not e.result]
+	missing = [e.student_name or e.student for e in results.active(doc) if not e.result]
 	if missing:
 		frappe.throw(_("Marks still missing for: {0}").format(", ".join(missing)))
+	# students who left the class leave the sheet with the submission (the sheet's history keeps their marks)
+	left = {e.student for e in doc.entries if e.get("withdrawn")}
+	if left:
+		doc.set("entries", [e for e in doc.entries if e.student not in left])
+		doc.set("scores", [s for s in doc.get("scores") or [] if s.student not in left])
 	doc.update({"status": "Submitted", "submitted_by": frappe.session.user, "submitted_on": now_datetime(), "return_note": None})
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Marks submitted"))
 	return {**_out(doc, group), "can_edit": False}
+
+
+@frappe.whitelist(methods=["POST"])
+def close_ca(group: str) -> dict:
+	"""The lecturer closes the CA before the examination: who may write it is decided now, and the students see it"""
+	doc = _lecturer_draft(group)
+	if doc.get("ca_closed"):
+		frappe.throw(_("The CA is already closed"))
+	if gradebook.uses_gradebook(doc) and doc.plan_status != gradebook.APPROVED:
+		frappe.throw(_("The assessment plan is not approved yet"))
+	results.close_ca(doc)
+	doc.save(ignore_permissions=True)
+	barred = [e for e in results.active(doc) if e.admission == results.NOT_ADMITTED]
+	doc.add_comment("Workflow", _("CA closed: {0} of {1} students admitted to the examination").format(len(results.active(doc)) - len(barred), len(results.active(doc))))
+	for entry in barred:
+		notify.send(entry.student, "exam_not_admitted", doc, courses=doc.course, reason=entry.admission_reason)
+	return {**_out(doc, group), "can_edit": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def reopen_ca(group: str, note: str) -> dict:
+	"""The department reopens a closed CA (a score to correct), with the reason; admission is decided again"""
+	if not (note or "").strip():
+		frappe.throw(_("Say why the CA is reopened"))
+	doc = _staff_sheet(group, approvals.holders(MODERATION), "Draft")
+	_not_own(group)
+	if not doc.get("ca_closed"):
+		frappe.throw(_("The CA is not closed"))
+	results.reopen_ca(doc)
+	doc.save(ignore_permissions=True)
+	doc.add_comment("Workflow", _("CA reopened: {0}").format(note.strip()))
+	notifications.to_lecturers(group, _("CA reopened: {0}").format(group), [_("{0} has reopened the CA for {1}: {2}").format(frappe.utils.get_fullname(frappe.session.user), group, note.strip())], doc, page="gradebook")
+	return sheet(group)
 
 
 # --- the supplementary sitting (lecturer, then the examinations officer) -----------------------------
@@ -280,7 +410,7 @@ def _supp_sheet(group: str):
 	doc = _sheet(group)
 	if not doc or doc.status != "Published" or doc.supp_status not in (None, "", "Open"):
 		frappe.throw(_("The supplementary marks are not open for this class"))
-	if not any(results.second_sitting(e) for e in doc.entries):
+	if not any(results.current_sitting(e) for e in doc.entries):
 		frappe.throw(_("No student in this class writes a supplementary or special examination"))
 	return doc
 
@@ -291,11 +421,13 @@ def save_supplementary(group: str, entries: list | str) -> dict:
 	doc = _supp_sheet(group)
 	given = {e.get("student"): e.get("supp_exam_mark") for e in (frappe.parse_json(entries) or [])}
 	for entry in doc.entries:
-		if entry.student in given and results.second_sitting(entry):
+		sitting = results.current_sitting(entry)
+		if entry.student in given and sitting:
 			value = results.mark(given[entry.student])
 			if value is not None and not 0 <= value <= 100:
 				frappe.throw(_("{0}: the supplementary mark must be between 0 and 100").format(entry.student_name))
-			entry.supp_exam_mark = results.store(value)
+			# the special or the supplementary examination, whichever the student writes now
+			results.set_sitting_mark(entry, sitting, value)
 	doc.supp_status = "Open"
 	doc.save(ignore_permissions=True)
 	return {**_out(doc, group), "can_edit": False}
@@ -304,7 +436,7 @@ def save_supplementary(group: str, entries: list | str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def submit_supplementary(group: str) -> dict:
 	doc = _supp_sheet(group)
-	missing = [e.student_name for e in doc.entries if results.second_sitting(e) and results.mark(e.supp_exam_mark) is None]
+	missing = [e.student_name for e in doc.entries if results.current_sitting(e) and results.sitting_mark(e, results.current_sitting(e)) is None]
 	if missing:
 		frappe.throw(_("Supplementary marks still missing for: {0}").format(", ".join(missing)))
 	doc.update({"supp_status": "Submitted", "supp_submitted_on": now_datetime()})
@@ -324,20 +456,17 @@ def publish_supplementary(group: str, board_reference: str) -> dict:
 		frappe.throw(_("No supplementary marks are waiting to be published"))
 	if not (board_reference or "").strip():
 		frappe.throw(_("Give the examination board meeting that approved the results"))
-	rules_, bands = results.settings(), results.grade_bands()
-	for entry in doc.entries:
-		sitting = results.second_sitting(entry)
-		if sitting == "Special":
-			results.work_out_special(entry, rules_, bands)
-		elif sitting == "Supplementary":
-			results.work_out_supplementary(entry, rules_, bands)
-	doc.update({"supp_status": "Published", "supp_board_reference": board_reference.strip(), "supp_published_on": now_datetime()})
+	rules_, bands = results.rules_for(doc), results.grade_bands()
+	published = [entry for entry in doc.entries if results.publish_sitting(entry, rules_, bands)]
+	# a special examination in the supplementary band earns a supplementary (where the university allows it): the
+	# sitting opens again for those students
+	again = any(results.current_sitting(e, rules_) for e in doc.entries)
+	doc.update({"supp_status": "Open" if again else "Published", "supp_board_reference": board_reference.strip(), "supp_published_on": now_datetime()})
 	doc.save(ignore_permissions=True)
 	doc.add_comment("Workflow", _("Supplementary results published: {0}").format(board_reference.strip()))
 	results.update_standing([e.student for e in doc.entries], doc.academic_year)
-	for entry in doc.entries:
-		if results.second_sitting(entry):
-			notify.send(entry.student, "supplementary_published", doc, courses=doc.course)
+	for entry in published:
+		notify.send(entry.student, "supplementary_published", doc, courses=doc.course)
 	return sheet(group)
 
 
@@ -441,6 +570,8 @@ def sheet(group: str) -> dict:
 		"can_publish": approvals.can(RESULTS) and status == "Approved",
 		"can_publish_supp": approvals.can(RESULTS) and status == "Published" and bool(doc and doc.supp_status == "Submitted"),
 		"can_grant_special": _has(EXAM_ROLES) and status == "Published" and bool(doc) and doc.supp_status not in ("Submitted", "Published"),
+		# a closed CA reopened by the department, while the marks are with the lecturer
+		"can_reopen_ca": approvals.can(MODERATION) and status == "Draft" and bool(doc and doc.get("ca_closed")) and not teaching,
 	}
 
 
@@ -603,15 +734,75 @@ def save_rules(data: dict | str) -> dict:
 	for field in RULE_FIELDS:
 		if field in data:
 			s.set(field, data[field])
-	for field in ("ca_weight", "exam_admission_ca", "min_attendance", "pass_mark", "supplementary_from", "probation_share"):
+	for field in PERCENT_FIELDS:
 		if not 0 <= flt(s.get(field)) <= 100:
 			frappe.throw(_("{0} must be between 0 and 100").format(s.meta.get_label(field)))
 	if flt(s.supplementary_from) > flt(s.pass_mark):
 		frappe.throw(_("The supplementary band starts below the pass mark"))
+	if s.rounding and s.rounding not in results.ROUNDING:
+		frappe.throw(_("Choose how final marks are rounded"))
+	if frappe.utils.cint(s.remark_days) < 0:
+		frappe.throw(_("The days to ask for a re-mark cannot be negative"))
 	if s.grading_scale and not frappe.db.exists("Grading Scale", {"name": s.grading_scale, "docstatus": 1}):
 		frappe.throw(_("Choose a grading scale"))
 	s.save(ignore_permissions=True)
 	return rules()
+
+
+# --- a module's own assessment scheme (the faculty) ---------------------------------------------------
+
+#: who sets a module's own CA weight, admission CA and sub-minimum: the faculty's dean, and the Registrar
+SCHEME_ROLES = ("Dean", "Registrar")
+
+
+@frappe.whitelist(methods=["GET"])
+def course_schemes() -> dict:
+	"""The modules in this person's scope, each with its own scheme if it has one (the rest follow the university's)"""
+	_require(_readers())
+	courses = _courses()
+	own = {
+		c.name: c
+		for c in frappe.get_all(
+			"Course",
+			filters={"name": ("in", list(courses) or [""]), "educore_own_scheme": 1},
+			fields=["name", "educore_ca_weight as ca_weight", "educore_exam_admission_ca as exam_admission_ca", "educore_exam_subminimum as exam_subminimum"],
+		)
+	}
+	return {
+		"courses": [
+			{"course": name, "course_name": c.course_name, "code": c.code, "own": name in own, **({f: own[name][f] for f in results.SCHEME_FIELDS} if name in own else {})}
+			for name, c in sorted(courses.items(), key=lambda kv: kv[1].code or kv[0])
+		],
+		"can_edit": _has(SCHEME_ROLES),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_course_scheme(course: str, own: bool | int | str, ca_weight=None, exam_admission_ca=None, exam_subminimum=None) -> dict:
+	"""A module's own scheme, or back to the university's; a mark sheet takes it while its marks are with the lecturer"""
+	_require(SCHEME_ROLES, _("A module's assessment scheme is set by its faculty's dean or the Registrar"))
+	if course not in _courses():
+		frappe.throw(_("This module is not in your faculty"), frappe.PermissionError)
+	own = frappe.utils.cint(own) if not isinstance(own, str) else own.lower() in ("1", "true", "yes")
+	values = {"educore_own_scheme": 1 if own else 0}
+	for field, value in (("ca_weight", ca_weight), ("exam_admission_ca", exam_admission_ca), ("exam_subminimum", exam_subminimum)):
+		number = flt(value) if own else None
+		if own and not 0 <= number <= 100:
+			frappe.throw(_("{0} must be between 0 and 100").format(frappe.get_meta("Mark Sheet").get_label(field)))
+		values[f"educore_{field}"] = number
+	frappe.db.set_value("Course", course, values)
+	frappe.get_doc("Course", course).add_comment(
+		"Info", _("Assessment scheme: {0}").format(
+			_("CA {0}%, admission CA {1}, examination sub-minimum {2}").format(*(f"{flt(values[f'educore_{f}']):g}" for f in results.SCHEME_FIELDS))
+			if own else _("the university's")
+		)
+	)
+	# the classes whose marks are still with the lecturer take it now
+	for name in frappe.get_all("Mark Sheet", filters={"course": course, "status": "Draft"}, pluck="name"):
+		doc = frappe.get_doc("Mark Sheet", name)
+		results.work_out_sheet(doc)
+		doc.save(ignore_permissions=True)
+	return course_schemes()
 
 
 # --- the student --------------------------------------------------------------------------------------

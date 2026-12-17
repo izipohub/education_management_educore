@@ -7,13 +7,17 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import { computed, onMounted, ref, watch } from "vue";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
+import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
+import StatusTag from "@/core/ui/StatusTag.vue";
+import { type Amendment, waitingAmendments } from "./amendments";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import { type SheetRow, type SheetsPage, listSheets } from "./api";
 
 /**
  * The department's approvals in one queue: lecturers' assessment plans to approve and marks to moderate. A row opens
  * the module's mark sheet, where the plan is approved or returned and the marks moderated (Back returns here).
+ * Changes to published results waiting for the department's recommendation or the board's approval come first.
  */
 type Kind = "all" | "plans" | "marks";
 const page = ref<SheetsPage | null>(null);
@@ -35,7 +39,15 @@ async function load() {
     loading.value = false;
   }
 }
-onMounted(load);
+const amendments = ref<Amendment[]>([]);
+onMounted(async () => {
+  void load();
+  try {
+    amendments.value = await waitingAmendments();
+  } catch {
+    amendments.value = [];
+  }
+});
 watch(year, (y, before) => {
   if (before !== undefined && y !== page.value?.academic_year) void load();
 });
@@ -74,6 +86,22 @@ const columns: Column[] = [
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
 
+    <EcPanel v-if="amendments.length" title="Changes to published results" flush>
+      <table class="ec-table">
+        <tbody>
+          <tr v-for="a in amendments" :key="a.name">
+            <td>
+              <RouterLink :to="{ name: 'mark-sheet', params: { group: String(a.group) }, query: { from: 'approvals' } }" class="link">{{ a.course }}</RouterLink>
+              <div class="sub">{{ a.student_name }} · {{ a.kind }}</div>
+            </td>
+            <td>{{ a.old_final_mark ?? "" }} {{ a.old_result ?? "" }} to {{ a.new_final_mark ?? "" }} {{ a.new_result ?? "" }}</td>
+            <td>{{ a.can_decide ? "Record the board's decision" : "Recommend or reject" }}</td>
+            <td><StatusTag kind="amendment" :value="a.status" /></td>
+          </tr>
+        </tbody>
+      </table>
+    </EcPanel>
+
     <DataTable
       :columns="columns"
       :rows="rows"
@@ -105,6 +133,11 @@ const columns: Column[] = [
 .list-page {
   display: grid;
   gap: 1rem;
+}
+
+.link {
+  color: var(--ec-accent);
+  text-decoration: none;
 }
 
 .year {

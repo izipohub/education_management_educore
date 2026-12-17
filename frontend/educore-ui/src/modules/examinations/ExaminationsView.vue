@@ -18,7 +18,8 @@ import ExamTimetableTab from "./ExamTimetableTab.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import SettingRow from "@/core/ui/SettingRow.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type Rules, type SheetRow, type SheetStatus, type SheetsPage, getRules, listSheets, publish, saveRules } from "./api";
+import ModuleSchemes from "./ModuleSchemes.vue";
+import { type Rules, type SheetRow, type SheetStatus, type SheetsPage, ROUNDING, type Rounding, getRules, listSheets, publish, saveRules } from "./api";
 
 /**
  * Examinations: every class of the year with where its marks stand (with the lecturer, to moderate, to approve,
@@ -132,7 +133,22 @@ async function publishAll() {
 
 // the rules (Registrar)
 const rules = ref<(Rules & { grading_scales: string[]; can_edit: boolean }) | null>(null);
-const form = reactive({ ca_weight: 50, exam_admission_ca: 40, min_attendance: 0, pass_mark: 50, supplementary_from: 45, supplementary_cap: 50, probation_share: 50, grading_scale: "" as string | null, students_see_scores: 1 as 0 | 1 });
+const form = reactive({
+  ca_weight: 50,
+  exam_admission_ca: 40,
+  exam_subminimum: 0,
+  rounding: "Half up" as Rounding,
+  min_attendance: 0,
+  attendance_bars_exam: 0 as 0 | 1,
+  pass_mark: 50,
+  supplementary_from: 45,
+  supplementary_cap: 50,
+  supplementary_after_special: 1 as 0 | 1,
+  remark_days: 10,
+  probation_share: 50,
+  grading_scale: "" as string | null,
+  students_see_scores: 1 as 0 | 1,
+});
 watch(
   tab,
   async (t) => {
@@ -181,8 +197,22 @@ async function saveTheRules() {
           <SettingRow label="Continuous assessment for examination admission" for="adm">
             <InputNumber v-model="form.exam_admission_ca" input-id="adm" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
+          <SettingRow label="Examination sub-minimum" help="The examination mark needed to pass, whatever the CA. 0: none" for="submin">
+            <InputNumber v-model="form.exam_subminimum" input-id="submin" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="Rounding of the final mark" help="Half up: 49.5 is 50" for="rounding">
+            <Select v-model="form.rounding" input-id="rounding" :options="ROUNDING" option-label="label" option-value="value" :disabled="!rules.can_edit" fluid />
+          </SettingRow>
           <SettingRow label="Minimum class attendance" help="Students below it are flagged. 0: none" for="att">
             <InputNumber v-model="form.min_attendance" input-id="att" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="Attendance below the minimum bars the examination" help="Decided when the lecturer closes the CA" for="att-bars">
+            <ToggleSwitch
+              :model-value="Boolean(form.attendance_bars_exam)"
+              input-id="att-bars"
+              :disabled="!rules.can_edit || !form.min_attendance"
+              @update:model-value="(v: boolean) => (form.attendance_bars_exam = v ? 1 : 0)"
+            />
           </SettingRow>
           <SettingRow label="Pass mark" for="pass">
             <InputNumber v-model="form.pass_mark" input-id="pass" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
@@ -192,6 +222,17 @@ async function saveTheRules() {
           </SettingRow>
           <SettingRow label="Highest mark after a supplementary" for="supp-cap">
             <InputNumber v-model="form.supplementary_cap" input-id="supp-cap" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="A special examination in the supplementary band earns a supplementary" for="after-special">
+            <ToggleSwitch
+              :model-value="Boolean(form.supplementary_after_special)"
+              input-id="after-special"
+              :disabled="!rules.can_edit"
+              @update:model-value="(v: boolean) => (form.supplementary_after_special = v ? 1 : 0)"
+            />
+          </SettingRow>
+          <SettingRow label="Days to ask for a re-mark or appeal" help="After the results are published. 0: no limit" for="remark">
+            <InputNumber v-model="form.remark_days" input-id="remark" :min="0" :max="365" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
           <SettingRow label="Students see their assessment scores as marked" help="Off: once the results are published" for="see-scores">
             <ToggleSwitch
@@ -213,6 +254,7 @@ async function saveTheRules() {
             <InputNumber v-model="form.probation_share" input-id="prob" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
         </EcPanel>
+        <ModuleSchemes :rules="rules" />
         <div v-if="rules.can_edit && rulesChanged" class="save-bar">
           <span class="ec-muted">Unsaved changes</span>
           <EcButton label="Undo" variant="ghost" @click="Object.assign(form, rules)" />

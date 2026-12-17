@@ -44,7 +44,7 @@ class TestExaminations(IntegrationTestCase):
 	def test_the_final_mark_grade_and_result_follow_the_rules(self):
 		rules = frappe._dict(ca_weight=50, exam_admission_ca=40, pass_mark=50, supplementary_from=45)
 		bands = [("A+", 80), ("A", 70), ("B", 60), ("C", 50), ("D", 40), ("E", 0)]
-		cases = [((70, 60), (65, "B", "Pass")), ((50, 44), (47, "D", "Supplementary")), ((45, 20), (32, "E", "Fail")), ((30, 90), (None, None, "Not admitted"))]
+		cases = [((70, 60), (65, "B", "Pass")), ((50, 44), (47, "D", "Supplementary")), ((45, 20), (33, "E", "Fail")), ((30, 90), (None, None, "Not admitted"))]
 		for (ca, exam), (final, grade, result) in cases:
 			e = frappe._dict(ca_mark=ca, exam_mark=exam, absent=0)
 			results.work_out(e, rules, bands)

@@ -262,13 +262,63 @@
    "fieldtype": "Table",
    "label": "Scores",
    "options": "Mark Sheet Score"
+  },
+  {
+   "fieldname": "ca_closed",
+   "fieldtype": "Check",
+   "label": "CA Closed",
+   "read_only": 1,
+   "default": "0",
+   "description": "Closed before the examination: admission is decided and the CA stays as it is."
+  },
+  {
+   "fieldname": "ca_closed_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "CA Closed By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ca_closed_on",
+   "fieldtype": "Datetime",
+   "label": "CA Closed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "own_scheme",
+   "fieldtype": "Check",
+   "label": "Module's Own Scheme",
+   "read_only": 1,
+   "default": "0",
+   "description": "The module's own CA weight, admission CA and sub-minimum (Course), kept from when the marks left the lecturer."
+  },
+  {
+   "fieldname": "ca_weight",
+   "fieldtype": "Percent",
+   "label": "CA Weight",
+   "read_only": 1,
+   "depends_on": "own_scheme"
+  },
+  {
+   "fieldname": "exam_admission_ca",
+   "fieldtype": "Percent",
+   "label": "Admission CA",
+   "read_only": 1,
+   "depends_on": "own_scheme"
+  },
+  {
+   "fieldname": "exam_subminimum",
+   "fieldtype": "Percent",
+   "label": "Examination Sub-minimum",
+   "read_only": 1,
+   "depends_on": "own_scheme"
   }
  ],
  "actions": [],
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-12-16 18:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -285,6 +335,13 @@
   "column_1",
   "status",
   "return_note",
+  "ca_closed",
+  "ca_closed_by",
+  "ca_closed_on",
+  "own_scheme",
+  "ca_weight",
+  "exam_admission_ca",
+  "exam_subminimum",
   "entries_section",
   "entries",
   "trail_section",
