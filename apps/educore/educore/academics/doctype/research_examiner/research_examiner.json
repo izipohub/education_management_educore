@@ -1,0 +1,68 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "An examiner of a thesis or dissertation, appointed by the board.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "examiner_name",
+  "institution",
+  "external",
+  "email",
+  "report_on",
+  "recommendation"
+ ],
+ "fields": [
+  {
+   "fieldname": "examiner_name",
+   "fieldtype": "Data",
+   "label": "Examiner",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "institution",
+   "fieldtype": "Data",
+   "label": "Institution",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "external",
+   "fieldtype": "Check",
+   "label": "From Outside the University",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "report_on",
+   "fieldtype": "Date",
+   "label": "Report Received",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "recommendation",
+   "fieldtype": "Select",
+   "label": "Recommendation",
+   "options": "\nAccepted as it stands\nMinor corrections\nMajor corrections\nRevise and resubmit\nNot passed",
+   "in_list_view": 1
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Research Examiner",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

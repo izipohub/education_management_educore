@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "A supervisor's report on a candidate's progress for a period.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "period_end",
+  "rating",
+  "note",
+  "reported_by",
+  "reported_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "period_end",
+   "fieldtype": "Date",
+   "label": "Period Ending",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "rating",
+   "fieldtype": "Select",
+   "label": "Progress",
+   "options": "Satisfactory\nSome concerns\nUnsatisfactory",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Report",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reported_by",
+   "fieldtype": "Link",
+   "label": "Reported By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reported_on",
+   "fieldtype": "Datetime",
+   "label": "Reported On",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Research Progress Report",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

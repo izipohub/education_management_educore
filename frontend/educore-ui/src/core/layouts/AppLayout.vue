@@ -46,6 +46,7 @@ import {
   ListChecks,
   ListTree,
   MessagesSquare,
+  Microscope,
   NotebookPen,
   PenLine,
   ScrollText,
@@ -84,6 +85,7 @@ import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
+import { RESEARCH_ROLES } from "@/modules/records/research";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { CARD_ROLES } from "@/core/documents";
@@ -175,6 +177,7 @@ const NAV: NavItem[] = [
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Postgraduate research", icon: Microscope, to: "/research", roles: RESEARCH_ROLES, approvals: ["research_board"], section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },
