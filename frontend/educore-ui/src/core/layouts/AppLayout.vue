@@ -3,11 +3,14 @@ import { RULE_ROLES } from "@/modules/institution/rules";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
 import { CLAIM_ROLES } from "@/modules/claims/api";
+import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import {
   Award,
   BadgeCheck,
   Banknote,
   Coins,
+  Receipt,
+  Scale,
   BedDouble,
   BookMarked,
   FileSpreadsheet,
@@ -205,6 +208,8 @@ const NAV: NavItem[] = [
   { label: "Student payments", icon: Landmark, to: "/student-payments", roles: PAYMENT_ROLES, section: "Finance" },
   { label: "Sponsors", icon: HandCoins, to: "/sponsors", roles: SPONSOR_ROLES, section: "Finance" },
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
+  { label: "Fees counter", icon: Receipt, to: "/counter", roles: COUNTER_ROLES, approvals: ["cash_up"], section: "Finance" },
+  { label: "Fee corrections", icon: Scale, to: "/fee-corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"], section: "Finance" },
   { label: "Bursaries", icon: Award, to: "/bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"], section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },

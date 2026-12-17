@@ -337,7 +337,10 @@ def blockers(student: str, offering: str, period) -> list[str]:
 	for hold in active_holds(student):
 		found.append(_("{0} hold: {1}. {2}").format(_(hold.office), hold.reason, contact(hold.office)))
 
-	owed = outstanding(student, period.academic_year)
+	from educore.finance.corrections import covered
+
+	# a payment arrangement the student keeps to covers part of what is owed (educore.finance.corrections)
+	owed = max(0.0, flt(outstanding(student, period.academic_year) - covered(student), 2))
 	allowed = flt(settings().max_outstanding)
 	if owed > allowed:
 		found.append(_("Outstanding fees: {0}").format(_nad(owed)))

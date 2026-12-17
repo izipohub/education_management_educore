@@ -826,3 +826,140 @@ class TestClaims(IntegrationTestCase):
 		self.assertIn(name, [c["name"] for c in self.claims.queue()["pay"]])
 		self.claims.mark_paid(name, "EFT 20261217-01")
 		self.assertEqual(frappe.db.get_value("Staff Claim", name, "status"), "Paid")
+
+
+CASHIER = "cashier.whk" + D
+FEES_OFFICER = "student-fees-officer.whk" + D
+FINANCE_OFFICER = "finance-officer" + D
+
+
+class TestFeesOffice(IntegrationTestCase):
+	"""8. The fees counter, the cashier's cash-up, and the fees office's corrections approved by Finance"""
+
+	def setUp(self):
+		from educore.finance import charges, clearance, corrections, counter
+
+		self.counter, self.corrections, self.charges, self.clearance = counter, corrections, charges, clearance
+		frappe.set_user("Administrator")
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.student2 = frappe.db.get_value("Student", {"user": STUDENT2}, "name")
+		if not (self.student and self.student2 and frappe.db.exists("User", CASHIER) and frappe.db.exists("User", FINANCE_OFFICER)):
+			self.skipTest("run the demo setup first")
+		frappe.db.savepoint("fees_office")
+		self.campus = frappe.db.get_value("Student", self.student, "campus")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="fees_office")
+
+	def _charge(self, amount=1000, student=None):
+		frappe.set_user("Administrator")
+		return self.charges.invoice(student or self.student, self.campus, "Service Fee", "Test charge", amount, "Test")
+
+	def test_a_cashier_receipts_a_payment_and_it_is_booked_to_cash(self):
+		invoice = self._charge(400)
+		frappe.set_user(CASHIER)
+		name = self.counter.take(self.student, "Cash", 400)
+		r = frappe.db.get_value("Counter Receipt", name, ["payment_entry", "status", "received_by"], as_dict=True)
+		self.assertEqual((r.status, r.received_by), ("Issued", CASHIER))
+		pe = frappe.db.get_value("Payment Entry", r.payment_entry, ["docstatus", "paid_to", "paid_amount"], as_dict=True)
+		self.assertEqual((pe.docstatus, pe.paid_to, pe.paid_amount), (1, "Cash - EDU", 400))
+		self.assertTrue(name.startswith("RCT-"))
+		self.assertIn(name, self.counter.receipt_html(name))
+		self.assertTrue(self.counter.can_see(name))
+		self.assertGreaterEqual(400, frappe.db.get_value("Sales Invoice", invoice, "outstanding_amount") + 0)
+
+	def test_card_payments_need_the_slip_and_cheques_are_the_universitys_choice(self):
+		frappe.set_user(CASHIER)
+		with self.assertRaises(frappe.ValidationError):
+			self.counter.take(self.student, "Card", 100)
+		with self.assertRaises(frappe.ValidationError):
+			self.counter.take(self.student, "Cheque", 100, "000123")
+		frappe.set_user(FEES_OFFICER)
+		with self.assertRaises(frappe.PermissionError):
+			self.counter.take(self.student, "Cash", 100)
+
+	def test_a_cash_up_with_a_difference_is_explained_and_signed_off_by_finance(self):
+		frappe.set_user(CASHIER)
+		self.counter.take(self.student, "Cash", 300)
+		self.counter.take(self.student2, "Card", 200, "SLIP 88")
+		with self.assertRaises(frappe.ValidationError):
+			self.counter.cash_up(counted_cash=290, counted_card=200)
+		name = self.counter.cash_up(counted_cash=290, counted_card=200, note="Gave N$10 too much change")
+		doc = frappe.get_doc("Cash Up", name)
+		self.assertEqual((doc.expected_cash, doc.expected_card, doc.variance, doc.receipts), (300, 200, -10, 2))
+		with self.assertRaises(frappe.ValidationError):
+			self.counter.take(self.student, "Cash", 50)
+		frappe.set_user(FINANCE_OFFICER)
+		self.assertEqual(self.counter.to_sign(), 1)
+		self.counter.return_cash_up(name, "Count the card slips again")
+		frappe.set_user(CASHIER)
+		self.counter.cash_up(counted_cash=290, counted_card=200, note="Counted again, still N$10 short")
+		frappe.set_user(FINANCE_OFFICER)
+		self.counter.sign_off(name)
+		self.assertEqual(frappe.db.get_value("Cash Up", name, ["status", "signed_off_by"]), ("Signed off", FINANCE_OFFICER))
+
+	def test_a_payment_on_the_wrong_student_is_reversed_and_recorded_for_the_right_one(self):
+		frappe.set_user(CASHIER)
+		receipt = self.counter.take(self.student, "Cash", 250)
+		old = frappe.db.get_value("Counter Receipt", receipt, "payment_entry")
+		frappe.set_user(FEES_OFFICER)
+		with self.assertRaises(frappe.ValidationError):
+			self.corrections.request_reversal(old, "")
+		name = self.corrections.request_reversal(old, "Receipted on the wrong student", reassign_to=self.student2)
+		with self.assertRaises(frappe.PermissionError):
+			self.corrections.approve("Payment Reversal", name)
+		frappe.set_user(FINANCE_OFFICER)
+		self.assertEqual(self.corrections.to_decide(), 1)
+		self.corrections.approve("Payment Reversal", name)
+		self.assertEqual(frappe.db.get_value("Payment Entry", old, "docstatus"), 2)
+		self.assertEqual(frappe.db.get_value("Counter Receipt", receipt, "status"), "Reversed")
+		new = frappe.get_all("Counter Receipt", filters={"student": self.student2, "status": "Issued"}, fields=["payment_entry", "received_by", "amount"])
+		self.assertEqual(len(new), 1)
+		self.assertEqual((new[0].received_by, new[0].amount), (CASHIER, 250))
+		self.assertEqual(frappe.db.get_value("Payment Reversal", name, "new_payment_entry"), new[0].payment_entry)
+
+	def test_the_fees_office_asks_for_a_credit_or_a_charge_and_finance_approves(self):
+		invoice = self._charge(600)
+		frappe.set_user(FEES_OFFICER)
+		with self.assertRaises(frappe.ValidationError):
+			self.corrections.request_adjustment(self.student, "Credit", 700, "Too much", invoice=invoice)
+		credit = self.corrections.request_adjustment(self.student, "Credit", 150, "Charged for a letter not issued", invoice=invoice)
+		charge = self.corrections.request_adjustment(self.student, "Charge", 80, "Replacement card", item="Service Fee")
+		frappe.set_user(FINANCE_OFFICER)
+		self.corrections.approve("Fee Adjustment", credit)
+		self.corrections.decline("Fee Adjustment", charge, "The card office charges this itself")
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "outstanding_amount"), 450)
+		self.assertTrue(frappe.db.get_value("Fee Adjustment", credit, "credit_note"))
+		self.assertEqual(frappe.db.get_value("Fee Adjustment", charge, "status"), "Declined")
+
+	def test_a_kept_payment_arrangement_clears_the_debt_it_covers(self):
+		from frappe.utils import add_days, nowdate
+
+		self._charge(900)
+		frappe.db.set_single_value("Registration Settings", "clearance_max_owing", 0)
+		owed = self.clearance.owing(self.student)
+		self.assertTrue(any("Fees owing" in r for r in self.clearance.status(self.student)["reasons"]))
+		frappe.set_user(FEES_OFFICER)
+		with self.assertRaises(frappe.ValidationError):
+			self.corrections.request_arrangement(self.student, [{"due_date": add_days(nowdate(), 400), "amount": owed}], "Too long")
+		first = round(owed / 2, 2)
+		name = self.corrections.request_arrangement(
+			self.student,
+			[{"due_date": add_days(nowdate(), 10), "amount": first}, {"due_date": add_days(nowdate(), 40), "amount": owed - first}],
+			"Lost a part-time job",
+		)
+		frappe.set_user(FINANCE_OFFICER)
+		self.corrections.approve("Payment Arrangement", name)
+		frappe.set_user("Administrator")
+		status = self.clearance.status(self.student)
+		self.assertEqual(status["arranged"], owed)
+		self.assertFalse(any("Fees owing" in r for r in status["reasons"]))
+		# the first instalment passes unpaid: the arrangement no longer covers the debt
+		row = frappe.get_doc("Payment Arrangement", name).instalments[0]
+		frappe.db.set_value("Payment Arrangement Instalment", row.name, "due_date", add_days(nowdate(), -1))
+		self.assertEqual(self.corrections.covered(self.student), 0)
+		self.corrections.review_arrangements()
+		self.assertEqual(frappe.db.get_value("Payment Arrangement", name, "state"), "Behind")
+		frappe.set_user(FEES_OFFICER)
+		self.assertEqual(self.corrections.behind(), 1)

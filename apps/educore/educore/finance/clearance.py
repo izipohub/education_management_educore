@@ -67,11 +67,15 @@ def status(student: str, leave_out: str | None = None) -> dict:
 	owed = owing(student)
 	if leave_out:
 		owed = flt(owed - max(0.0, flt(frappe.db.get_value("Sales Invoice", leave_out, "outstanding_amount"))), 2)
+	from educore.finance.corrections import covered
+
+	# a payment arrangement the student keeps to covers part of what is owed (educore.finance.corrections)
+	arranged = covered(student)
 	holds = active_holds(student)
 	reasons = [_("{0} hold: {1}").format(_(h.office), h.reason) for h in holds]
-	if owed > flt(settings.clearance_max_owing):
+	if flt(owed - arranged, 2) > flt(settings.clearance_max_owing):
 		reasons.insert(0, _("Fees owing: {0}").format(_nad(owed)))
-	return {"cleared": not reasons, "owing": owed, "holds": [{**h, "placed_on": str(h.placed_on)} for h in holds], "reasons": reasons}
+	return {"cleared": not reasons, "owing": owed, "arranged": arranged, "holds": [{**h, "placed_on": str(h.placed_on)} for h in holds], "reasons": reasons}
 
 
 def graduation_needs_clearance() -> bool:

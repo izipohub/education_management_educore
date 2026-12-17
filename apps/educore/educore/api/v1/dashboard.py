@@ -439,6 +439,8 @@ def _work() -> list[dict]:
 		items += _safely(_residence_work)
 	if _has(("Head of Department", "Examinations Officer")):
 		items += _safely(_claims_verify_work)
+	if _has(("Student Fees Officer",)):
+		items += _safely(_fees_office_work)
 	from educore.staff import leave as staff_leave
 
 	if staff_leave.is_hr() or staff_leave.manages():
@@ -611,6 +613,8 @@ def _approval_work(mine: list[str]) -> list:
 		"payroll": lambda: [_item(_("Payroll to approve"), payroll_api.overview()["to_decide"], "/payroll")],
 		"bursary_award": _bursary_award_work,
 		"staff_claim": _claims_work,
+		"cash_up": lambda: [_item(_("Cash-ups to sign off"), _counter().to_sign(), "/counter", {"tab": "cash-ups"})],
+		"fee_correction": lambda: [_item(_("Fee corrections to approve"), _corrections().to_decide(), "/fee-corrections")],
 		"discipline_appeal": lambda: [
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
@@ -705,6 +709,22 @@ def _claims_work() -> list:
 		_item(_("Claims to approve"), len(q["approve"]), "/claims", {"tab": "approve"}),
 		_item(_("Examiners' claims to pay"), len(q["pay"]), "/claims", {"tab": "pay"}),
 	]
+
+
+def _counter():
+	from educore.finance import counter
+
+	return counter
+
+
+def _corrections():
+	from educore.finance import corrections
+
+	return corrections
+
+
+def _fees_office_work() -> list:
+	return [_item(_("Students behind on a payment arrangement"), _corrections().behind(), "/fee-corrections", {"tab": "arrangements"})]
 
 
 def _claims_verify_work() -> list:

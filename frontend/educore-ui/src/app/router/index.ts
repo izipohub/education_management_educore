@@ -1,5 +1,6 @@
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
 import { CLAIM_ROLES } from "@/modules/claims/api";
+import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
@@ -73,6 +74,18 @@ export const router = createRouter({
           name: "bursaries",
           component: () => import("@/modules/bursaries/BursariesView.vue"),
           meta: { title: "Bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"] },
+        },
+        {
+          path: "counter",
+          name: "counter",
+          component: () => import("@/modules/fees/CounterView.vue"),
+          meta: { title: "Fees counter", roles: COUNTER_ROLES, approvals: ["cash_up"] },
+        },
+        {
+          path: "fee-corrections",
+          name: "fee-corrections",
+          component: () => import("@/modules/fees/FeeCorrectionsView.vue"),
+          meta: { title: "Fee corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"] },
         },
         {
           path: "claims",

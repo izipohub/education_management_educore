@@ -90,6 +90,14 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Finance", "Staff claims", "Approve a verified claim for part-time teaching, marking, invigilation or external examining",
 		("Bursar", "Finance Officer"),
 	),
+	"cash_up": (
+		"Finance", "Cash-ups", "Sign off a cashier's daily cash-up and its difference, or return it",
+		("Finance Officer",),
+	),
+	"fee_correction": (
+		"Finance", "Fee corrections", "Approve reversing a payment, an adjustment to a student's fees or a payment arrangement the fees office asks for",
+		("Finance Officer",),
+	),
 	"payroll": (
 		"Finance", "Payroll", "Approve a month's payroll before payslips are released and staff are paid",
 		("Bursar",),

@@ -170,6 +170,48 @@
    "fieldtype": "Check",
    "label": "Part-time teaching is claimed only for classes the lecturer is allocated to",
    "default": "1"
+  },
+  {
+   "fieldname": "fees_office_section",
+   "fieldtype": "Section Break",
+   "label": "Fees office"
+  },
+  {
+   "fieldname": "counter_card",
+   "fieldtype": "Check",
+   "label": "The fees counter takes card payments",
+   "default": "1"
+  },
+  {
+   "fieldname": "counter_cheque",
+   "fieldtype": "Check",
+   "label": "The fees counter takes cheques",
+   "default": "0"
+  },
+  {
+   "fieldname": "cash_up_note_over",
+   "fieldtype": "Currency",
+   "label": "A cash-up difference above this needs the cashier's explanation",
+   "options": "NAD",
+   "default": "0"
+  },
+  {
+   "fieldname": "arrangements_allowed",
+   "fieldtype": "Check",
+   "label": "The fees office may agree payment arrangements with students",
+   "default": "1"
+  },
+  {
+   "fieldname": "arrangement_max_months",
+   "fieldtype": "Int",
+   "label": "Longest payment arrangement, in months",
+   "default": "6"
+  },
+  {
+   "fieldname": "arrangement_clears",
+   "fieldtype": "Check",
+   "label": "A student keeping to a payment arrangement may register and is cleared for the debt it covers",
+   "default": "1"
   }
  ],
  "track_changes": 1,
@@ -237,6 +279,13 @@
   "claim_rate_invigilation",
   "claim_rate_marking",
   "claim_max_teaching_hours",
-  "claim_teaching_own_classes"
+  "claim_teaching_own_classes",
+  "fees_office_section",
+  "counter_card",
+  "counter_cheque",
+  "cash_up_note_over",
+  "arrangements_allowed",
+  "arrangement_max_months",
+  "arrangement_clears"
  ]
 }

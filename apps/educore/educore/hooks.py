@@ -59,6 +59,7 @@ scheduler_events = {
 		# leavers' logins close on their relieving date (educore.staff.access)
 		"educore.staff.access.close_leavers",
 		"educore.facilities.residences.lift_paid_damage_holds",
+		"educore.finance.corrections.review_arrangements",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)
