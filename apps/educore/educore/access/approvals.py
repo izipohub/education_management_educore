@@ -42,6 +42,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Curriculum", "Curriculum versions", "Approve a curriculum version for the Senate",
 		("Dean",),
 	),
+	"catalogue": (
+		"Curriculum", "New courses and programmes", "Approve a faculty's proposed course or programme for the catalogue",
+		("Dean",),
+	),
 	"curriculum_senate": (
 		"Curriculum", "Senate approval", "Record the Senate's approval of a curriculum version",
 		("Registrar",),
@@ -88,6 +92,18 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 	),
 	"asset_disposal": (
 		"Finance", "Asset disposals", "Approve writing off, selling or donating an asset",
+		("Bursar",),
+	),
+	"access_academic": (
+		"Staff access", "Academic positions", "Confirm giving or removing an academic, teaching or student-services position",
+		("Registrar",),
+	),
+	"access_other": (
+		"Staff access", "Executive, HR, operations and ICT positions", "Confirm giving or removing any other staff position",
+		("Executive Management",),
+	),
+	"access_finance": (
+		"Finance", "Finance positions", "Confirm giving or removing a finance position",
 		("Bursar",),
 	),
 	"facility_booking": (
@@ -174,6 +190,11 @@ def users_holding(key: str) -> list[str]:
 		return []
 	users = frappe.get_all("Has Role", filters={"role": ("in", roles), "parenttype": "User"}, pluck="parent", distinct=True)
 	return [u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+
+
+def unheld() -> list[str]:
+	"""Approvals no enabled login holds: only the built-in Administrator could give them (a leaver held the last one)"""
+	return [key for key in APPROVALS if not users_holding(key)]
 
 
 def require(key: str, message: str | None = None):

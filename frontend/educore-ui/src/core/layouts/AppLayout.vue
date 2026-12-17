@@ -23,6 +23,7 @@ import {
   ReceiptText,
   KeyRound,
   Landmark,
+  BookPlus,
   LibraryBig,
   LogOut,
   PanelLeftClose,
@@ -76,6 +77,7 @@ import { useBranding } from "@/core/branding";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
+import { CATALOGUE_APPROVALS, CATALOGUE_ROLES } from "@/modules/catalogue/api";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
@@ -175,6 +177,7 @@ const NAV: NavItem[] = [
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Catalogue", icon: BookPlus, to: "/catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },

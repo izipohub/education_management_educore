@@ -1,0 +1,223 @@
+"""The duties of the role review of 17 December 2026 that were missing or weak: Home queues for the offices that decide
+admissions, enrolment, registrations, examination timetables and graduation; the auditor reading marks and every change
+made after submission; the Registry correcting a student's particulars; and the faculty proposing new courses and
+programmes, with offerings and the university's structure kept in EduCore rather than by ICT."""
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from educore.academics import catalogue_setup as catalogue
+from educore.academics import particulars
+from educore.access import approvals, audit
+from educore.api.v1 import dashboard
+
+D = "@educore.localhost"
+REGISTRAR = "registrar" + D
+REGISTRY = "registry-officer" + D
+AUDITOR = "internal-auditor" + D
+DEAN = "dean.fst" + D
+OTHER_DEAN = "dean.fcm" + D
+FACULTY_OFFICER = "faculty-officer.fst.whk" + D
+HOD = "head-of-department.comp" + D
+LECTURER = "lecturer.comp.whk" + D
+STUDENT = "student1.whk" + D
+
+
+def _pdf() -> bytes:
+	from io import BytesIO
+
+	from pypdf import PdfWriter
+
+	writer = PdfWriter()
+	writer.add_blank_page(72, 72)
+	out = BytesIO()
+	writer.write(out)
+	return out.getvalue()
+
+
+class TestRoleDuties(IntegrationTestCase):
+	def setUp(self):
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.comp = frappe.db.get_value("Department", {"educore_unit_code": "COMP"}, "name")
+		if not self.student or not self.comp or not frappe.db.exists("User", DEAN):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("role_duties")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="role_duties")
+
+	# --- 9. Home queues ---------------------------------------------------------------------------------
+
+	def test_admission_deciders_see_applications_waiting_on_home(self):
+		frappe.set_user(REGISTRAR)
+		labels = {i["label"] for i in dashboard._approval_work(approvals.mine())}
+		self.assertIn("Applications to decide", labels)
+		self.assertIn("Registrations to approve", labels)
+
+	def test_the_registry_sees_first_years_to_enrol(self):
+		frappe.set_user(REGISTRY)
+		labels = {i["label"] for i in dashboard._registry_work()}
+		self.assertIn("First-year students to enrol", labels)
+		self.assertGreaterEqual(dashboard._to_enrol(), 0)
+
+	# --- 12. the auditor and marks ----------------------------------------------------------------------
+
+	def test_the_auditor_reads_marks_and_sees_changes_after_submission(self):
+		if not frappe.db.exists("User", AUDITOR):
+			self.skipTest("no internal auditor in the demo")
+		sheet = frappe.get_all("Mark Sheet", filters={"status": "Submitted"}, fields=["name"], limit=1)
+		frappe.set_user(AUDITOR)
+		self.assertTrue(frappe.has_permission("Mark Sheet", "read"))
+		self.assertFalse(frappe.has_permission("Mark Sheet", "write"))
+		self.assertIn(audit.MARKS, audit.events()["kinds"])
+		if not sheet:
+			return
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("Mark Sheet", sheet[0].name)
+		if not doc.entries:
+			return
+		frappe.db.set_value("Mark Sheet", doc.name, "submitted_on", frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=-5))
+		row = doc.entries[0]
+		# the record Frappe keeps of a change to the sheet (Version), as a change of the exam mark after submission makes it
+		frappe.get_doc(
+			{
+				"doctype": "Version",
+				"ref_doctype": "Mark Sheet",
+				"docname": doc.name,
+				"data": frappe.as_json({"row_changed": [["entries", 0, row.name, [["exam_mark", "50", "65"]]]]}),
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(AUDITOR)
+		events = [e for e in audit.events()["rows"] if e["kind"] == audit.MARKS]
+		self.assertTrue(any(doc.student_group in (e.get("detail") or "") for e in events))
+
+	# --- 3. correcting particulars ----------------------------------------------------------------------
+
+	def _correct(self, changes, reason="Birth certificate shows the right spelling", upload=None, no_file=False):
+		return particulars.correct(self.student, changes, reason, None if no_file else (upload or (_pdf(), "certificate.pdf")))
+
+	def test_only_the_registry_corrects_particulars(self):
+		for user in (LECTURER, STUDENT):
+			frappe.set_user(user)
+			self.assertRaises(frappe.PermissionError, self._correct, {"first_name": "Annah"})
+
+	def test_a_correction_needs_a_reason_a_document_and_a_real_change(self):
+		frappe.set_user(REGISTRAR)
+		first = particulars.current(self.student)["first_name"]
+		self.assertRaises(frappe.ValidationError, self._correct, {"first_name": "Annah"}, reason=" ")
+		self.assertRaises(frappe.ValidationError, self._correct, {"first_name": "Annah"}, no_file=True)
+		self.assertRaises(frappe.ValidationError, self._correct, {"first_name": "Annah"}, upload=(b"x", "virus.exe"))
+		self.assertRaises(frappe.ValidationError, self._correct, {"first_name": first})
+		self.assertRaises(frappe.ValidationError, self._correct, {"first_name": ""})
+		self.assertRaises(frappe.ValidationError, self._correct, {"date_of_birth": "2999-01-01"})
+		self.assertRaises(frappe.ValidationError, self._correct, {"educore_programme": "X"})
+
+	def test_a_correction_changes_the_record_and_keeps_the_before_and_after(self):
+		frappe.set_user(REGISTRAR)
+		before = particulars.current(self.student)["first_name"]
+		correction = self._correct({"first_name": before + "a"})
+		self.assertEqual(frappe.db.get_value("Student", self.student, "first_name"), before + "a")
+		self.assertEqual(correction.changes[0].before, before)
+		self.assertEqual(correction.changes[0].after, before + "a")
+		self.assertTrue(correction.document)
+		self.assertIn(correction.name, [h["name"] for h in particulars.history(self.student)])
+
+	def test_corrections_are_not_written_through_the_rest_api(self):
+		frappe.set_user(REGISTRAR)
+		doc = frappe.get_doc({"doctype": particulars.DOCTYPE, "student": self.student, "reason": "x"})
+		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
+
+	# --- 1. the catalogue -------------------------------------------------------------------------------
+
+	def _proposal(self, kind="Course", code="CMP2999", user=FACULTY_OFFICER, **extra):
+		frappe.set_user(user)
+		data = {"title": f"Test {code}", "code": code, "credits": 12, "nqf_level": 6, "department": self.comp, "rationale": "Industry asks for it", **extra}
+		return catalogue.propose(kind, data)
+
+	def test_the_faculty_proposes_and_the_dean_approves_a_course(self):
+		proposal = self._proposal()
+		self.assertEqual(proposal.status, catalogue.PROPOSED)
+		frappe.set_user(DEAN)
+		self.assertTrue(any(p["name"] == proposal.name and p["can_decide"] for p in catalogue.proposals()))
+		self.assertGreaterEqual(catalogue.waiting(), 1)
+		done = catalogue.approve(proposal.name)
+		self.assertEqual(done.status, catalogue.APPROVED)
+		self.assertEqual(frappe.db.get_value("Course", done.created_name, "educore_course_code"), "CMP2999")
+		# a second proposal for the same code is refused
+		self.assertRaises(frappe.ValidationError, self._proposal)
+
+	def test_a_programme_proposal_creates_the_programme(self):
+		proposal = self._proposal("Programme", "BTST", qualification_type=self._qualification(), duration_years=3, study_level="Undergraduate")
+		frappe.set_user(DEAN)
+		done = catalogue.approve(proposal.name)
+		program = frappe.get_doc("Program", done.created_name)
+		self.assertEqual(program.educore_programme_code, "BTST")
+		self.assertEqual(program.department, self.comp)
+
+	def _qualification(self):
+		from educore.setup.custom_fields import QUALIFICATION_TYPES
+
+		return QUALIFICATION_TYPES[0]
+
+	def test_nobody_approves_their_own_proposal_or_one_outside_their_faculty(self):
+		proposal = self._proposal(user=DEAN)
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.PermissionError, catalogue.approve, proposal.name)
+		if frappe.db.exists("User", OTHER_DEAN):
+			frappe.set_user(OTHER_DEAN)
+			self.assertRaises(frappe.PermissionError, catalogue.approve, proposal.name)
+		frappe.set_user(FACULTY_OFFICER)
+		self.assertRaises(frappe.PermissionError, catalogue.approve, proposal.name)
+
+	def test_a_returned_proposal_is_changed_and_proposed_again(self):
+		proposal = self._proposal()
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.ValidationError, catalogue.return_proposal, proposal.name, " ")
+		catalogue.return_proposal(proposal.name, "Lower the credits")
+		frappe.set_user(FACULTY_OFFICER)
+		again = catalogue.propose("Course", {"title": "Test CMP2999", "code": "CMP2999", "credits": 8, "nqf_level": 6, "department": self.comp, "rationale": "Industry asks for it"}, proposal.name)
+		self.assertEqual((again.status, again.credits), (catalogue.PROPOSED, 8))
+		catalogue.withdraw(proposal.name)
+		self.assertEqual(frappe.db.get_value(catalogue.DOCTYPE, proposal.name, "status"), catalogue.WITHDRAWN)
+
+	def test_only_the_faculty_proposes_and_only_for_its_own_units(self):
+		for user in (LECTURER, REGISTRY):
+			frappe.set_user(user)
+			self.assertRaises(frappe.PermissionError, catalogue.propose, "Course", {})
+		other = frappe.db.get_value("Department", {"educore_unit_code": "ACCF"}, "name")
+		if other:
+			frappe.set_user(FACULTY_OFFICER)
+			self.assertRaises(frappe.ValidationError, self._proposal, department=other)
+
+	def test_proposals_are_not_written_through_the_rest_api(self):
+		frappe.set_user(FACULTY_OFFICER)
+		doc = frappe.get_doc({"doctype": catalogue.DOCTYPE, "kind": "Course", "title": "x", "code": "X"})
+		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
+
+	def test_offerings_are_opened_and_closed_never_deleted(self):
+		program = frappe.get_list("Program", pluck="name", limit=1)
+		campus = frappe.db.get_value("Campus", {"campus_code": "OSH"}, "name") or frappe.db.get_value("Campus", {}, "name")
+		if not program:
+			self.skipTest("no programmes")
+		frappe.set_user(REGISTRAR)
+		self.assertRaises(frappe.ValidationError, catalogue.save_offering, {"program": program[0], "campus": campus, "mode_of_study": "By post"})
+		offering = frappe.db.get_value("Programme Offering", {"program": program[0]}, "name")
+		if offering:
+			doc = catalogue.save_offering({"intake_capacity": 120, "is_active": 0}, offering)
+			self.assertEqual((doc.intake_capacity, doc.is_active), (120, 0))
+		frappe.set_user(LECTURER)
+		self.assertRaises(frappe.PermissionError, catalogue.save_offering, {"program": program[0]})
+
+	def test_the_registrar_keeps_the_structure(self):
+		frappe.set_user(FACULTY_OFFICER)
+		self.assertRaises(frappe.PermissionError, catalogue.save_unit, {"unit_type": "Academic Department"})
+		self.assertRaises(frappe.PermissionError, catalogue.save_campus, {"campus_name": "X"})
+		frappe.set_user(REGISTRAR)
+		faculty = frappe.db.get_value("Department", {"educore_unit_code": "FST"}, "name")
+		unit = catalogue.save_unit({"department_name": "Department of Data Science", "code": "DSCI", "unit_type": "Academic Department", "parent_department": faculty, "campuses": []})
+		self.assertEqual(frappe.db.get_value("Department", unit.name, "educore_unit_code"), "DSCI")
+		self.assertRaises(frappe.ValidationError, catalogue.save_unit, {"department_name": "Another", "code": "DSCI", "unit_type": "Academic Department"})
+		closed = catalogue.save_unit({"department_name": "Department of Data Science", "code": "DSCI", "unit_type": "Academic Department", "parent_department": faculty, "disabled": 1}, unit.name)
+		self.assertEqual(closed.disabled, 1)

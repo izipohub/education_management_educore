@@ -555,7 +555,7 @@ def _graduation_candidates() -> int:
 def _approval_work(mine: list[str]) -> list:
 	"""What waits for the approvals this user holds (the approval matrix, educore.access.approvals). Each queue
 	on its own: one this person may not read adds nothing, the others still show."""
-	from educore.academics import curriculum_versions as versions
+	from educore.academics import catalogue_setup, curriculum_versions as versions
 	from educore.api.v1 import admissions, course_changes, curriculum, discipline, examinations, registration, studies_requests, waivers
 	from educore.api.v1 import payroll as payroll_api
 	from educore.registration import rules as reg_rules
@@ -578,6 +578,7 @@ def _approval_work(mine: list[str]) -> list:
 			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"}),
 		],
 		"curriculum_version": lambda: [_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum")],
+		"catalogue": lambda: [_item(_("Course and programme proposals to decide"), catalogue_setup.waiting(), "/catalogue")],
 		"curriculum_senate": lambda: [
 			_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum")
 		],

@@ -10,6 +10,7 @@ import { MANAGEMENT_ROLES } from "@/modules/management/api";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
+import { CATALOGUE_APPROVALS, CATALOGUE_ROLES } from "@/modules/catalogue/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, ASSESSMENT_TYPE_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
 import { APPOINT_ROLES, EXAMINER_ROLES } from "@/modules/examinations/externalExaminers";
@@ -480,6 +481,12 @@ export const router = createRouter({
           name: "view-as",
           component: () => import("@/modules/support/ViewAsView.vue"),
           meta: { title: "View as", roles: ICT_ROLES },
+        },
+        {
+          path: "catalogue",
+          name: "catalogue",
+          component: () => import("@/modules/catalogue/CatalogueView.vue"),
+          meta: { title: "Catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS },
         },
         {
           path: "curriculum",
