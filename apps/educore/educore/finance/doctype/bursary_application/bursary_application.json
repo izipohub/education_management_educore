@@ -1,0 +1,217 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Bursary Application",
+ "autoname": "BAP-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "fields": [
+  {
+   "fieldname": "scheme",
+   "fieldtype": "Link",
+   "label": "Scheme",
+   "options": "Bursary Scheme",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "scheme_name",
+   "fieldtype": "Data",
+   "label": "Scheme name",
+   "fetch_from": "scheme.scheme_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student name",
+   "fetch_from": "student.student_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic year",
+   "options": "Academic Year",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Applied\nRecommended\nAwarded\nDeclined\nWithdrawn",
+   "default": "Applied",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "applied_on",
+   "fieldtype": "Datetime",
+   "label": "Applied on"
+  },
+  {
+   "fieldname": "renewal_of",
+   "fieldtype": "Link",
+   "label": "Renewal of",
+   "options": "Bursary Application"
+  },
+  {
+   "fieldname": "column_case",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "motivation",
+   "fieldtype": "Small Text",
+   "label": "Motivation"
+  },
+  {
+   "fieldname": "document",
+   "fieldtype": "Attach",
+   "label": "Supporting document"
+  },
+  {
+   "fieldname": "score",
+   "fieldtype": "Float",
+   "label": "Score",
+   "description": "The Financial Aid Officer's score out of 100"
+  },
+  {
+   "fieldname": "officer_note",
+   "fieldtype": "Small Text",
+   "label": "Officer's note"
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "Decision"
+  },
+  {
+   "fieldname": "recommended_by",
+   "fieldtype": "Link",
+   "label": "Recommended by",
+   "options": "User"
+  },
+  {
+   "fieldname": "recommended_on",
+   "fieldtype": "Datetime",
+   "label": "Recommended on"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided by",
+   "options": "User"
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided on"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision note"
+  },
+  {
+   "fieldname": "sponsorship",
+   "fieldtype": "Link",
+   "label": "Sponsorship",
+   "options": "Sponsorship"
+  },
+  {
+   "fieldname": "fee_waiver",
+   "fieldtype": "Link",
+   "label": "Fee waiver",
+   "options": "Fee Waiver"
+  }
+ ],
+ "field_order": [
+  "scheme",
+  "scheme_name",
+  "student",
+  "student_name",
+  "campus",
+  "academic_year",
+  "status",
+  "applied_on",
+  "renewal_of",
+  "column_case",
+  "motivation",
+  "document",
+  "score",
+  "officer_note",
+  "decision_section",
+  "recommended_by",
+  "recommended_on",
+  "decided_by",
+  "decided_on",
+  "decision_note",
+  "sponsorship",
+  "fee_waiver"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Financial Aid Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

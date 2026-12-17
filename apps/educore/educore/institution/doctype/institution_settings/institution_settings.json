@@ -115,6 +115,23 @@
    "fieldname": "residence_damage_hold",
    "fieldtype": "Check",
    "label": "Hold For Unpaid Damage"
+  },
+  {
+   "fieldname": "bursaries_section",
+   "fieldtype": "Section Break",
+   "label": "Bursaries"
+  },
+  {
+   "fieldname": "bursary_document_required",
+   "fieldtype": "Check",
+   "label": "Students attach a supporting document to a bursary application",
+   "default": "1"
+  },
+  {
+   "fieldname": "bursary_one_per_year",
+   "fieldtype": "Check",
+   "label": "A student holds at most one bursary a year",
+   "default": "1"
   }
  ],
  "track_changes": 1,
@@ -173,6 +190,9 @@
   "residence_disability_first",
   "residence_distance_km",
   "residence_fee_when",
-  "residence_damage_hold"
+  "residence_damage_hold",
+  "bursaries_section",
+  "bursary_document_required",
+  "bursary_one_per_year"
  ]
 }

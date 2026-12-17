@@ -607,6 +607,7 @@ def _approval_work(mine: list[str]) -> list:
 			_item(_("Fee waivers to decide"), count(waivers.waivers_list()["rows"], lambda w: w.get("status") == "Requested"), "/waivers")
 		],
 		"payroll": lambda: [_item(_("Payroll to approve"), payroll_api.overview()["to_decide"], "/payroll")],
+		"bursary_award": _bursary_award_work,
 		"discipline_appeal": lambda: [
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
@@ -687,7 +688,16 @@ def _residence_work() -> list:
 def _financial_aid_work() -> list:
 	from educore.finance import sponsor_portal
 
-	return [_item(_("Sponsors asking to end a sponsorship"), sponsor_portal.end_requests(), "/sponsors")]
+	return [
+		_item(_("Sponsors asking to end a sponsorship"), sponsor_portal.end_requests(), "/sponsors"),
+		_item(_("Bursary applications to consider"), len(frappe.get_list("Bursary Application", filters={"status": "Applied"}, pluck="name", limit=0)), "/bursaries"),
+	]
+
+
+def _bursary_award_work() -> list:
+	from educore.finance import bursaries
+
+	return [_item(_("Bursaries to award"), len(bursaries.to_award()), "/bursaries", {"tab": "award"})]
 
 
 def _staff_leave_work() -> list:

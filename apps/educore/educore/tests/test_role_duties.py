@@ -606,3 +606,106 @@ class TestResidences(IntegrationTestCase):
 			student_records.student(self.student)
 		self._apply(self.student)
 		self.assertEqual(student_records.student(self.student)["name"], self.student)
+
+
+class TestBursaries(IntegrationTestCase):
+	"""6. Bursary schemes: applications, scoring, recommendation, award through the approval matrix, renewal"""
+
+	def setUp(self):
+		from educore.finance import bursaries
+
+		self.bur = bursaries
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.student2 = frappe.db.get_value("Student", {"user": STUDENT2}, "name")
+		self.sponsor = frappe.db.get_value("Sponsor", {"disabled": 0}, "name")
+		if not self.student or not self.student2 or not self.sponsor or not frappe.db.exists("User", FINANCIAL_AID):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("bursaries")
+		frappe.set_user(FINANCIAL_AID)
+		self.scheme = bursaries.save_scheme(
+			{"scheme_name": "Test Merit Bursary", "academic_year": "2027", "cover_type": "Percent of fees", "cover_value": 50, "places": 1}
+		)
+		bursaries.set_status(self.scheme, bursaries.OPEN)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="bursaries")
+
+	def _apply(self, student, scheme=None):
+		frappe.set_user("Administrator")
+		name = self.bur.apply(student, scheme or self.scheme, "My family cannot pay my fees", ("statement.pdf", _pdf()))
+		frappe.set_user(FINANCIAL_AID)
+		return name
+
+	def test_a_student_applies_once_with_a_document(self):
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.ValidationError):
+			self.bur.apply(self.student, self.scheme, "Please")
+		name = self._apply(self.student)
+		self.assertTrue(frappe.db.get_value("Bursary Application", name, "document"))
+		self.assertIn(self.scheme, [s["name"] for s in self.bur.open_to(self.student)])
+		with self.assertRaises(frappe.ValidationError):
+			self._apply(self.student)
+
+	def test_recommendations_stop_at_the_number_of_places(self):
+		first = self._apply(self.student)
+		second = self._apply(self.student2)
+		self.bur.score(first, 80)
+		self.bur.recommend(first)
+		with self.assertRaises(frappe.ValidationError):
+			self.bur.recommend(second)
+		self.assertEqual(self.bur.applications(self.scheme)[0]["name"], first)
+
+	def test_the_award_holder_awards_and_the_university_waives_the_fees(self):
+		app = self._apply(self.student)
+		self.bur.recommend(app)
+		with self.assertRaises(frappe.PermissionError):
+			self.bur.award(app)
+		frappe.set_user(BURSAR)
+		self.bur.award(app)
+		waiver = frappe.db.get_value("Bursary Application", app, "fee_waiver")
+		self.assertEqual(frappe.db.get_value("Fee Waiver", waiver, ["status", "waive", "value"]), ("Approved", "Percent of fees", 50))
+
+	def test_a_sponsor_funded_award_becomes_a_sponsorship(self):
+		frappe.set_user(FINANCIAL_AID)
+		self.bur.save_scheme({"funder": self.sponsor}, self.scheme)
+		app = self._apply(self.student)
+		self.bur.recommend(app)
+		frappe.set_user(BURSAR)
+		self.bur.award(app)
+		sponsorship = frappe.db.get_value("Bursary Application", app, "sponsorship")
+		self.assertEqual(frappe.db.get_value("Sponsorship", sponsorship, ["sponsor", "student", "academic_year"]), (self.sponsor, self.student, "2027"))
+
+	def test_nobody_awards_what_they_recommended(self):
+		app = self._apply(self.student)
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", FINANCIAL_AID).add_roles("Bursar")
+		frappe.set_user(FINANCIAL_AID)
+		self.bur.recommend(app)
+		with self.assertRaises(frappe.PermissionError):
+			self.bur.award(app)
+
+	def test_renewal_carries_holders_who_passed(self):
+		from unittest.mock import patch
+
+		frappe.set_user("Administrator")
+		last = frappe.get_doc(
+			{"doctype": "Bursary Application", "scheme": self.scheme, "student": self.student, "academic_year": "2026", "status": "Awarded", "applied_on": frappe.utils.now_datetime()}
+		)
+		last.flags.educore_write = True
+		last.insert(ignore_permissions=True)
+		frappe.set_user(FINANCIAL_AID)
+		with patch.object(self.bur, "_progress", return_value={"results": 4, "passed": 1, "credits": 12, "modules": [], "pass_rate": 25.0}):
+			self.assertEqual(self.bur.renew(self.scheme), 0)
+		with patch.object(self.bur, "_progress", return_value={"results": 4, "passed": 4, "credits": 48, "modules": [], "pass_rate": 100.0}):
+			self.assertEqual(self.bur.renew(self.scheme), 1)
+			self.assertEqual(self.bur.renew(self.scheme), 0)
+		renewed = frappe.db.get_value("Bursary Application", {"renewal_of": last.name}, ["status", "academic_year"])
+		self.assertEqual(renewed, ("Recommended", "2027"))
+
+	def test_financial_aid_requests_fee_waivers(self):
+		from educore.api.v1 import waivers
+
+		frappe.set_user(FINANCIAL_AID)
+		self.assertIsInstance(waivers.waivers_list()["rows"], list)

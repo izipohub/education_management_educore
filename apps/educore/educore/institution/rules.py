@@ -17,6 +17,7 @@ DOCTYPE = "Institution Settings"
 SECTIONS = {
 	"staff_access_section": ("HR Manager",),
 	"portals_section": ("Bursar", "Financial Aid Officer"),
+	"bursaries_section": ("Financial Aid Officer",),
 	"residences_section": ("Accommodation Officer",),
 }
 KEEPERS = ("Registrar",)

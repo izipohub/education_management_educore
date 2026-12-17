@@ -1,0 +1,162 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Bursary Scheme",
+ "autoname": "BUR-.#####",
+ "track_changes": 1,
+ "title_field": "scheme_name",
+ "fields": [
+  {
+   "fieldname": "scheme_name",
+   "fieldtype": "Data",
+   "label": "Scheme",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "funder",
+   "fieldtype": "Link",
+   "label": "Paid by sponsor",
+   "options": "Sponsor",
+   "description": "Empty when the university itself pays: the award is then taken off the student's fees"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Open for year",
+   "options": "Academic Year",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "description": "Empty for every campus"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nOpen\nClosed",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_terms",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "cover_type",
+   "fieldtype": "Select",
+   "label": "Covers",
+   "options": "Full fees\nPercent of fees\nAmount",
+   "default": "Full fees"
+  },
+  {
+   "fieldname": "cover_value",
+   "fieldtype": "Float",
+   "label": "Percent or amount"
+  },
+  {
+   "fieldname": "places",
+   "fieldtype": "Int",
+   "label": "Places",
+   "default": "1"
+  },
+  {
+   "fieldname": "closes_on",
+   "fieldtype": "Date",
+   "label": "Applications close"
+  },
+  {
+   "fieldname": "renew_pass_rate",
+   "fieldtype": "Percent",
+   "label": "Renewed when the student passes at least",
+   "default": "50"
+  },
+  {
+   "fieldname": "criteria_section",
+   "fieldtype": "Section Break",
+   "label": "Who may apply"
+  },
+  {
+   "fieldname": "criteria",
+   "fieldtype": "Small Text",
+   "label": "Criteria"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Retired"
+  }
+ ],
+ "field_order": [
+  "scheme_name",
+  "funder",
+  "academic_year",
+  "campus",
+  "status",
+  "column_terms",
+  "cover_type",
+  "cover_value",
+  "places",
+  "closes_on",
+  "renew_pass_rate",
+  "criteria_section",
+  "criteria",
+  "disabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Financial Aid Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}
