@@ -786,7 +786,7 @@ def save_course_scheme(course: str, own: bool | int | str, ca_weight=None, exam_
 	own = frappe.utils.cint(own) if not isinstance(own, str) else own.lower() in ("1", "true", "yes")
 	values = {"educore_own_scheme": 1 if own else 0}
 	for field, value in (("ca_weight", ca_weight), ("exam_admission_ca", exam_admission_ca), ("exam_subminimum", exam_subminimum)):
-		number = flt(value) if own else None
+		number = flt(value) if own else 0
 		if own and not 0 <= number <= 100:
 			frappe.throw(_("{0} must be between 0 and 100").format(frappe.get_meta("Mark Sheet").get_label(field)))
 		values[f"educore_{field}"] = number
