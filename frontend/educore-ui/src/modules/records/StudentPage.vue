@@ -450,6 +450,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
 
         <EcPanel v-if="record.completion" title="Programme completion">
           <p class="none">{{ record.completion.programme }}, {{ formatDate(record.completion.on) }}<template v-if="record.completion.reference"> · {{ record.completion.reference }}</template></p>
+          <p v-if="record.completion.summary" class="none">{{ record.completion.summary }}</p>
         </EcPanel>
 
         <EcPanel v-if="record.standing_note" title="Academic standing">

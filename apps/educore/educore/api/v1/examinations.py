@@ -37,6 +37,7 @@ def _readers() -> tuple[str, ...]:
 RULE_FIELDS = (
 	"ca_weight", "exam_admission_ca", "exam_subminimum", "rounding", "min_attendance", "attendance_bars_exam", "pass_mark", "supplementary_from",
 	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "supp_moderation", "recognition_cap", "probation_share", "grading_scale", "students_see_scores",
+	"award_measure", "award_years", "award_counts_fails",
 )
 #: rules that are a share of 100
 PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share", "recognition_cap")
@@ -59,6 +60,8 @@ def _rules(doc=None) -> dict:
 		**{f: results.rule(rules, f) if f in results.DEFAULTS else s.get(f) for f in RULE_FIELDS},
 		"own_scheme": bool(doc and doc.get("own_scheme")),
 		"bands": [{"grade": g, "from": t} for g, t in results.grade_bands()],
+		"award_bands": [{"class_name": b.class_name, "lowest": flt(b.lowest)} for b in sorted(s.get("award_bands") or [], key=lambda b: -flt(b.lowest))],
+		"grade_points": [{"grade": p.grade, "points": flt(p.points)} for p in s.get("grade_points") or []],
 	}
 
 
@@ -908,8 +911,53 @@ def save_rules(data: dict | str) -> dict:
 		frappe.throw(_("The days before the examination cannot be negative"))
 	if s.grading_scale and not frappe.db.exists("Grading Scale", {"name": s.grading_scale, "docstatus": 1}):
 		frappe.throw(_("Choose a grading scale"))
+	_set_classification(s, data)
 	s.save(ignore_permissions=True)
 	return rules()
+
+
+def _set_classification(s, data: dict):
+	"""How awards are classified: the measure, the years and fails that count, the classes and the grade points"""
+	from educore.academics import classification
+
+	for field in ("award_measure", "award_years"):
+		s.set(field, s.get(field) or results.DEFAULTS[field])
+	if s.award_measure not in (classification.AVERAGE, classification.GPA):
+		frappe.throw(_("Choose how awards are classified"))
+	if s.award_years not in (classification.ALL_YEARS, classification.FINAL_YEAR):
+		frappe.throw(_("Choose the years that count towards the award"))
+	if "award_bands" in data:
+		bands, names = [], set()
+		for b in data.get("award_bands") or []:
+			name = (b.get("class_name") or "").strip()
+			if not name:
+				continue
+			if name.lower() in names:
+				frappe.throw(_("The class {0} is listed twice").format(name))
+			names.add(name.lower())
+			if flt(b.get("lowest")) < 0:
+				frappe.throw(_("The class {0} cannot start below 0").format(name))
+			bands.append({"class_name": name, "lowest": flt(b.get("lowest"))})
+		s.set("award_bands", sorted(bands, key=lambda b: -b["lowest"]))
+	if "grade_points" in data:
+		points, grades = [], set()
+		for p in data.get("grade_points") or []:
+			grade = (p.get("grade") or "").strip()
+			if not grade:
+				continue
+			if grade in grades:
+				frappe.throw(_("The grade {0} is listed twice").format(grade))
+			grades.add(grade)
+			if flt(p.get("points")) < 0:
+				frappe.throw(_("Grade points cannot be negative"))
+			points.append({"grade": grade, "points": flt(p.get("points"))})
+		s.set("grade_points", points)
+	if s.award_measure == classification.GPA and s.get("award_bands") and not s.get("grade_points"):
+		frappe.throw(_("Give each grade its points to classify by GPA"))
+	if s.award_measure == classification.AVERAGE:
+		for b in s.get("award_bands") or []:
+			if flt(b.lowest) > 100:
+				frappe.throw(_("The class {0} starts above 100").format(b.class_name))
 
 
 # --- a module's own assessment scheme (the faculty) ---------------------------------------------------

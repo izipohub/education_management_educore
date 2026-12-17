@@ -442,6 +442,16 @@ def academic_record_pdf(student: str) -> bytes:
 	)
 
 
+def _award_line(doc, program, completed) -> str | None:
+	"""The classification: as kept at completion, else as it stands so far (educore.academics.classification)"""
+	from educore.academics import classification
+
+	if completed:
+		return doc.get("educore_award_value") or doc.get("educore_award_class")
+	line = classification.describe(classification.work_out(doc.name, program)) if program else ""
+	return _("{0}, so far").format(line) if line else None
+
+
 def academic_record_html(student: str) -> str:
 	"""The academic record page (no permission check: callers check)"""
 	from educore.academics import results as exam_results
@@ -554,6 +564,7 @@ def academic_record_html(student: str) -> str:
 		("Campus", latest.get("campus")),
 		("Credits passed", f"{passed_total} of {required}" if required else passed_total),
 		("Completed", date(completed) if completed else "Not yet"),
+		("Classification", _award_line(doc, latest.get("program"), completed)),
 	])
 	bands = ", ".join(f"{g} {t:g} and above" for g, t in exam_results.grade_bands())
 	rules = exam_results.settings()
@@ -650,6 +661,8 @@ def award_certificate(student: str):
 		"<p class='lead'>having fulfilled the requirements prescribed by the university, was awarded the</p>"
 		f"<div class='qual'>{_e(program)}</div>"
 		f"<div class='nqf'>{_e(qualification) + ' · ' if qualification else ''}{'NQF level ' + _e(nqf) if nqf else ''}</div>"
+		+ (f"<div class='nqf'>{_e(doc.educore_award_class)}</div>" if doc.get("educore_award_class") else "")
+		+
 		f"<p class='lead'>on {_e(completed)}{', by resolution of the ' + _e(doc.educore_completion_reference) if doc.get('educore_completion_reference') else ''}.</p>"
 		"<table class='sign'><tr>"
 		"<td><div class='line'>Vice-Chancellor</div></td>"
@@ -684,7 +697,10 @@ def ceremony_list(reference: str | None = None, year: str | None = None):
 	students = frappe.get_list(
 		"Student",
 		filters=filters,
-		fields=["name", "student_name", "educore_completed_programme as program", "educore_completed_on as completed_on", "educore_completion_reference as reference"],
+		fields=[
+			"name", "student_name", "educore_completed_programme as program", "educore_completed_on as completed_on", "educore_completion_reference as reference",
+			"educore_award_class as award_class",
+		],
 		order_by="student_name asc",
 		limit=0,
 	)
@@ -699,12 +715,12 @@ def ceremony_list(reference: str | None = None, year: str | None = None):
 		for program in sorted(groups[faculty], key=lambda p: (-(flt(groups[faculty][p][0]["nqf"])), p)):
 			rows = groups[faculty][program]
 			lines = "".join(
-				f"<tr><td class='num'>{i}</td><td>{_e(r.student_name)}</td><td>{_e(r.name)}</td><td>{formatdate(r.completed_on, 'dd-MM-yyyy')}</td></tr>"
+				f"<tr><td class='num'>{i}</td><td>{_e(r.student_name)}</td><td>{_e(r.name)}</td><td>{_e(r.award_class or '')}</td><td>{formatdate(r.completed_on, 'dd-MM-yyyy')}</td></tr>"
 				for i, r in enumerate(rows, 1)
 			)
 			sections += (
-				f"<table class='list'><thead><tr><th colspan='4'>{_e(program)} ({len(rows)})</th></tr>"
-				"<tr><th class='num' style='width:28px'>#</th><th>Name</th><th>Student number</th><th>Completed</th></tr></thead>"
+				f"<table class='list'><thead><tr><th colspan='5'>{_e(program)} ({len(rows)})</th></tr>"
+				"<tr><th class='num' style='width:28px'>#</th><th>Name</th><th>Student number</th><th>Class</th><th>Completed</th></tr></thead>"
 				f"<tbody>{lines}</tbody></table>"
 			)
 	if not students:

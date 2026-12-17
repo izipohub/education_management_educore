@@ -154,6 +154,52 @@
    "label": "Most of a Programme by Recognition",
    "default": "50",
    "description": "The share of a programme's credits a student may hold by exemption or credit transfer. 0: no limit."
+  },
+  {
+   "fieldname": "award_section",
+   "fieldtype": "Section Break",
+   "label": "Classification of Awards"
+  },
+  {
+   "fieldname": "award_measure",
+   "fieldtype": "Select",
+   "label": "Classification By",
+   "options": "Average mark\nGPA",
+   "default": "Average mark",
+   "description": "The credit-weighted average final mark, or the grade point average from the grade points below."
+  },
+  {
+   "fieldname": "award_years",
+   "fieldtype": "Select",
+   "label": "Years That Count",
+   "options": "All years\nFinal year",
+   "default": "All years",
+   "description": "Every module of the programme, or only the modules of its final year of study."
+  },
+  {
+   "fieldname": "award_counts_fails",
+   "fieldtype": "Check",
+   "label": "Failed Attempts Count",
+   "default": "0",
+   "description": "On: every published attempt counts, failed ones included. Off: only the module's passing result."
+  },
+  {
+   "fieldname": "award_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "award_bands",
+   "fieldtype": "Table",
+   "label": "Classes",
+   "options": "Award Class Band",
+   "description": "Each class and the lowest average mark or GPA that earns it. None: awards are not classified."
+  },
+  {
+   "fieldname": "grade_points",
+   "fieldtype": "Table",
+   "label": "Grade Points",
+   "options": "Grade Point Value",
+   "description": "The points each grade earns towards the GPA."
   }
  ],
  "actions": [],
@@ -190,6 +236,13 @@
   "grades_section",
   "grading_scale",
   "grades_column",
-  "probation_share"
+  "probation_share",
+  "award_section",
+  "award_measure",
+  "award_years",
+  "award_counts_fails",
+  "award_column",
+  "award_bands",
+  "grade_points"
  ]
 }

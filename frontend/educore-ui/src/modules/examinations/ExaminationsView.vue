@@ -21,7 +21,24 @@ import SettingRow from "@/core/ui/SettingRow.vue";
 import HistoryImport from "./HistoryImport.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import ModuleSchemes from "./ModuleSchemes.vue";
-import { type Rules, type SheetRow, type SheetStatus, type SheetsPage, ROUNDING, type Rounding, getRules, listSheets, publish, saveRules } from "./api";
+import {
+  AWARD_MEASURES,
+  AWARD_YEARS,
+  type AwardBand,
+  type AwardMeasure,
+  type AwardYears,
+  type GradePoint,
+  type Rules,
+  type SheetRow,
+  type SheetStatus,
+  type SheetsPage,
+  ROUNDING,
+  type Rounding,
+  getRules,
+  listSheets,
+  publish,
+  saveRules,
+} from "./api";
 
 /**
  * Examinations: every class of the year with where its marks stand (with the lecturer, to moderate, to approve,
@@ -154,23 +171,36 @@ const form = reactive({
   probation_share: 50,
   grading_scale: "" as string | null,
   students_see_scores: 1 as 0 | 1,
+  award_measure: "Average mark" as AwardMeasure,
+  award_years: "All years" as AwardYears,
+  award_counts_fails: 0 as 0 | 1,
 });
+// the classes of an award and the points of each grade: lists, edited apart from the rest
+const awardBands = ref<AwardBand[]>([]);
+const gradePoints = ref<GradePoint[]>([]);
+function takeRules(r: NonNullable<typeof rules.value>) {
+  rules.value = r;
+  Object.assign(form, r);
+  awardBands.value = r.award_bands.map((b) => ({ ...b }));
+  gradePoints.value = r.grade_points.map((p) => ({ ...p }));
+}
 watch(
   tab,
   async (t) => {
     if (t !== "rules" || rules.value) return;
-    rules.value = await getRules();
-    Object.assign(form, rules.value);
+    takeRules(await getRules());
   },
   { immediate: true },
 );
-const rulesChanged = computed(() => Boolean(rules.value) && (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k] !== rules.value![k]));
+const listsChanged = computed(
+  () => Boolean(rules.value) && (JSON.stringify(awardBands.value) !== JSON.stringify(rules.value!.award_bands) || JSON.stringify(gradePoints.value) !== JSON.stringify(rules.value!.grade_points)),
+);
+const rulesChanged = computed(() => Boolean(rules.value) && (listsChanged.value || (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k] !== rules.value![k])));
 const savingRules = ref(false);
 async function saveTheRules() {
   savingRules.value = true;
   try {
-    rules.value = await saveRules({ ...form });
-    Object.assign(form, rules.value);
+    takeRules(await saveRules({ ...form, award_bands: awardBands.value, grade_points: gradePoints.value }));
     toast.add({ severity: "success", summary: "Rules saved", life: 2500 });
   } catch (e) {
     toast.add({ severity: "error", summary: "Not saved", detail: e instanceof Error ? e.message : String(e), life: 8000 });
@@ -274,11 +304,45 @@ async function saveTheRules() {
             <InputNumber v-model="form.recognition_cap" input-id="rec-cap" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
         </EcPanel>
+        <EcPanel title="Classification of awards" :note="rules.can_edit ? undefined : 'Set by the Registrar'">
+          <SettingRow label="Classify awards by" help="The credit-weighted average final mark, or the grade point average" for="award-measure">
+            <Select v-model="form.award_measure" input-id="award-measure" :options="[...AWARD_MEASURES]" :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="Years that count" for="award-years">
+            <Select v-model="form.award_years" input-id="award-years" :options="[...AWARD_YEARS]" :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="Failed attempts count" help="As in a cumulative GPA. Off: only each module's passing result" for="award-fails">
+            <ToggleSwitch
+              :model-value="Boolean(form.award_counts_fails)"
+              input-id="award-fails"
+              :disabled="!rules.can_edit"
+              @update:model-value="(v: boolean) => (form.award_counts_fails = v ? 1 : 0)"
+            />
+          </SettingRow>
+          <div class="list-edit">
+            <h4>Classes <span class="ec-muted">from the lowest {{ form.award_measure === "GPA" ? "GPA" : "average" }}. None: awards are not classified</span></h4>
+            <div v-for="(b, i) in awardBands" :key="i" class="list-row">
+              <InputText v-model="b.class_name" :aria-label="`Class ${i + 1}`" placeholder="Class" :disabled="!rules.can_edit" />
+              <InputNumber v-model="b.lowest" :aria-label="`Class ${i + 1} from`" :min="0" :max="form.award_measure === 'GPA' ? 10 : 100" :max-fraction-digits="2" :disabled="!rules.can_edit" />
+              <EcButton v-if="rules.can_edit" label="Remove" variant="ghost" size="sm" @click="awardBands.splice(i, 1)" />
+            </div>
+            <EcButton v-if="rules.can_edit" label="Add a class" variant="ghost" size="sm" @click="awardBands.push({ class_name: '', lowest: 0 })" />
+          </div>
+          <div class="list-edit">
+            <h4>Grade points <span class="ec-muted">for the GPA</span></h4>
+            <div v-for="(p, i) in gradePoints" :key="i" class="list-row">
+              <InputText v-model="p.grade" :aria-label="`Grade ${i + 1}`" placeholder="Grade" :disabled="!rules.can_edit" />
+              <InputNumber v-model="p.points" :aria-label="`Grade ${i + 1} points`" :min="0" :max="10" :max-fraction-digits="2" :disabled="!rules.can_edit" />
+              <EcButton v-if="rules.can_edit" label="Remove" variant="ghost" size="sm" @click="gradePoints.splice(i, 1)" />
+            </div>
+            <EcButton v-if="rules.can_edit" label="Add a grade" variant="ghost" size="sm" @click="gradePoints.push({ grade: '', points: 0 })" />
+          </div>
+        </EcPanel>
         <ModuleSchemes :rules="rules" />
         <HistoryImport v-if="session.holds('recognition')" />
         <div v-if="rules.can_edit && rulesChanged" class="save-bar">
           <span class="ec-muted">Unsaved changes</span>
-          <EcButton label="Undo" variant="ghost" @click="Object.assign(form, rules)" />
+          <EcButton label="Undo" variant="ghost" @click="takeRules(rules)" />
           <EcButton label="Save" variant="primary" :loading="savingRules" @click="saveTheRules" />
         </div>
       </template>
@@ -390,6 +454,25 @@ async function saveTheRules() {
   color: var(--ec-muted);
 }
 
+.list-edit {
+  padding: 12px 16px;
+  border-top: 1px solid var(--ec-border);
+}
+.list-edit h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.list-edit h4 .ec-muted {
+  font-weight: 400;
+}
+.list-row {
+  display: grid;
+  grid-template-columns: 1fr 140px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
 .save-bar {
   position: sticky;
   bottom: 0;

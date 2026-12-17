@@ -61,6 +61,29 @@ export interface Rules {
   /** 1: students see their assessment scores as marked; 0: once the results are published */
   students_see_scores: 0 | 1;
   bands: { grade: string; from: number }[];
+  /** what an award is classified by */
+  award_measure: AwardMeasure;
+  /** the years of study that count towards the classification */
+  award_years: AwardYears;
+  /** 1: failed attempts count too (a cumulative GPA); 0: each module's passing result */
+  award_counts_fails: 0 | 1;
+  /** the classes, highest first: none, awards are not classified */
+  award_bands: AwardBand[];
+  /** the points each grade earns, for the GPA */
+  grade_points: GradePoint[];
+}
+
+export const AWARD_MEASURES = ["Average mark", "GPA"] as const;
+export type AwardMeasure = (typeof AWARD_MEASURES)[number];
+export const AWARD_YEARS = ["All years", "Final year"] as const;
+export type AwardYears = (typeof AWARD_YEARS)[number];
+export interface AwardBand {
+  class_name: string;
+  lowest: number;
+}
+export interface GradePoint {
+  grade: string;
+  points: number;
 }
 
 export interface Entry {

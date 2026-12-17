@@ -37,6 +37,9 @@ DEFAULTS = {
 	"remark_days": 10,
 	"ca_close_days": 3,
 	"supp_moderation": 1,
+	"award_measure": "Average mark",
+	"award_years": "All years",
+	"award_counts_fails": 0,
 	"recognition_cap": 50,
 	"probation_share": 50,
 	"min_attendance": 0,
@@ -63,6 +66,11 @@ AUTOMATIC_STANDING = ("Good standing", "Probation")
 def ensure_defaults():
 	"""From every migrate: the defaults for anything never set, and a grading scale to start from"""
 	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Examination Settings'"))
+	if "award_measure" not in stored:
+		# the first time: classes and grade points to start from (educore.academics.classification)
+		from educore.academics import classification
+
+		classification.seed()
 	for field, value in DEFAULTS.items():
 		if field not in stored:
 			frappe.db.set_single_value("Examination Settings", field, value)
