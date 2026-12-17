@@ -7,7 +7,8 @@ account. EduCore adds:
 - ensure_fee_setup(): the accounts, item group and fee categories a university needs (run by the university
   setup; safe to re-run).
 - Fee Structure per programme offering and year: a part-time or distance offering, or another campus, has
-  its own fees and its own campus cost center.
+  its own fees and its own campus cost center. Its tuition is the year's, or per credit or module of the courses
+  the student registers for (educore.finance.fee_basis).
 - invoice_enrollment(): submitting a Program Enrollment invoices the offering's fee structure, posted to the
   campus cost center. (Education's own Fee Schedule invoicing clears the cost center on every line, which
   would put all campus income on Central Administration.)
@@ -119,6 +120,9 @@ def validate_fee_structure(doc, method=None):
 		doc.receivable_account = f"{STUDENT_DEBTORS} - {_abbr(doc.company)}"
 	if doc.academic_term:
 		frappe.throw(_("EduCore bills a year's fees on enrolment: leave Academic Term empty"))
+	from educore.finance import fee_basis
+
+	fee_basis.validate(doc)
 
 
 def before_submit_fee_structure(doc, method=None):
@@ -272,6 +276,11 @@ def _invoice_enrollment(enrollment, enrolled_by: str) -> str | None:
 				),
 			},
 		)
+	# tuition per credit or module: from the courses registered for (educore.finance.fee_basis)
+	from educore.finance import fee_basis
+
+	if fee_basis.per_course(structure):
+		fee_basis._append_tuition(invoice, structure, enrollment.student, enrollment.program, [row.course for row in enrollment.courses])
 	late_fee = _late_fee(enrollment)
 	if late_fee:
 		invoice.append(

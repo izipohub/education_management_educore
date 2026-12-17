@@ -789,6 +789,40 @@ CUSTOM_FIELDS = {
 			"insert_after": "educore_programme_offering",
 			"in_standard_filter": 1,
 		},
+		# what the tuition follows (educore.finance.fee_basis): the year, or the student's courses
+		{
+			"fieldname": "educore_fee_basis",
+			"label": "Tuition Charged",
+			"fieldtype": "Select",
+			"options": "Per year\nPer credit\nPer module",
+			"default": "Per year",
+			"insert_after": "campus",
+			"description": "Per year: the fee lines below are the year's fees. Per credit or per module: the lines below are charged once and the tuition is worked out from the courses the student registers for.",
+		},
+		{
+			"fieldname": "educore_tuition_category",
+			"label": "Tuition Fee Category",
+			"fieldtype": "Link",
+			"options": "Fee Category",
+			"default": "Tuition Fee",
+			"insert_after": "educore_fee_basis",
+			"depends_on": "eval:doc.educore_fee_basis && doc.educore_fee_basis != 'Per year'",
+		},
+		{
+			"fieldname": "educore_unit_rate",
+			"label": "Tuition per Credit or Module",
+			"fieldtype": "Currency",
+			"insert_after": "educore_tuition_category",
+			"depends_on": "eval:doc.educore_fee_basis && doc.educore_fee_basis != 'Per year'",
+		},
+		{
+			"fieldname": "educore_repeat_rate",
+			"label": "Tuition for a Repeated Module",
+			"fieldtype": "Currency",
+			"insert_after": "educore_unit_rate",
+			"depends_on": "eval:doc.educore_fee_basis && doc.educore_fee_basis != 'Per year'",
+			"description": "Per credit or module, for a module the student has taken before and not passed. 0: the same as a first attempt.",
+		},
 	],
 	"Sales Invoice": [
 		{
@@ -842,6 +876,24 @@ CUSTOM_FIELDS = {
 			"options": "Fee Waiver",
 			"read_only": 1,
 			"insert_after": "educore_sponsored_student",
+		},
+		# a course change on fees per credit or module (educore.finance.fee_basis): the extra invoice or credit note
+		{
+			"fieldname": "educore_adjusts_enrollment",
+			"label": "Course Change Fees For",
+			"fieldtype": "Link",
+			"options": "Program Enrollment",
+			"read_only": 1,
+			"insert_after": "educore_fee_waiver",
+		},
+		# withdrawing (educore.finance.refunds): the credit note for the share of the fees refunded
+		{
+			"fieldname": "educore_studies_request",
+			"label": "Studies Request",
+			"fieldtype": "Link",
+			"options": "Studies Request",
+			"read_only": 1,
+			"insert_after": "educore_adjusts_enrollment",
 		},
 	],
 	"Payment Entry": [
