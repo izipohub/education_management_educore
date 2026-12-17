@@ -38,10 +38,12 @@ SETTINGS_DEFAULTS = {
 def ensure_defaults():
 	"""From every migrate: the defaults above for anything a site has never set"""
 	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Registration Settings'"))
-	if "refund_before_start" not in stored:
+	if not frappe.db.get_global("educore_refund_schedule_seeded"):
+		# a flag, not a stored field: installing the DocType writes its field defaults
 		from educore.finance import refunds
 
 		refunds.seed()
+		frappe.db.set_global("educore_refund_schedule_seeded", 1)
 	for field, value in SETTINGS_DEFAULTS.items():
 		if field not in stored:
 			frappe.db.set_single_value("Registration Settings", field, value)

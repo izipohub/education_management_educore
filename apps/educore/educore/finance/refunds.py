@@ -42,6 +42,7 @@ def seed():
 				"share": share,
 			}
 		).db_insert()
+	frappe.clear_document_cache("Registration Settings", "Registration Settings")
 
 
 def schedule() -> dict:
