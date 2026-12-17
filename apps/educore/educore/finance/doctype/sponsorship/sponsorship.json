@@ -118,6 +118,29 @@
    "label": "Recorded By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "fieldname": "sponsor_section",
+   "fieldtype": "Section Break",
+   "label": "From the sponsor"
+  },
+  {
+   "fieldname": "sponsor_confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Sponsor Confirmed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "end_requested_on",
+   "fieldtype": "Datetime",
+   "label": "Sponsor Asked To End On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "end_reason",
+   "fieldtype": "Small Text",
+   "label": "Why The Sponsor Asked To End",
+   "read_only": 1
   }
  ],
  "field_order": [
@@ -134,7 +157,11 @@
   "amount",
   "sponsor_invoice",
   "credit_note",
-  "recorded_by"
+  "recorded_by",
+  "sponsor_section",
+  "sponsor_confirmed_on",
+  "end_requested_on",
+  "end_reason"
  ],
  "permissions": [
   {

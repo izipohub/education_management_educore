@@ -3,7 +3,8 @@ import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { onMounted, ref } from "vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
-import { type MyGuardian, type MyGuardians, getMyGuardians, shareWithGuardian } from "./api";
+import EcButton from "@/core/ui/EcButton.vue";
+import { type MyGuardian, type MyGuardians, getMyGuardians, inviteGuardian, shareWithGuardian } from "./api";
 
 /** An adult student decides which guardians see their results, attendance and fees; under 18 their guardians see them */
 const toast = useToast();
@@ -25,6 +26,18 @@ async function toggle(g: MyGuardian, share: boolean) {
     saving.value = null;
   }
 }
+
+async function invite(g: MyGuardian) {
+  saving.value = g.guardian;
+  try {
+    data.value = await inviteGuardian(g.guardian);
+    toast.add({ severity: "success", summary: `${g.name} is invited`, detail: "They get an email to set their password.", life: 5000 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not invited", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    saving.value = null;
+  }
+}
 </script>
 
 <template>
@@ -39,6 +52,7 @@ async function toggle(g: MyGuardian, share: boolean) {
           <span class="who">{{ g.name }}</span>
           <span class="sub">{{ g.relation === "Others" ? "Next of kin" : g.relation }}<template v-if="!g.has_login"> · no EduCore sign-in yet</template></span>
         </div>
+        <EcButton v-if="g.sees && !g.has_login" variant="ghost" size="sm" :loading="saving === g.guardian" @click="invite(g)">Invite to sign in</EcButton>
         <label class="share">
           <span class="ec-muted">{{ g.sees ? "Can see" : "Cannot see" }}</span>
           <ToggleSwitch

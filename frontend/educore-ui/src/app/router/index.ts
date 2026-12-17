@@ -1,3 +1,4 @@
+import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { createRouter, createWebHistory } from "vue-router";
@@ -58,6 +59,24 @@ export const router = createRouter({
       component: () => import("@/core/layouts/AppLayout.vue"),
       children: [
         { path: "", name: "home", component: () => import("@/modules/home/HomeView.vue"), meta: { title: "Home" } },
+        {
+          path: "university-rules",
+          name: "university-rules",
+          component: () => import("@/modules/institution/RulesView.vue"),
+          meta: { title: "University rules", roles: RULE_ROLES },
+        },
+        {
+          path: "my-wards",
+          name: "my-wards",
+          component: () => import("@/modules/guardian/GuardianView.vue"),
+          meta: { title: "My wards", roles: ["Guardian"] },
+        },
+        {
+          path: "my-sponsorships",
+          name: "my-sponsorships",
+          component: () => import("@/modules/sponsor/SponsorPortalView.vue"),
+          meta: { title: "Sponsored students", roles: ["Sponsor"] },
+        },
         {
           path: "admissions",
           name: "admissions",
@@ -675,6 +694,11 @@ router.beforeEach(async (to) => {
   }
   if (to.name === "home" && session.hasRole("Applicant") && !session.hasRole("University Staff")) {
     return { name: "application" };
+  }
+  // a guardian's home is their wards; a sponsor's, its students
+  if (to.name === "home" && !session.hasRole("University Staff")) {
+    if (session.hasRole("Guardian")) return { name: "my-wards" };
+    if (session.hasRole("Sponsor")) return { name: "my-sponsorships" };
   }
   return true;
 });

@@ -40,6 +40,39 @@
    "fieldtype": "Int",
    "label": "Days After Relieving Before The Login Closes",
    "non_negative": 1
+  },
+  {
+   "fieldname": "portals_section",
+   "fieldtype": "Section Break",
+   "label": "Guardians and sponsors"
+  },
+  {
+   "default": "1",
+   "description": "A guardian who may see a student's records (the student is under 18, or shares them) can be invited to sign in",
+   "fieldname": "guardian_logins",
+   "fieldtype": "Check",
+   "label": "Guardians Sign In"
+  },
+  {
+   "default": "1",
+   "description": "Guardians see their ward's fee statement as well as results, timetable and attendance",
+   "fieldname": "guardians_see_fees",
+   "fieldtype": "Check",
+   "label": "Guardians See Fees"
+  },
+  {
+   "default": "1",
+   "description": "The Financial Aid Officer can give a sponsor a login to see its students, invoices and statement",
+   "fieldname": "sponsor_logins",
+   "fieldtype": "Check",
+   "label": "Sponsors Sign In"
+  },
+  {
+   "default": "1",
+   "description": "Sponsors see the published results of the students they pay for, and download each one's progress report",
+   "fieldname": "sponsors_see_results",
+   "fieldtype": "Check",
+   "label": "Sponsors See Results"
   }
  ],
  "track_changes": 1,
@@ -87,6 +120,11 @@
   "policy_review_notice_months",
   "staff_access_section",
   "heads_request_access",
-  "leaver_login_grace_days"
+  "leaver_login_grace_days",
+  "portals_section",
+  "guardian_logins",
+  "guardians_see_fees",
+  "sponsor_logins",
+  "sponsors_see_results"
  ]
 }

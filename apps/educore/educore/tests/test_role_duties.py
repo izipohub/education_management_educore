@@ -340,3 +340,150 @@ class TestStaffAccess(IntegrationTestCase):
 		for user in holders:
 			frappe.db.set_value("User", user, "enabled", 0)
 		self.assertIn("facility_booking", approvals.unheld())
+
+
+FINANCIAL_AID = "financial-aid-officer" + D
+CASHIER = "cashier" + D
+
+
+class TestGuardiansAndSponsors(IntegrationTestCase):
+	"""4. Guardians see their wards' records (under 18, or shared) and sponsors their students, each on their own page"""
+
+	def setUp(self):
+		from educore.academics import guardian_portal
+		from educore.finance import sponsor_portal
+
+		self.guardians = guardian_portal
+		self.sponsors = sponsor_portal
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.sponsorship = frappe.db.get_value("Sponsorship", {"status": "Invoiced"}, ["name", "sponsor", "student"], as_dict=True)
+		if not self.student or not self.sponsorship or not frappe.db.exists("User", FINANCIAL_AID):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("portals")
+		# an adult student with a guardian who has an email address
+		frappe.db.set_value("Student", self.student, "date_of_birth", "2000-01-01")
+		self.guardian = frappe.get_doc(
+			{"doctype": "Guardian", "guardian_name": "Rauha Test", "email_address": "rauha.guardian@example.com"}
+		).insert(ignore_permissions=True).name
+		doc = frappe.get_doc("Student", self.student)
+		doc.append("guardians", {"guardian": self.guardian, "relation": "Mother"})
+		doc.save(ignore_permissions=True)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="portals")
+
+	def _share(self, share=1):
+		frappe.db.set_value("Student Guardian", {"parent": self.student, "guardian": self.guardian}, "educore_shares_records", share)
+
+	def test_adult_student_shares_before_a_guardian_is_invited(self):
+		frappe.set_user(STUDENT)
+		with self.assertRaises(frappe.ValidationError):
+			self.guardians.invite(self.student, self.guardian)
+		self._share()
+		result = self.guardians.invite(self.student, self.guardian)
+		self.assertEqual(result["user"], "rauha.guardian@example.com")
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Guardian", self.guardian, "user"), "rauha.guardian@example.com")
+		self.assertIn("Guardian", frappe.get_roles("rauha.guardian@example.com"))
+
+	def test_only_the_student_or_the_registry_invites(self):
+		self._share()
+		frappe.set_user(LECTURER)
+		with self.assertRaises(frappe.PermissionError):
+			self.guardians.invite(self.student, self.guardian)
+		frappe.set_user(REGISTRY)
+		self.assertFalse(self.guardians.invite(self.student, self.guardian)["already"])
+
+	def test_guardian_sees_a_ward_only_while_shared(self):
+		self._share()
+		frappe.set_user(REGISTRY)
+		user = self.guardians.invite(self.student, self.guardian)["user"]
+		frappe.set_user(user)
+		self.assertEqual([w["student"] for w in self.guardians.wards()], [self.student])
+		record = self.guardians.ward(self.student)
+		self.assertEqual(record["student"]["number"], self.student)
+		self.assertIsNotNone(record["fees"])
+		other = frappe.db.get_value("Student", {"name": ("!=", self.student), "enabled": 1}, "name")
+		with self.assertRaises(frappe.PermissionError):
+			self.guardians.ward(other)
+		# the student stops sharing: the ward goes
+		frappe.set_user("Administrator")
+		self._share(0)
+		frappe.set_user(user)
+		self.assertEqual(self.guardians.wards(), [])
+		with self.assertRaises(frappe.PermissionError):
+			self.guardians.ward(self.student)
+
+	def test_university_can_keep_fees_from_guardians_and_turn_logins_off(self):
+		self._share()
+		frappe.set_user(REGISTRY)
+		user = self.guardians.invite(self.student, self.guardian)["user"]
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Institution Settings", "guardians_see_fees", 0)
+		frappe.set_user(user)
+		self.assertIsNone(self.guardians.ward(self.student)["fees"])
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Institution Settings", "guardian_logins", 0)
+		frappe.set_user(REGISTRY)
+		with self.assertRaises(frappe.ValidationError):
+			self.guardians.invite(self.student, self.guardian)
+
+	def _sponsor_login(self):
+		frappe.db.set_value("Sponsor", self.sponsorship.sponsor, "email", "bursaries@nsfaf.example.com")
+		frappe.set_user(FINANCIAL_AID)
+		return self.sponsors.give_login(self.sponsorship.sponsor)["user"]
+
+	def test_financial_aid_gives_sponsor_logins_and_the_cashier_cannot(self):
+		frappe.db.set_value("Sponsor", self.sponsorship.sponsor, "email", "bursaries@nsfaf.example.com")
+		frappe.set_user(CASHIER)
+		with self.assertRaises(frappe.PermissionError):
+			self.sponsors.give_login(self.sponsorship.sponsor)
+		user = self._sponsor_login()
+		self.assertIn("Sponsor", frappe.get_roles(user))
+		self.sponsors.take_login(self.sponsorship.sponsor)
+		self.assertNotIn("Sponsor", frappe.get_roles(user))
+		self.assertFalse(frappe.db.get_value("Sponsor", self.sponsorship.sponsor, "portal_user"))
+
+	def test_sponsor_sees_its_students_confirms_and_asks_to_end(self):
+		user = self._sponsor_login()
+		frappe.set_user(user)
+		page = self.sponsors.overview()
+		self.assertIn(self.sponsorship.student, [s["student"] for s in page["students"]])
+		self.sponsors.confirm(self.sponsorship.name)
+		with self.assertRaises(frappe.ValidationError):
+			self.sponsors.ask_to_end(self.sponsorship.name, "")
+		self.sponsors.ask_to_end(self.sponsorship.name, "The student left the programme")
+		frappe.set_user("Administrator")
+		row = frappe.db.get_value("Sponsorship", self.sponsorship.name, ["sponsor_confirmed_on", "end_reason", "status"], as_dict=True)
+		self.assertTrue(row.sponsor_confirmed_on)
+		self.assertEqual(row.end_reason, "The student left the programme")
+		# ending stays Financial Aid's: the sponsorship is still invoiced, and it waits on their Home
+		self.assertEqual(row.status, "Invoiced")
+		self.assertGreaterEqual(self.sponsors.end_requests(), 1)
+		self.assertTrue(self.sponsors.sees_student(self.sponsorship.student, user))
+		self.assertFalse(self.sponsors.sees_student(self.student, user) and self.student != self.sponsorship.student)
+
+	def test_sponsor_cannot_touch_another_sponsors_students(self):
+		user = self._sponsor_login()
+		frappe.set_user("Administrator")
+		other = frappe.get_doc({"doctype": "Sponsor", "sponsor_name": "Another Fund", "sponsor_type": "Bursary"}).insert(ignore_permissions=True)
+		frappe.db.set_value("Sponsorship", self.sponsorship.name, "sponsor", other.name)
+		frappe.set_user(user)
+		with self.assertRaises(frappe.PermissionError):
+			self.sponsors.confirm(self.sponsorship.name)
+		self.assertNotIn(self.sponsorship.student, [s["student"] for s in self.sponsors.overview()["students"]])
+
+	def test_rules_sections_belong_to_their_offices(self):
+		from educore.institution import rules
+
+		frappe.set_user(FINANCIAL_AID)
+		rules.save({"sponsors_see_results": 0})
+		self.assertFalse(rules.on("sponsors_see_results"))
+		with self.assertRaises(frappe.PermissionError):
+			rules.save({"heads_request_access": 0})
+		frappe.set_user(REGISTRAR)
+		rules.save({"heads_request_access": 0, "sponsors_see_results": 1})
+		self.assertFalse(rules.on("heads_request_access"))
+		self.assertTrue(rules.on("sponsors_see_results"))

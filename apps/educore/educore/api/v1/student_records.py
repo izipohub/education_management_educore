@@ -207,8 +207,9 @@ def student(name: str) -> dict:
 	minor = is_minor(doc.date_of_birth)
 	guardians = []
 	for row in doc.guardians:
-		g = frappe.db.get_value("Guardian", row.guardian, ["mobile_number", "email_address", "work_address"], as_dict=True) or {}
+		g = frappe.db.get_value("Guardian", row.guardian, ["mobile_number", "email_address", "work_address", "user"], as_dict=True) or {}
 		guardians.append({
+			"guardian": row.guardian, "has_login": bool(g.get("user")),
 			"name": row.guardian_name, "relation": row.relation, "phone": g.get("mobile_number"), "email": g.get("email_address"), "address": g.get("work_address"),
 			# whether the guardian may see the student's records: under 18, or the student shares them (educore.academics.student_access)
 			"sees_records": minor or bool(row.get("educore_shares_records")),
@@ -586,3 +587,11 @@ def correction_document(name: str):
 	frappe.local.response.filename = file.file_name
 	frappe.local.response.filecontent = file.get_content()
 	frappe.local.response.type = "download"
+
+
+@frappe.whitelist(methods=["POST"])
+def invite_guardian(student_id: str, guardian: str) -> dict:
+	"""The registry invites a guardian who may see the student's records to sign in (educore.academics.guardian_portal)"""
+	from educore.academics import guardian_portal
+
+	return guardian_portal.invite(student_id, guardian)

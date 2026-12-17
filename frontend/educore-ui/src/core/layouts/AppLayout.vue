@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RULE_ROLES } from "@/modules/institution/rules";
 import {
   Award,
   BadgeCheck,
@@ -145,7 +146,7 @@ interface NavItem {
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner"];
+const STAFF_HOME = ["University Staff", "External Examiner"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -155,6 +156,8 @@ const NAV: NavItem[] = [
   { label: "Home", icon: House, to: "/", roles: STAFF_HOME },
   { label: "Management", icon: ChartColumn, to: "/management", roles: MANAGEMENT_ROLES },
   { label: "My application", icon: FileText, to: "/application", roles: ["Applicant"] },
+  { label: "My wards", icon: UsersRound, to: "/my-wards", roles: ["Guardian"] },
+  { label: "Sponsored students", icon: HandCoins, to: "/my-sponsorships", roles: ["Sponsor"] },
   { label: "My HR", icon: IdCard, to: "/my-hr", roles: [], flag: "staff_record" },
   { label: "My studies", icon: BookOpen, to: "/my-studies", roles: STUDENT, section: "Studies" },
   { label: "Assessments", icon: ListChecks, to: "/my-studies/assessments", roles: STUDENT, section: "Studies" },
@@ -216,6 +219,7 @@ const NAV: NavItem[] = [
   { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Enquiry categories", icon: ListTree, to: "/enquiry-categories", roles: CATEGORY_ROLES, section: "Setup" },
+  { label: "University rules", icon: SlidersHorizontal, to: "/university-rules", roles: RULE_ROLES, section: "Setup" },
   { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["Registrar", "Bursar"], section: "Setup" },
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
   { label: "View as", icon: Eye, to: "/view-as", roles: ICT_ROLES, section: "Setup" },

@@ -157,3 +157,6 @@ export interface MyGuardians {
 export const getMyGuardians = () => get<MyGuardians>("educore.api.v1.student.my_guardians");
 export const shareWithGuardian = (guardian: string, share: boolean) =>
   post<MyGuardians>("educore.api.v1.student.share_with_guardian", { guardian, share: share ? 1 : 0 });
+
+/** the student invites a guardian who sees their records to sign in (educore.academics.guardian_portal) */
+export const inviteGuardian = (guardian: string) => post<MyGuardians>("educore.api.v1.student.invite_guardian", { guardian });

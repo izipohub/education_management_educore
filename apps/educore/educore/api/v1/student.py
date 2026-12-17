@@ -307,3 +307,13 @@ def share_with_guardian(guardian: str, share: int | str | bool) -> dict:
 			}
 		).insert(ignore_permissions=True)
 	return _guardians(student)
+
+
+@frappe.whitelist(methods=["POST"])
+def invite_guardian(guardian: str) -> dict:
+	"""The student invites one of their guardians to sign in and see what they share (educore.academics.guardian_portal)"""
+	from educore.academics import guardian_portal
+
+	student = _current_student().name
+	result = guardian_portal.invite(student, guardian)
+	return {**_guardians(student), "invited": result}

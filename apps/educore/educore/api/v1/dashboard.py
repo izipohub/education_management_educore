@@ -433,6 +433,8 @@ def _work() -> list[dict]:
 		items += _safely(_payroll_work)
 	if _has(("Student Affairs Officer",)):
 		items += _safely(_discipline_work)
+	if _has(("Financial Aid Officer",)):
+		items += _safely(_financial_aid_work)
 	from educore.staff import leave as staff_leave
 
 	if staff_leave.is_hr() or staff_leave.manages():
@@ -668,6 +670,12 @@ def _finance_work() -> list:
 	from educore.api.v1 import student_payments
 
 	return [_item(_("Payments to assign"), len(student_payments._waiting()), "/student-payments")]
+
+
+def _financial_aid_work() -> list:
+	from educore.finance import sponsor_portal
+
+	return [_item(_("Sponsors asking to end a sponsorship"), sponsor_portal.end_requests(), "/sponsors")]
 
 
 def _staff_leave_work() -> list:

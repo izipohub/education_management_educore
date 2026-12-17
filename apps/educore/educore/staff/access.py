@@ -57,10 +57,9 @@ def approval_for(position: str) -> str:
 
 
 def _heads_may_request() -> bool:
-	"""On unless the university turned it off (a new setting has no saved value until someone saves it)"""
-	saved = frappe.db.sql("select value from tabSingles where doctype = 'Institution Settings' and field = 'heads_request_access'")
-	saved = saved[0][0] if saved else None
-	return saved is None or cint(saved) == 1
+	from educore.institution import rules
+
+	return rules.on("heads_request_access")
 
 
 def can_request(position: str | None = None) -> bool:
@@ -280,7 +279,9 @@ def waiting() -> int:
 
 
 def _grace() -> int:
-	return cint(frappe.db.get_single_value("Institution Settings", "leaver_login_grace_days"))
+	from educore.institution import rules
+
+	return cint(rules.number("leaver_login_grace_days"))
 
 
 def close_leavers():

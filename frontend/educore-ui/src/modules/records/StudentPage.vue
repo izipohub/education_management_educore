@@ -19,7 +19,7 @@ import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
 import CorrectParticularsModal from "./CorrectParticularsModal.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type RecordHold, type RecordPart, type StudentRecord, correctionDocumentUrl, getStudent, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
+import { type RecordHold, type RecordPart, type StudentRecord, correctionDocumentUrl, getStudent, inviteGuardian, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
 import Checkbox from "primevue/checkbox";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import StatTile from "@/core/ui/StatTile.vue";
@@ -80,6 +80,23 @@ async function move() {
 
 // an interrupted student returning before the year they gave (the Registry)
 const toast = useToast();
+
+/** who invites a guardian to sign in (educore.academics.guardian_portal.INVITE_ROLES) */
+const GUARDIAN_INVITE_ROLES = ["Registrar", "Registry Officer", "Student Affairs Officer"];
+const inviting = ref<string | null>(null);
+async function invite(guardian: string, name: string) {
+  if (!record.value) return;
+  inviting.value = guardian;
+  try {
+    await inviteGuardian(record.value.name, guardian);
+    toast.add({ severity: "success", summary: `${name} is invited`, detail: "They get an email to set their password.", life: 5000 });
+    record.value = await getStudent(record.value.name);
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not invited", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    inviting.value = null;
+  }
+}
 const resuming = ref(false);
 async function resume() {
   if (!record.value) return;
@@ -574,7 +591,15 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
               <dt>{{ g.relation === "Others" ? "Next of kin" : g.relation }}</dt>
               <dd>
                 {{ g.name }}<template v-if="g.phone"> · {{ g.phone }}</template><template v-if="g.email"> · {{ g.email }}</template>
-                <span class="kin-access">{{ g.sees_records ? "Sees the student's results and fees" : "Next of kin only: the student has not shared their records" }}</span>
+                <span class="kin-access">{{ g.sees_records ? "Sees the student's results and fees" : "Next of kin only: the student has not shared their records" }}<template v-if="g.has_login"> · signs in to EduCore</template></span>
+                <EcButton
+                  v-if="g.sees_records && !g.has_login && g.email && session.hasRole(...GUARDIAN_INVITE_ROLES)"
+                  variant="ghost"
+                  size="sm"
+                  :loading="inviting === g.guardian"
+                  @click="invite(g.guardian, g.name)"
+                  >Invite to sign in</EcButton
+                >
               </dd>
             </div>
           </dl>

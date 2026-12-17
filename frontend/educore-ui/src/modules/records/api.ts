@@ -58,7 +58,17 @@ export interface StudentRecord {
   /** educore_accommodations: what Student Affairs approved for lecturers and invigilators to provide (no diagnosis) */
   particulars: Partial<Personal> & { educore_accommodations?: string | null };
   /** sees_records: the guardian sees the student's results, attendance and fees (under 18, or the student shares them) */
-  guardians: { name: string; relation: string | null; phone: string | null; email: string | null; address: string | null; sees_records: boolean }[];
+  guardians: {
+    guardian: string;
+    name: string;
+    relation: string | null;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    sees_records: boolean;
+    /** signs in to EduCore as a guardian */
+    has_login: boolean;
+  }[];
   /** Student Affairs records the approved accommodations (setAccommodations) */
   may_set_accommodations: boolean;
   /** sponsors paying the student's fees, by year (educore.finance.sponsors) */
@@ -217,3 +227,7 @@ export async function correctParticulars(student: string, changes: Partial<Recor
   }
 }
 export const correctionDocumentUrl = (name: string) => `/api/method/${API}.correction_document?name=${encodeURIComponent(name)}`;
+
+/** the registry invites a guardian who may see the student's records to sign in (educore.academics.guardian_portal) */
+export const inviteGuardian = (student: string, guardian: string) =>
+  post<{ guardian: string; user: string; already: boolean }>(`${API}.invite_guardian`, { student_id: student, guardian });
