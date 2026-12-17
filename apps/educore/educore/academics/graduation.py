@@ -5,6 +5,10 @@ on the curriculum reach the programme's total (Program.educore_credits; without 
 decide). The Registrar confirms completion once the Senate (or the board it delegates to) has approved the award:
 the Student's completion fields are set, and the academic record becomes final. A standing set by hand (On hold,
 Excluded) holds the confirmation back.
+
+A result changed after completion (educore.academics.amendments) can leave the requirements unmet. The completion
+is then put under review: the award certificate waits, and the holder of the "graduation" approval keeps it (the
+change does not affect the award) or withdraws it, with the Senate meeting that decided.
 """
 
 import frappe
@@ -47,7 +51,8 @@ def progress(student: str) -> dict:
 		"Student",
 		student,
 		["name", "student_name", "campus", "educore_academic_standing as standing", "educore_completed_on as completed_on",
-		 "educore_completed_programme as completed_programme", "educore_completion_reference as reference"],
+		 "educore_completed_programme as completed_programme", "educore_completion_reference as reference",
+		 "educore_completion_review as review"],
 		as_dict=True,
 	)
 	enrolment = latest_programme(student) or {}
@@ -96,3 +101,55 @@ def confirm(student: str, reference: str, completed_on: str):
 		student, "programme_completed", frappe.get_doc("Student", student),
 		programme=state["program"], reference=reference, completed_on=notify.date(completed_on),
 	)
+
+
+def revisit(student: str, why: str) -> bool:
+	"""After a result changed: a completed student who no longer meets the programme's requirements has the
+	completion put under review, and those who confirm completions are told. True when it was."""
+	state = progress(student)
+	if state["status"] != COMPLETED:
+		return False
+	needed = frappe.get_cached_value("Program", state["program"], "educore_credits") or 0
+	now = assess(rules.curriculum(state["program"], student), rules.results_by_course(student), needed)
+	if now["meets"]:
+		return False
+	missing = ", ".join(now["outstanding"]) or _("{0} of {1} credits").format(now["credits_passed"], needed)
+	review = _("{0}. Not met now: {1}").format(why, missing)
+	frappe.db.set_value("Student", student, "educore_completion_review", review)
+	frappe.get_doc("Student", student).add_comment("Info", _("Completion under review: {0}").format(review))
+	from educore import notifications
+	from educore.access import approvals
+
+	for user in approvals.users_holding("graduation"):
+		notifications.post(
+			user,
+			_("Completion to review: {0}").format(state["student_name"]),
+			_("{0} completed the {1}, but {2}").format(state["student_name"], state["program"], review),
+			"/graduation",
+			frappe.get_doc("Student", student),
+		)
+	return True
+
+
+def settle_review(student: str, keep: bool, reference: str):
+	"""The completion under review kept, or withdrawn, as the Senate decided"""
+	state = progress(student)
+	if not state.get("review"):
+		frappe.throw(_("{0}'s completion is not under review").format(state["student_name"]))
+	reference = (reference or "").strip()
+	if not reference:
+		frappe.throw(_("Name the Senate meeting that decided"))
+	doc = frappe.get_doc("Student", student)
+	if keep:
+		frappe.db.set_value("Student", student, "educore_completion_review", None)
+		doc.add_comment("Info", _("Completion kept after review ({0})").format(reference))
+		return
+	frappe.db.set_value(
+		"Student",
+		student,
+		{"educore_completed_on": None, "educore_completed_programme": None, "educore_completion_reference": None, "educore_completion_review": None},
+	)
+	doc.add_comment("Info", _("Completion of the {0} withdrawn ({1}): {2}").format(state["program"], reference, state["review"]))
+	from educore.academics import notify
+
+	notify.send(student, "programme_completion_withdrawn", doc, programme=state["program"], reference=reference)

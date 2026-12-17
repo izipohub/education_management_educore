@@ -45,6 +45,8 @@ export interface Rules {
   supplementary_after_special: 0 | 1;
   /** days after publication to ask for a re-mark or appeal; 0: no limit */
   remark_days: number;
+  /** days before a class's examination its CA closes by itself; 0: the lecturer closes it */
+  ca_close_days: number;
   probation_share: number;
   /** the sheet follows its module's own CA weight, admission CA and sub-minimum */
   own_scheme?: boolean;
@@ -109,6 +111,12 @@ export interface Sheet {
   /** the CA closed before the examination, deciding who may write it */
   ca_closed?: boolean;
   ca_closed_on?: string | null;
+  /** the class's main examination paper, once it is on a timetable */
+  exam_day?: string | null;
+  /** the examination has come with the CA still open: examination marks wait for it to close */
+  exam_marks_wait?: boolean;
+  /** days before the examination the CA closes by itself (0: the lecturer closes it) */
+  ca_close_days?: number;
   can_reopen_ca?: boolean;
   /** students who joined or left the class since the marks left the lecturer */
   class_changes?: { joined: string[]; left: string[] } | null;

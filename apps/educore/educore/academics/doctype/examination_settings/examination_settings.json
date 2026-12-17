@@ -133,6 +133,13 @@
    "label": "Days to Ask for a Re-mark or Appeal",
    "default": "10",
    "description": "After results are published. 0: no limit. Corrections of errors have no limit."
+  },
+  {
+   "fieldname": "ca_close_days",
+   "fieldtype": "Int",
+   "label": "Days Before the Examination the CA Closes",
+   "default": "3",
+   "description": "The CA of a class closes by itself this many days before its examination paper, if every CA mark is in; until then its lecturers are reminded each day. Examination marks wait for the CA to close once the paper's day has come. 0: the lecturer closes it."
   }
  ],
  "actions": [],
@@ -163,6 +170,7 @@
   "supplementary_cap",
   "supplementary_after_special",
   "remark_days",
+  "ca_close_days",
   "grades_section",
   "grading_scale",
   "grades_column",

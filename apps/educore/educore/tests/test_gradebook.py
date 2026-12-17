@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from educore.api.v1 import examinations as api
+from educore.tests.utils import no_ca_deadline
 
 GROUP = "CMP2521 WHK 2026"  # marks still with the lecturer
 LECTURER = "lecturer.comp.whk@educore.localhost"
@@ -21,6 +22,7 @@ class TestGradebook(IntegrationTestCase):
 		if frappe.db.get_value("Mark Sheet", {"student_group": GROUP}, "status") not in (None, "Draft"):
 			self.skipTest("the marks are no longer with the lecturer")
 		frappe.db.savepoint("gradebook_test")
+		no_ca_deadline(self)
 		frappe.set_user(LECTURER)
 		self.sheet = api.my_sheet(GROUP)
 		self.student = self.sheet["entries"][0]["student"]

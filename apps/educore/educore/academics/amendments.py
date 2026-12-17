@@ -191,6 +191,11 @@ def approve(doc, sheet, board_reference: str, note: str | None = None):
 	)
 	doc.save(ignore_permissions=True)
 	results.update_standing([doc.student], sheet.academic_year)
+	# a completed student whose programme's requirements the change leaves unmet: the completion is reviewed
+	if doc.old_result != entry.result:
+		from educore.academics import graduation
+
+		graduation.revisit(doc.student, _("{0} for {1}: {2} to {3}").format(_(doc.kind), doc.course, doc.old_result or "-", entry.result or "-"))
 	shown = entry.final_mark is not None and entry.result not in (results.NOT_ADMITTED, results.ABSENT)
 	notify.send(
 		doc.student,

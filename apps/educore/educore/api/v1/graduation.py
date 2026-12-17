@@ -62,3 +62,13 @@ def confirm(students: list[str] | str, reference: str, completed_on: str | None 
 		frappe.get_doc("Student", student).check_permission("read")
 		graduation.confirm(student, reference, completed_on)
 	return {"confirmed": len(students)}
+
+
+@frappe.whitelist(methods=["POST"])
+def settle_review(student: str, keep: bool | int | str, reference: str) -> dict:
+	"""A completion under review (a result changed after it): kept, or withdrawn, with the Senate meeting"""
+	_require(approvals.holders("graduation"))
+	approvals.require("graduation")
+	frappe.get_doc("Student", student).check_permission("read")
+	graduation.settle_review(student, str(keep).lower() in ("1", "true"), reference)
+	return graduation.progress(student)

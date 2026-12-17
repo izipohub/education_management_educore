@@ -35,6 +35,7 @@ DEFAULTS = {
 	"supplementary_after_special": 1,
 	"attendance_bars_exam": 0,
 	"remark_days": 10,
+	"ca_close_days": 3,
 	"probation_share": 50,
 	"min_attendance": 0,
 	"students_see_scores": 1,

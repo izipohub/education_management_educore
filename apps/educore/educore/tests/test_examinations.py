@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from educore.academics import notify, results
 from educore.api.v1 import examinations as api
+from educore.tests.utils import no_ca_deadline
 
 CLASS = "CMP1511 WHK 2026"
 LECTURER = "lecturer.comp.whk@educore.localhost"
@@ -26,6 +27,7 @@ class TestExaminations(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		results.ensure_defaults()
+		no_ca_deadline(self)
 		if frappe.db.exists("Mark Sheet", CLASS):
 			frappe.delete_doc("Mark Sheet", CLASS, force=True, ignore_permissions=True)
 		self.addCleanup(frappe.set_user, "Administrator")

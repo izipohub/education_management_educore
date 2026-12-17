@@ -1142,6 +1142,7 @@ CUSTOM_FIELDS["Student"].extend(
 		{"fieldname": "educore_completed_on", "label": "Completed On", "fieldtype": "Date", "read_only": 1, "insert_after": "educore_completion_section"},
 		{"fieldname": "educore_completed_programme", "label": "Programme Completed", "fieldtype": "Link", "options": "Program", "read_only": 1, "insert_after": "educore_completed_on"},
 		{"fieldname": "educore_completion_reference", "label": "Approved By", "fieldtype": "Data", "read_only": 1, "insert_after": "educore_completed_programme", "description": "The Senate or board meeting that approved the award."},
+		{"fieldname": "educore_completion_review", "label": "Completion Under Review", "fieldtype": "Small Text", "read_only": 1, "insert_after": "educore_completion_reference", "description": "A result changed after completion and the programme's requirements are no longer met: the Registrar keeps or withdraws the completion."},
 	]
 )
 # the accommodations Student Affairs approved for a student (extra examination time, a reader, a seat near the

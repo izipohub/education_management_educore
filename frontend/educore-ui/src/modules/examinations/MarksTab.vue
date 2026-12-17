@@ -13,6 +13,7 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
+import { formatDate } from "@/core/format";
 import { type Entry, type Sheet, caOnly, closeCa, mySheet, saveMarks, saveSupplementary, submitMarks, submitSupplementary, workOut, workOutSitting } from "./api";
 
 /**
@@ -53,6 +54,16 @@ const caClosed = computed(() => Boolean(sheet.value?.ca_closed));
 const caEditable = computed(() => editable.value && !caClosed.value && !sheet.value?.ca_from_gradebook);
 /** a module assessed by CA alone has no examination, no absence and no admission */
 const noExam = computed(() => Boolean(sheet.value && caOnly(sheet.value.rules)));
+/** the examination has come with the CA open: saving examination marks closes it first */
+const examLocked = computed(() => Boolean(sheet.value?.exam_marks_wait));
+/** when the CA closes by itself, before the examination on the timetable */
+const caDeadline = computed(() => {
+  const s = sheet.value;
+  if (!s || caClosed.value || noExam.value || !s.exam_day || !s.ca_close_days) return "";
+  const d = new Date(`${s.exam_day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - s.ca_close_days);
+  return `The examination is on ${formatDate(s.exam_day)}. The CA closes by itself on ${formatDate(d.toISOString().slice(0, 10))} if every mark is in.`;
+});
 const none = { final_mark: null, grade: null, result: null };
 const live = (e: Entry) => (sheet.value && !e.withdrawn ? workOut(e, sheet.value.rules) : none);
 const input = (e: Entry) => ({ student: e.student, ca_mark: e.ca_mark, exam_mark: e.exam_mark, absent: e.absent });
@@ -185,6 +196,8 @@ const rulesNote = computed(() => {
   <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
   <template v-else-if="sheet">
     <Message v-if="sheet.return_note && editable" severity="warn" :closable="false">Returned by the department: {{ sheet.return_note }}</Message>
+    <Message v-if="examLocked && editable" severity="warn" :closable="false">The examination has been written with the CA still open. Saving examination marks closes the CA first, so every CA mark must be in. Students the CA does not admit get no examination mark.</Message>
+    <Message v-else-if="caDeadline && editable" severity="info" :closable="false">{{ caDeadline }}</Message>
     <section class="ec-card tab">
       <div class="bar">
         <StatusTag kind="marks" :value="sheet.status" />

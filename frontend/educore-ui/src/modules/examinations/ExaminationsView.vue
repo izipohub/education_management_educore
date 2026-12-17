@@ -145,6 +145,7 @@ const form = reactive({
   supplementary_cap: 50,
   supplementary_after_special: 1 as 0 | 1,
   remark_days: 10,
+  ca_close_days: 3,
   probation_share: 50,
   grading_scale: "" as string | null,
   students_see_scores: 1 as 0 | 1,
@@ -233,6 +234,9 @@ async function saveTheRules() {
           </SettingRow>
           <SettingRow label="Days to ask for a re-mark or appeal" help="After the results are published. 0: no limit" for="remark">
             <InputNumber v-model="form.remark_days" input-id="remark" :min="0" :max="365" show-buttons :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="Days before the examination the CA closes" help="It closes by itself if every CA mark is in, and lecturers are reminded until then. 0: the lecturer closes it" for="ca-close">
+            <InputNumber v-model="form.ca_close_days" input-id="ca-close" :min="0" :max="60" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
           <SettingRow label="Students see their assessment scores as marked" help="Off: once the results are published" for="see-scores">
             <ToggleSwitch

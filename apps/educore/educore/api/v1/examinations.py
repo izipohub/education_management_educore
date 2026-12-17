@@ -36,7 +36,7 @@ def _readers() -> tuple[str, ...]:
 	return (*READ_ROLES, *approvals.holders_of(PLAN, MODERATION, MARKS, RESULTS))
 RULE_FIELDS = (
 	"ca_weight", "exam_admission_ca", "exam_subminimum", "rounding", "min_attendance", "attendance_bars_exam", "pass_mark", "supplementary_from",
-	"supplementary_cap", "supplementary_after_special", "remark_days", "probation_share", "grading_scale", "students_see_scores",
+	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "probation_share", "grading_scale", "students_see_scores",
 )
 #: rules that are a share of 100
 PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share")
@@ -225,6 +225,9 @@ def _out(doc, group: str) -> dict:
 		# the CA closed before the examination, and with it who may write it
 		"ca_closed": bool(doc and doc.get("ca_closed")),
 		"ca_closed_on": str(doc.ca_closed_on) if doc and doc.get("ca_closed_on") else None,
+		"exam_day": str(exam_day(group) or "") or None,
+		"exam_marks_wait": bool(doc) and exam_marks_wait(doc),
+		"ca_close_days": frappe.utils.cint(results.settings().get("ca_close_days")),
 		"class_changes": _class_changes(doc),
 		"supp_board_reference": doc.supp_board_reference if doc else None,
 		"summary": results.summary(doc) if doc else None,
@@ -268,6 +271,8 @@ def save_marks(group: str, entries: list | str) -> dict:
 
 def _apply(doc, entries, note: str | None = None):
 	given = {e.get("student"): e for e in (frappe.parse_json(entries) or [])}
+	if not note and exam_marks_wait(doc) and any(results.mark(e.get("exam_mark")) is not None or e.get("absent") for e in given.values()):
+		given = _close_first(doc, given)
 	for entry in doc.entries:
 		if entry.student not in given or entry.get("withdrawn"):
 			continue
@@ -282,6 +287,22 @@ def _apply(doc, entries, note: str | None = None):
 		if note and before != (entry.ca_mark, entry.exam_mark, entry.absent):
 			entry.moderation_note = note
 	results.work_out_sheet(doc)
+
+
+def _close_first(doc, given: dict) -> dict:
+	"""The examination came with the CA still open: the CA closes before any examination mark goes in, so who
+	was admitted is decided by the CA alone; a student not admitted has no examination mark"""
+	if not gradebook.uses_gradebook(doc):
+		for entry in results.active(doc):
+			if entry.student in given and "ca_mark" in given[entry.student]:
+				entry.ca_mark = results.store(given[entry.student].get("ca_mark"))
+	if not results.exam_only(results.rules_for(doc)):
+		missing = [e.student_name or e.student for e in results.active(doc) if results.mark(e.ca_mark) is None]
+		if missing:
+			frappe.throw(_("The examination has been written, so the CA closes before the examination marks go in. CA still missing for: {0}").format(", ".join(missing)))
+	close(doc, automatic=True)
+	barred = {e.student for e in results.active(doc) if e.admission == results.NOT_ADMITTED}
+	return {s: {**e, "exam_mark": None, "absent": 0} if s in barred else e for s, e in given.items()}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -376,13 +397,43 @@ def close_ca(group: str) -> dict:
 		frappe.throw(_("The CA is already closed"))
 	if gradebook.uses_gradebook(doc) and doc.plan_status != gradebook.APPROVED:
 		frappe.throw(_("The assessment plan is not approved yet"))
+	close(doc)
+	return {**_out(doc, group), "can_edit": True}
+
+
+def close(doc, automatic: bool = False):
+	"""Close the CA, keep the sheet, and tell the students who may not write the examination"""
 	results.close_ca(doc)
 	doc.save(ignore_permissions=True)
 	barred = [e for e in results.active(doc) if e.admission == results.NOT_ADMITTED]
-	doc.add_comment("Workflow", _("CA closed: {0} of {1} students admitted to the examination").format(len(results.active(doc)) - len(barred), len(results.active(doc))))
+	admitted = len(results.active(doc)) - len(barred)
+	if automatic:
+		doc.add_comment("Workflow", _("CA closed by the examination date: {0} of {1} students admitted to the examination").format(admitted, len(results.active(doc))))
+	else:
+		doc.add_comment("Workflow", _("CA closed: {0} of {1} students admitted to the examination").format(admitted, len(results.active(doc))))
 	for entry in barred:
 		notify.send(entry.student, "exam_not_admitted", doc, courses=doc.course, reason=entry.admission_reason)
-	return {**_out(doc, group), "can_edit": True}
+
+
+def exam_day(group: str):
+	"""The day of the class's main examination paper, once it is on an examination timetable"""
+	day = frappe.db.sql(
+		"""select min(p.exam_date) from `tabExamination Paper` p join `tabExamination Session` s on s.name = p.session
+		where p.student_group = %s and s.kind = 'Main'""",
+		group,
+	)
+	return day[0][0] if day and day[0][0] else None
+
+
+def exam_marks_wait(doc) -> bool:
+	"""Once the class's examination has come, its examination marks wait for the CA to close: who may write it
+	is decided by the CA, not by the examination"""
+	if doc.get("ca_closed") or not frappe.utils.cint(results.settings().get("ca_close_days")):
+		return False
+	if results.ca_only(results.rules_for(doc)):
+		return False
+	day = exam_day(doc.student_group)
+	return bool(day and frappe.utils.getdate(day) <= frappe.utils.getdate())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -743,6 +794,8 @@ def save_rules(data: dict | str) -> dict:
 		frappe.throw(_("Choose how final marks are rounded"))
 	if frappe.utils.cint(s.remark_days) < 0:
 		frappe.throw(_("The days to ask for a re-mark cannot be negative"))
+	if frappe.utils.cint(s.ca_close_days) < 0:
+		frappe.throw(_("The days before the examination cannot be negative"))
 	if s.grading_scale and not frappe.db.exists("Grading Scale", {"name": s.grading_scale, "docstatus": 1}):
 		frappe.throw(_("Choose a grading scale"))
 	s.save(ignore_permissions=True)

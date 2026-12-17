@@ -204,6 +204,16 @@ TEMPLATES = {
 		"my-studies",
 		"Office of the Registrar",
 	),
+	"programme_completion_withdrawn": (
+		"Programme completion withdrawn: {programme}",
+		[
+			"Dear {first_name},",
+			"After a change to one of your results, you no longer meet the requirements of the {programme}. The {reference} withdrew its completion.",
+			"Your record on My studies shows what is still outstanding. The Office of the Registrar can tell you more.",
+		],
+		"my-studies",
+		"Office of the Registrar",
+	),
 }
 
 
