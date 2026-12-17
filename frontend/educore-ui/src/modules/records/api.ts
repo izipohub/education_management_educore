@@ -83,6 +83,31 @@ export interface StudentRecord {
   invoices: { name: string; posting_date: string; grand_total: number; outstanding_amount: number; status: string }[];
   owing: number;
   documents: { document_type: string; status: string; file_url: string | null }[];
+  /** corrections of name, date of birth, gender and identity numbers by the Registry (educore.academics.particulars);
+   * only for those who see the particulars */
+  corrections: Corrections | null;
+}
+
+export type CorrectableField = "first_name" | "middle_name" | "last_name" | "date_of_birth" | "gender" | "educore_national_id" | "educore_passport_number";
+
+export interface Correction {
+  name: string;
+  reason: string;
+  corrected_by: string;
+  corrected_by_name: string;
+  corrected_on: string;
+  /** transcripts and certificates issued before the correction, to reissue */
+  reissue: string | null;
+  has_document: boolean;
+  changes: { label: string; before: string; after: string }[];
+}
+
+export interface Corrections {
+  can_correct: boolean;
+  /** the values on record, for the Registry's form */
+  current: Record<CorrectableField, string> | null;
+  genders: string[];
+  history: Correction[];
 }
 
 const API = "educore.api.v1.student_records";
@@ -178,3 +203,17 @@ export const RECORD_ROLES = [
   "Financial Aid Officer",
   "Accommodation Officer",
   ];
+
+export async function correctParticulars(student: string, changes: Partial<Record<CorrectableField, string>>, reason: string, file: File): Promise<StudentRecord> {
+  const form = new FormData();
+  form.append("student_id", student);
+  form.append("changes", JSON.stringify(changes));
+  form.append("reason", reason);
+  form.append("file", file);
+  try {
+    return (await http.post<{ message: StudentRecord }>(`/api/method/${API}.correct_particulars`, form)).data.message;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+export const correctionDocumentUrl = (name: string) => `/api/method/${API}.correction_document?name=${encodeURIComponent(name)}`;

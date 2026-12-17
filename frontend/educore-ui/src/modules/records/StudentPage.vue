@@ -17,8 +17,9 @@ import { formatDate, formatMoney } from "@/core/format";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
+import CorrectParticularsModal from "./CorrectParticularsModal.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type RecordHold, type RecordPart, type StudentRecord, getStudent, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
+import { type RecordHold, type RecordPart, type StudentRecord, correctionDocumentUrl, getStudent, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
 import Checkbox from "primevue/checkbox";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import StatTile from "@/core/ui/StatTile.vue";
@@ -32,6 +33,8 @@ const router = useRouter();
 const record = ref<StudentRecord | null>(null);
 /** reporting the student's misconduct to Student Affairs */
 const reporting = ref(false);
+/** the Registry correcting the student's name, date of birth, gender or identity number */
+const correcting = ref(false);
 const error = ref("");
 
 watch(
@@ -536,6 +539,25 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
             <div v-if="record.joining_date"><dt>Date of first registration</dt><dd>{{ formatDate(record.joining_date) }}</dd></div>
             <div v-if="record.application && sees('particulars')"><dt>Application reference</dt><dd>{{ record.application }}</dd></div>
           </dl>
+          <template v-if="record.corrections?.can_correct" #footer>
+            <EcButton label="Correct particulars" variant="ghost" size="sm" @click="correcting = true" />
+          </template>
+        </EcPanel>
+        <EcPanel v-if="record.corrections?.history.length" title="Corrections of particulars" flush>
+          <table class="ec-table">
+            <thead><tr><th>When</th><th>What changed</th><th>Reason</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="c in record.corrections.history" :key="c.name">
+                <td class="ec-nowrap">{{ formatDate(c.corrected_on.slice(0, 10)) }}<span class="sub-line ec-muted">{{ c.corrected_by_name }}</span></td>
+                <td>
+                  <div v-for="ch in c.changes" :key="ch.label">{{ ch.label }}: {{ ch.before || "blank" }} → {{ ch.after || "blank" }}</div>
+                  <span v-if="c.reissue" class="sub-line reissue">To reissue: {{ c.reissue.split("\n").join("; ") }}</span>
+                </td>
+                <td>{{ c.reason }}</td>
+                <td><a v-if="c.has_document" :href="correctionDocumentUrl(c.name)" target="_blank" rel="noopener">Document</a></td>
+              </tr>
+            </tbody>
+          </table>
         </EcPanel>
         <EcPanel title="Contact details">
           <dl class="ec-facts">
@@ -714,7 +736,8 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
     </template>
   </EcModal>
   <CameraCapture v-model:open="camera" :saving="uploading" title="Student photograph" @capture="savePhoto" />
-  <ReportMisconductModal v-if="record" v-model:open="reporting" :students="[{ student: record.name, student_name: record.student_name }]" />
+  <CorrectParticularsModal v-if="record?.corrections" v-model:open="correcting" :student="record.name" :corrections="record.corrections" @corrected="(r) => (record = r)" />
+    <ReportMisconductModal v-if="record" v-model:open="reporting" :students="[{ student: record.name, student_name: record.student_name }]" />
 </template>
 
 <style scoped>
@@ -874,5 +897,12 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
 .h-hold,
 .h-end {
   font-weight: 500;
+}
+.sub-line {
+  display: block;
+  font-size: 0.75rem;
+}
+.reissue {
+  color: #8a5a00;
 }
 </style>

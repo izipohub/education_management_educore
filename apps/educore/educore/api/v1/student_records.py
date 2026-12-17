@@ -258,6 +258,8 @@ def student(name: str) -> dict:
 			"city": doc.city,
 		},
 		"particulars": particulars,
+		# the Registry corrects name, date of birth, gender and identity numbers with a document (educore.academics.particulars)
+		"corrections": _corrections(doc.name) if "particulars" in sees else None,
 		"guardians": guardians,
 		# Student Affairs sets the accommodations lecturers and invigilators provide (set_accommodations)
 		"may_set_accommodations": bool(set(frappe.get_roles()) & set(ACCOMMODATION_ROLES)),
@@ -277,7 +279,10 @@ def student(name: str) -> dict:
 		"hold_office": _hold_office(),
 		# what happened to their studies and when (educore.academics.history); disciplinary events only for those
 		# who see discipline
-		"history": [e for e in history.of_student(name) if e.get("about") != "discipline" or cases is not None],
+		"history": [
+			e for e in history.of_student(name)
+			if (e.get("about") != "discipline" or cases is not None) and (e.get("about") != "particulars" or "particulars" in sees)
+		],
 		"enrolments": enrolments,
 		"results": results,
 		"attendance": attendance,
@@ -539,3 +544,45 @@ def set_accommodations(student_id: str, accommodations: str | None = None) -> di
 	frappe.db.set_value("Student", doc.name, "educore_accommodations", text)
 	doc.add_comment("Info", _("Approved accommodations changed by {0}").format(frappe.session.user))
 	return {"accommodations": text}
+
+
+# --- correcting particulars (the Registry) ----------------------------------------------------------------
+
+
+def _corrections(student: str) -> dict:
+	from educore.academics import particulars
+
+	return {
+		"can_correct": particulars.can_correct() and frappe.has_permission("Student", "write", student),
+		"current": particulars.current(student) if particulars.can_correct() else None,
+		"genders": frappe.get_all("Gender", pluck="name", order_by="name asc") if particulars.can_correct() else [],
+		"history": particulars.history(student),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def correct_particulars(student_id: str, changes: str | dict, reason: str) -> dict:
+	"""The Registry corrects name, date of birth, gender or identity number, with the document attached (form field "file")"""
+	from educore.academics import particulars
+
+	changes = frappe.parse_json(changes) if isinstance(changes, str) else changes
+	upload = frappe.request.files.get("file") if frappe.request and frappe.request.files else None
+	particulars.correct(student_id, changes or {}, reason, (upload.stream.read(), upload.filename) if upload else None)
+	return student(student_id)
+
+
+@frappe.whitelist(methods=["GET"])
+def correction_document(name: str):
+	"""The document a correction rests on, for the Registry and the auditor"""
+	from educore.academics import particulars
+
+	doc = frappe.get_doc(particulars.DOCTYPE, name)
+	doc.check_permission("read")
+	if not set(frappe.get_roles()) & {"Auditor"}:
+		frappe.get_doc("Student", doc.student).check_permission("read")  # campus scope
+	if not doc.document:
+		frappe.throw(_("No document"), frappe.DoesNotExistError)
+	file = frappe.get_doc("File", {"file_url": doc.document})
+	frappe.local.response.filename = file.file_name
+	frappe.local.response.filecontent = file.get_content()
+	frappe.local.response.type = "download"

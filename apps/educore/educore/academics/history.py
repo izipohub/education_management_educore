@@ -90,6 +90,11 @@ def of_student(student: str) -> list[dict]:
 	):
 		events.append(_event(c.creation, _("Contact details updated"), c.content.split(": ", 1)[-1], "info"))
 
+	# a correction of name, date of birth or identity number by the Registry (educore.academics.particulars)
+	for c in frappe.get_all("Particulars Correction", filters={"student": student}, fields=["name", "corrected_on", "reason"]):
+		labels = frappe.get_all("Particulars Correction Change", filters={"parent": c.name, "parenttype": "Particulars Correction"}, pluck="label", order_by="idx asc")
+		events.append(_event(c.corrected_on, _("Particulars corrected"), f"{', '.join(labels)}. {c.reason}", "info", "particulars"))
+
 	if doc.get("educore_completed_on"):
 		events.append(
 			_event(
