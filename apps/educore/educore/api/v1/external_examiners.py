@@ -16,7 +16,7 @@ Who the examiner is comes only from the session; no function takes an examiner a
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime, nowdate
+from frappe.utils import flt, now_datetime, nowdate
 
 from educore.academics import results
 
@@ -48,6 +48,7 @@ def _row(a) -> dict:
 		"code": frappe.db.get_value("Course", a.course, "educore_course_code"),
 		"academic_year": a.academic_year,
 		"campus": a.campus,
+		"fee": a.get("fee"),
 		"status": a.status,
 		"appointed_on": str(a.appointed_on) if a.appointed_on else None,
 	}
@@ -61,7 +62,7 @@ def appointments(academic_year: str | None = None) -> dict:
 	rows = frappe.get_all(
 		"External Examiner Appointment",
 		filters={"academic_year": academic_year},
-		fields=["name", "examiner", "examiner_name", "institution", "course", "academic_year", "campus", "status", "appointed_on"],
+		fields=["name", "examiner", "examiner_name", "institution", "course", "academic_year", "campus", "fee", "status", "appointed_on"],
 		order_by="status asc, course asc",
 	)
 	return {
@@ -97,7 +98,9 @@ def _examiner_user(email: str, full_name: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-def appoint(email: str, course: str, academic_year: str, full_name: str | None = None, institution: str | None = None, campus: str | None = None) -> dict:
+def appoint(
+	email: str, course: str, academic_year: str, full_name: str | None = None, institution: str | None = None, campus: str | None = None, fee: float | None = None
+) -> dict:
 	"""Appoints an external examiner to a module for a year; a new examiner gets an account and an email to set a password"""
 	_require(APPOINT_ROLES, _("External examiners are appointed by the Registrar"))
 	for doctype, name in (("Course", course), ("Academic Year", academic_year)):
@@ -118,6 +121,7 @@ def appoint(email: str, course: str, academic_year: str, full_name: str | None =
 			"course": course,
 			"academic_year": academic_year,
 			"campus": campus or None,
+			"fee": max(flt(fee), 0),
 			"status": "Active",
 			"appointed_by": frappe.session.user,
 			"appointed_on": nowdate(),

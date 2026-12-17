@@ -18,6 +18,7 @@ SECTIONS = {
 	"staff_access_section": ("HR Manager",),
 	"portals_section": ("Bursar", "Financial Aid Officer"),
 	"bursaries_section": ("Financial Aid Officer",),
+	"claims_section": ("HR Manager", "Bursar"),
 	"residences_section": ("Accommodation Officer",),
 }
 KEEPERS = ("Registrar",)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Select from "primevue/select";
@@ -9,7 +10,7 @@ import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
-import { formatDate } from "@/core/format";
+import { formatDate, formatMoney } from "@/core/format";
 import { type Appointment, type AppointmentsPage, appointExaminer, endAppointment, listAppointments } from "./externalExaminers";
 
 /**
@@ -41,10 +42,10 @@ watch(year, (y, before) => {
 
 // appointing
 const appointing = ref(false);
-const form = ref({ email: "", full_name: "", institution: "", course: null as string | null, campus: null as string | null });
+const form = ref({ email: "", full_name: "", institution: "", course: null as string | null, campus: null as string | null, fee: null as number | null });
 const saving = ref(false);
 function start() {
-  form.value = { email: "", full_name: "", institution: "", course: null, campus: null };
+  form.value = { email: "", full_name: "", institution: "", course: null, campus: null, fee: null };
   appointing.value = true;
 }
 const courseOptions = computed(() => (page.value?.courses ?? []).map((c) => ({ value: c.name, label: c.code ? `${c.code} ${c.name}` : c.name })));
@@ -60,6 +61,7 @@ async function appoint() {
       course: form.value.course,
       academic_year: year.value,
       campus: form.value.campus,
+      fee: form.value.fee,
     });
     appointing.value = false;
     toast.add({ severity: "success", summary: "Examiner appointed", detail: `${row.examiner_name || row.examiner}: ${row.code ?? row.course}`, life: 3000 });
@@ -120,6 +122,7 @@ const columns: Column[] = [
       <template #cell-status="{ row: r }">
         {{ row(r).status }}
         <span v-if="row(r).appointed_on" class="sub">since {{ formatDate(row(r).appointed_on) }}</span>
+        <span v-if="row(r).fee" class="sub">fee {{ formatMoney(row(r).fee) }}</span>
       </template>
       <template #cell-actions="{ row: r }">
         <EcButton v-if="row(r).status === 'Active'" label="End" variant="ghost" size="sm" @click="ending = row(r)" />
@@ -141,6 +144,9 @@ const columns: Column[] = [
     </EcField>
     <EcField label="Campus" for="ex-campus" hint="Empty: the module on every campus">
       <Select v-model="form.campus" input-id="ex-campus" :options="page?.campuses ?? []" show-clear fluid />
+    </EcField>
+    <EcField label="Fee" for="ex-fee" hint="What the examiner claims for the year's examining; empty: no fee">
+      <InputNumber v-model="form.fee" input-id="ex-fee" :min="0" mode="currency" currency="NAD" locale="en-NA" fluid />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="appointing = false" />

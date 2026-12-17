@@ -86,6 +86,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Finance", "Bursary awards", "Award a bursary to a student Financial Aid recommends, or decline it",
 		("Bursar",),
 	),
+	"staff_claim": (
+		"Finance", "Staff claims", "Approve a verified claim for part-time teaching, marking, invigilation or external examining",
+		("Bursar", "Finance Officer"),
+	),
 	"payroll": (
 		"Finance", "Payroll", "Approve a month's payroll before payslips are released and staff are paid",
 		("Bursar",),

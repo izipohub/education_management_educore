@@ -2,10 +2,12 @@
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
+import { CLAIM_ROLES } from "@/modules/claims/api";
 import {
   Award,
   BadgeCheck,
   Banknote,
+  Coins,
   BedDouble,
   BookMarked,
   FileSpreadsheet,
@@ -207,6 +209,7 @@ const NAV: NavItem[] = [
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
+  { label: "Claims", icon: Coins, to: "/claims", roles: CLAIM_ROLES, approvals: ["staff_claim"], section: "Staff" },
   { label: "Check in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },

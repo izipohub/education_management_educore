@@ -437,6 +437,8 @@ def _work() -> list[dict]:
 		items += _safely(_financial_aid_work)
 	if _has(("Accommodation Officer",)):
 		items += _safely(_residence_work)
+	if _has(("Head of Department", "Examinations Officer")):
+		items += _safely(_claims_verify_work)
 	from educore.staff import leave as staff_leave
 
 	if staff_leave.is_hr() or staff_leave.manages():
@@ -608,6 +610,7 @@ def _approval_work(mine: list[str]) -> list:
 		],
 		"payroll": lambda: [_item(_("Payroll to approve"), payroll_api.overview()["to_decide"], "/payroll")],
 		"bursary_award": _bursary_award_work,
+		"staff_claim": _claims_work,
 		"discipline_appeal": lambda: [
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
@@ -692,6 +695,22 @@ def _financial_aid_work() -> list:
 		_item(_("Sponsors asking to end a sponsorship"), sponsor_portal.end_requests(), "/sponsors"),
 		_item(_("Bursary applications to consider"), len(frappe.get_list("Bursary Application", filters={"status": "Applied"}, pluck="name", limit=0)), "/bursaries"),
 	]
+
+
+def _claims_work() -> list:
+	from educore.staff import claims
+
+	q = claims.queue()
+	return [
+		_item(_("Claims to approve"), len(q["approve"]), "/claims", {"tab": "approve"}),
+		_item(_("Examiners' claims to pay"), len(q["pay"]), "/claims", {"tab": "pay"}),
+	]
+
+
+def _claims_verify_work() -> list:
+	from educore.staff import claims
+
+	return [_item(_("Claims to verify"), len(claims.queue()["verify"]), "/claims", {"tab": "verify"})]
 
 
 def _bursary_award_work() -> list:

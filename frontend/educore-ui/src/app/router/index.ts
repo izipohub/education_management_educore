@@ -1,4 +1,5 @@
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
+import { CLAIM_ROLES } from "@/modules/claims/api";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
@@ -72,6 +73,12 @@ export const router = createRouter({
           name: "bursaries",
           component: () => import("@/modules/bursaries/BursariesView.vue"),
           meta: { title: "Bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"] },
+        },
+        {
+          path: "claims",
+          name: "claims",
+          component: () => import("@/modules/claims/ClaimsView.vue"),
+          meta: { title: "Claims", roles: CLAIM_ROLES, approvals: ["staff_claim"] },
         },
         {
           path: "residences",

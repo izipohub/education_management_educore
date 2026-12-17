@@ -225,13 +225,15 @@ def staff_for(period) -> list[dict]:
 	)
 
 
-def line_for(employee: dict, period, settings=None, holidays: set | None = None) -> dict | None:
-	"""The month's pay for one staff member; None without a salary in force"""
+def line_for(employee: dict, period, settings=None, holidays: set | None = None, claims: float = 0) -> dict | None:
+	"""The month's pay for one staff member, with their approved claims (educore.staff.claims); None without a salary
+	in force or a claim to pay. A part-time member of staff without a salary is paid their claims alone."""
 	settings = settings or frappe.get_cached_doc(SETTINGS)
 	start, end = get_first_day(period), get_last_day(period)
 	salary = salary_of(employee["name"], end)
-	if not salary:
+	if not salary and flt(claims) <= 0:
 		return None
+	salary = salary or frappe._dict(basic=0, pension_member=0)
 	holidays = _holidays(start, end) if holidays is None else holidays
 	month = _working(start, end, holidays)
 	served = [d for d in month if d >= getdate(employee["date_of_joining"]) and (not employee.get("relieving_date") or d <= getdate(employee["relieving_date"]))]
@@ -241,7 +243,8 @@ def line_for(employee: dict, period, settings=None, holidays: set | None = None)
 	r = lambda v: flt(v, 2)
 	basic = r(flt(salary.basic) * factor)
 	allowances = {f: r(flt(salary.get(f)) * factor) for f in ALLOWANCES}
-	gross = r(basic + sum(allowances.values()))
+	claims = r(claims)
+	gross = r(basic + sum(allowances.values()) + claims)
 	pension = r(basic * flt(settings.pension_employee_rate) / 100) if salary.pension_member else 0
 	pension_employer = r(basic * flt(settings.pension_employer_rate) / 100) if salary.pension_member else 0
 	ssc = r(min(basic, ssc_ceiling(start, settings)) * flt(settings.ssc_rate) / 100)
@@ -261,6 +264,7 @@ def line_for(employee: dict, period, settings=None, holidays: set | None = None)
 		"unpaid_leave_days": unpaid,
 		"basic": basic,
 		**allowances,
+		"claims": claims,
 		"gross": gross,
 		"pension_employee": pension,
 		"ssc_employee": ssc,
@@ -306,10 +310,15 @@ def prepare(period):
 	holidays = _holidays(period, get_last_day(period))
 	doc.period = period
 	doc.set("lines", [])
+	from educore.staff import claims as staff_claims
+
+	claimed = staff_claims.for_payroll(period, name)
 	for e in staff_for(period):
-		line = line_for(e, period, settings, holidays)
+		total, names = claimed.get(e.name, (0, []))
+		line = line_for(e, period, settings, holidays, total)
 		if line and line["gross"] > 0:
 			doc.append("lines", line)
+			staff_claims.take(names, name)
 	doc.staff_count = len(doc.lines)
 	doc.total_gross = flt(sum(flt(l.gross) for l in doc.lines), 2)
 	doc.total_paye = flt(sum(flt(l.paye) for l in doc.lines), 2)
@@ -360,6 +369,10 @@ def decide(name: str, approve: bool, note: str | None = None):
 	doc.decided_by, doc.decided_on, doc.decision_note = frappe.session.user, now_datetime(), (note or "").strip() or None
 	doc.flags.ignore_permissions = True
 	doc.save()
+	if approve:
+		from educore.staff import claims as staff_claims
+
+		staff_claims.paid_in(doc.name)
 	from educore.staff import notify
 
 	notify.payroll_decided(doc)
@@ -428,7 +441,7 @@ def payslip_pdf(line) -> bytes:
 	settings = frappe.get_cached_doc(SETTINGS)
 	money = lambda v: fmt_money(flt(v), 2, "NAD")
 	rows = lambda items: "".join(f"<tr><td>{escape_html(label)}</td><td class='n'>{money(v)}</td></tr>" for label, v in items if flt(v))
-	earnings = [(_("Basic salary"), line.basic), (_("Housing allowance"), line.housing_allowance), (_("Transport allowance"), line.transport_allowance), (_("Other allowance"), line.other_allowance)]
+	earnings = [(_("Basic salary"), line.basic), (_("Housing allowance"), line.housing_allowance), (_("Transport allowance"), line.transport_allowance), (_("Other allowance"), line.other_allowance), (_("Claims"), line.claims)]
 	deductions = [(_("PAYE"), line.paye), (_("Social Security"), line.ssc_employee), (settings.pension_fund or _("Pension fund"), line.pension_employee)]
 	employer = [(_("Pension fund"), line.pension_employer), (_("Social Security"), line.ssc_employer)]
 	account = line.bank_ac_no or ""

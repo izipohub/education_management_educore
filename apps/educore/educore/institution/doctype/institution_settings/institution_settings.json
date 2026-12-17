@@ -132,6 +132,44 @@
    "fieldtype": "Check",
    "label": "A student holds at most one bursary a year",
    "default": "1"
+  },
+  {
+   "fieldname": "claims_section",
+   "fieldtype": "Section Break",
+   "label": "Staff claims"
+  },
+  {
+   "fieldname": "claim_rate_teaching",
+   "fieldtype": "Currency",
+   "label": "Part-time teaching, per hour",
+   "options": "NAD",
+   "default": "350"
+  },
+  {
+   "fieldname": "claim_rate_invigilation",
+   "fieldtype": "Currency",
+   "label": "Invigilation, per hour",
+   "options": "NAD",
+   "default": "150"
+  },
+  {
+   "fieldname": "claim_rate_marking",
+   "fieldtype": "Currency",
+   "label": "Marking, per script",
+   "options": "NAD",
+   "default": "25"
+  },
+  {
+   "fieldname": "claim_max_teaching_hours",
+   "fieldtype": "Int",
+   "label": "Most part-time teaching hours claimed in a month (0 for no limit)",
+   "default": "0"
+  },
+  {
+   "fieldname": "claim_teaching_own_classes",
+   "fieldtype": "Check",
+   "label": "Part-time teaching is claimed only for classes the lecturer is allocated to",
+   "default": "1"
   }
  ],
  "track_changes": 1,
@@ -193,6 +231,12 @@
   "residence_damage_hold",
   "bursaries_section",
   "bursary_document_required",
-  "bursary_one_per_year"
+  "bursary_one_per_year",
+  "claims_section",
+  "claim_rate_teaching",
+  "claim_rate_invigilation",
+  "claim_rate_marking",
+  "claim_max_teaching_hours",
+  "claim_teaching_own_classes"
  ]
 }

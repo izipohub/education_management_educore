@@ -709,3 +709,120 @@ class TestBursaries(IntegrationTestCase):
 
 		frappe.set_user(FINANCIAL_AID)
 		self.assertIsInstance(waivers.waivers_list()["rows"], list)
+
+
+HOD_MATH = "head-of-department.math" + D
+EXAMS = "examinations-officer.whk" + D
+PAYROLL = "payroll-officer" + D
+
+
+class TestClaims(IntegrationTestCase):
+	"""7. Claims for part-time teaching, marking, invigilation and external examining, paid through payroll"""
+
+	def setUp(self):
+		from educore.staff import claims
+
+		self.claims = claims
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("User", PAYROLL) or not frappe.db.exists("User", EXAMS):
+			self.skipTest("run the demo setup first")
+		frappe.set_user(LECTURER)
+		self.mine = claims.my_classes()
+		if not self.mine:
+			self.skipTest("the lecturer teaches no class")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("claims")
+		self.day = "2026-12-01"
+		self.other_class = frappe.db.get_value("Student Group", {"name": ("not in", [c.name for c in self.mine]), "group_based_on": "Course"}, "name")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="claims")
+
+	def _teaching(self, hours=4, group=None):
+		frappe.set_user(LECTURER)
+		return self.claims.submit("Part-time teaching", lines=[{"date": self.day, "student_group": group or self.mine[0].name, "quantity": hours}])
+
+	def test_teaching_is_claimed_for_own_classes_at_the_university_rate(self):
+		name = self._teaching(4)
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, "total"), 4 * 350)
+		with self.assertRaises(frappe.ValidationError):
+			self._teaching(2, self.other_class)
+		frappe.set_user(LECTURER)
+		with self.assertRaises(frappe.ValidationError):
+			self.claims.submit("Part-time teaching", lines=[{"date": "2099-01-01", "student_group": self.mine[0].name, "quantity": 1}])
+
+	def test_the_monthly_limit_is_the_universitys(self):
+		frappe.db.set_single_value("Institution Settings", "claim_max_teaching_hours", 6)
+		self._teaching(4)
+		with self.assertRaises(frappe.ValidationError):
+			self._teaching(3)
+
+	def test_the_head_of_the_classs_department_verifies(self):
+		name = self._teaching()
+		frappe.set_user(HOD_MATH)
+		with self.assertRaises(frappe.PermissionError):
+			self.claims.verify(name)
+		frappe.set_user(HOD)
+		self.claims.verify(name)
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, "status"), "Verified")
+
+	def test_a_returned_claim_is_corrected_and_submitted_again(self):
+		name = self._teaching(40)
+		frappe.set_user(HOD)
+		with self.assertRaises(frappe.ValidationError):
+			self.claims.return_claim(name, "")
+		self.claims.return_claim(name, "You taught 4 hours, not 40")
+		frappe.set_user(LECTURER)
+		self.claims.submit("Part-time teaching", lines=[{"date": self.day, "student_group": self.mine[0].name, "quantity": 4}], name=name)
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, ["status", "total"]), ("Submitted", 1400))
+
+	def test_an_approved_claim_is_paid_in_payroll(self):
+		from educore.staff import payroll
+
+		name = self._teaching(4)
+		frappe.set_user(HOD)
+		self.claims.verify(name)
+		with self.assertRaises(frappe.PermissionError):
+			self.claims.approve(name)
+		frappe.set_user(BURSAR)
+		self.claims.approve(name)
+		employee = frappe.db.get_value("Staff Claim", name, "employee")
+		frappe.set_user(PAYROLL)
+		run = payroll.prepare(self.day)
+		line = next(l for l in run.lines if l.employee == employee)
+		self.assertEqual(line.claims, 1400)
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, "payroll_run"), run.name)
+		run.db_set("status", payroll.SUBMITTED)
+		frappe.set_user(BURSAR)
+		payroll.decide(run.name, True)
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, "status"), "Paid")
+
+	def test_invigilation_is_verified_by_the_examinations_officer(self):
+		frappe.set_user(LECTURER)
+		name = self.claims.submit("Invigilation", lines=[{"date": self.day, "description": "CMP1511 final paper", "quantity": 3}])
+		frappe.set_user(HOD)
+		with self.assertRaises(frappe.PermissionError):
+			self.claims.verify(name)
+		frappe.set_user(EXAMS)
+		self.claims.verify(name)
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, "total"), 3 * 150)
+
+	def test_an_external_examiner_claims_the_appointment_fee_and_finance_pays_it(self):
+		from educore.api.v1 import external_examiners
+
+		frappe.set_user(REGISTRAR)
+		course = frappe.db.get_value("Student Group", self.mine[0].name, "course")
+		row = external_examiners.appoint("claim.examiner@example.com", course, "2026", "Ndapewa Test", "UNAM", fee=4500)
+		frappe.set_user("claim.examiner@example.com")
+		name = self.claims.submit("External examining", appointment=row["name"])
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, ["total", "employee"]), (4500, None))
+		with self.assertRaises(frappe.ValidationError):
+			self.claims.submit("External examining", appointment=row["name"])
+		frappe.set_user(EXAMS)
+		self.claims.verify(name)
+		frappe.set_user(BURSAR)
+		self.claims.approve(name)
+		self.assertIn(name, [c["name"] for c in self.claims.queue()["pay"]])
+		self.claims.mark_paid(name, "EFT 20261217-01")
+		self.assertEqual(frappe.db.get_value("Staff Claim", name, "status"), "Paid")
