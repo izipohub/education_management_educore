@@ -33,13 +33,18 @@ RESULTS = (results.PASS, results.SUPPLEMENTARY, results.FAIL, results.NOT_ADMITT
 
 
 def approved(student: str) -> list[dict]:
-	"""The student's approved recognised results, earlier results by year first"""
-	return frappe.get_all(
+	"""The student's approved recognised results, earlier results by year first. A result without a grade has no mark
+	(the database keeps an empty mark as 0; a mark always comes with its grade)"""
+	rows = frappe.get_all(
 		DOCTYPE,
 		filters={"student": student, "status": APPROVED},
 		fields=["name", "course", "kind", "academic_year", "final_mark", "grade", "result", "from_institution", "from_module", "board_reference"],
 		order_by="academic_year asc, creation asc",
 	)
+	for r in rows:
+		if not r.grade:
+			r.final_mark = None
+	return rows
 
 
 def _mark_sheet_pass(student: str, course: str) -> bool:
@@ -230,6 +235,7 @@ def out(doc) -> dict:
 				"from_institution", "from_module", "from_year", "reason", "board_reference", "decision_note",
 			)
 		},
+		"final_mark": doc.final_mark if doc.grade else None,
 		"code": frappe.db.get_value("Course", doc.course, "educore_course_code"),
 		**{f: frappe.utils.get_fullname(doc.get(f)) if doc.get(f) else None for f in ("requested_by", "decided_by")},
 		**{f: str(doc.get(f)) if doc.get(f) else None for f in ("requested_on", "decided_on")},

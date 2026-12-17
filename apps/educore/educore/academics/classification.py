@@ -39,6 +39,7 @@ def seed():
 			frappe.get_doc(
 				{"doctype": doctype, "parent": "Examination Settings", "parenttype": "Examination Settings", "parentfield": field, "idx": i, **dict(zip(keys, row, strict=True))}
 			).db_insert()
+	frappe.clear_document_cache("Examination Settings", "Examination Settings")
 
 
 def rules() -> dict:

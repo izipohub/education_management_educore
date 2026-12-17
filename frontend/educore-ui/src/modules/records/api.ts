@@ -157,8 +157,8 @@ export interface CourseResult {
 }
 
 /** how a result reads: an exemption or credit transfer has no mark, and says so */
-export const resultLabel = (r: Pick<CourseResult, "result" | "recognised" | "from_institution">) =>
-  r.recognised === "Exemption" ? "Exempted" : r.recognised === "Credit transfer" ? `Credit transfer${r.from_institution ? `, ${r.from_institution}` : ""}` : r.result;
+export const resultLabel = (r: { result: string | null; recognised?: CourseResult["recognised"]; from_institution?: string | null }) =>
+  r.recognised === "Exemption" ? "Exempted" : r.recognised === "Credit transfer" ? `Credit transfer${r.from_institution ? `, ${r.from_institution}` : ""}` : (r.result ?? "");
 
 export interface RecordHold {
   name: string;

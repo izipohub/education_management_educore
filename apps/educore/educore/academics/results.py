@@ -66,11 +66,13 @@ AUTOMATIC_STANDING = ("Good standing", "Probation")
 def ensure_defaults():
 	"""From every migrate: the defaults for anything never set, and a grading scale to start from"""
 	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Examination Settings'"))
-	if "award_measure" not in stored:
-		# the first time: classes and grade points to start from (educore.academics.classification)
+	if not frappe.db.get_global("educore_award_classes_seeded"):
+		# the first time: classes and grade points to start from (educore.academics.classification). A flag, not a
+		# stored field: installing the DocType writes its field defaults, so "never set" cannot tell
 		from educore.academics import classification
 
 		classification.seed()
+		frappe.db.set_global("educore_award_classes_seeded", 1)
 	for field, value in DEFAULTS.items():
 		if field not in stored:
 			frappe.db.set_single_value("Examination Settings", field, value)
