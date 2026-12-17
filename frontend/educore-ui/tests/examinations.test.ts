@@ -14,6 +14,7 @@ const rules = (over: Partial<Rules> = {}): Rules => ({
   supplementary_cap: 50,
   supplementary_after_special: 1,
   remark_days: 10,
+  ca_close_days: 3,
   probation_share: 50,
   grading_scale: null,
   students_see_scores: 1,
