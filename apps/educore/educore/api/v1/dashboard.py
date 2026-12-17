@@ -506,17 +506,59 @@ def _lecturer_work() -> list:
 
 
 def _registry_work() -> list:
-	from educore.api.v1 import studies_requests, transcripts
+	from educore.api.v1 import transcripts
 
-	return [_item(_("Transcripts to issue"), transcripts.queue()["counts"]["Requested"], "/transcripts")]
+	items = [_item(_("Transcripts to issue"), transcripts.queue()["counts"]["Requested"], "/transcripts")]
+	if _has(ENROLMENT) and frappe.has_permission("Student Applicant", "read"):
+		items.append(_item(_("First-year students to enrol"), _to_enrol(), "/registrations", {"group": "first-year"}))
+	return items
+
+
+def _to_enrol() -> int:
+	"""Offers the registry can enrol now: Approved, and accepted where the university asks for acceptance"""
+	from educore.admissions import offers
+
+	year = _intake_year()
+	rows = frappe.get_list(
+		"Student Applicant",
+		filters={"application_status": "Approved", **({"academic_year": year} if year else {})},
+		fields=["name", "educore_offer_status", "educore_applicant_user"],
+		limit=0,
+	)
+	needs = bool(frappe.get_cached_doc("Admission Settings").enrolment_needs_acceptance)
+	return sum(1 for r in rows if not (needs and r.educore_applicant_user and r.educore_offer_status != offers.ACCEPTED))
+
+
+def _timetables_to_publish() -> int:
+	"""Examination sessions still in draft that already have papers scheduled"""
+	from educore.academics import exam_timetable as et
+
+	drafts = frappe.get_all("Examination Session", filters={"status": et.DRAFT}, pluck="name")
+	return sum(1 for s in drafts if frappe.db.exists("Examination Paper", {"session": s}))
+
+
+def _graduation_candidates() -> int:
+	"""Students who meet their programme's requirements and are not yet confirmed. Worked out for every student in
+	scope, so it is kept for an hour per user rather than on every visit to Home."""
+	key = f"educore:graduation-candidates:{frappe.session.user}"
+	cached = frappe.cache.get_value(key)
+	if cached is not None:
+		return int(cached)
+	from educore.academics import graduation
+
+	names = frappe.get_list("Student", filters={"enabled": 1}, pluck="name", limit=0)
+	count = sum(1 for n in names if graduation.progress(n)["status"] == graduation.ELIGIBLE)
+	frappe.cache.set_value(key, count, expires_in_sec=3600)
+	return count
 
 
 def _approval_work(mine: list[str]) -> list:
 	"""What waits for the approvals this user holds (the approval matrix, educore.access.approvals). Each queue
 	on its own: one this person may not read adds nothing, the others still show."""
 	from educore.academics import curriculum_versions as versions
-	from educore.api.v1 import course_changes, curriculum, discipline, examinations, studies_requests, waivers
+	from educore.api.v1 import admissions, course_changes, curriculum, discipline, examinations, registration, studies_requests, waivers
 	from educore.api.v1 import payroll as payroll_api
+	from educore.registration import rules as reg_rules
 
 	def sheets():
 		return examinations.sheets()["rows"]
@@ -525,9 +567,15 @@ def _approval_work(mine: list[str]) -> list:
 		return sum(1 for r in rows if test(r))
 
 	builders = {
+		"admission_decision": lambda: [
+			_item(_("Applications to decide"), admissions.applications(status="Applied", page_length=1)["counts"]["Applied"], "/admissions", {"status": "Applied"})
+		],
+		"exam_timetable": lambda: [_item(_("Examination timetables to publish"), _timetables_to_publish(), "/examination-timetable")],
+		"graduation": lambda: [_item(_("Graduation candidates to confirm"), _graduation_candidates(), "/graduation", {"tab": "Eligible"})],
 		"studies_request": lambda: [_item(_("Changes to studies to decide"), studies_requests.queue()["counts"]["Submitted"], "/changes-to-studies")],
 		"registration": lambda: [
-			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"})
+			_item(_("Registrations to approve"), registration.queue()["counts"][reg_rules.SUBMITTED], "/registrations", {"group": "senior"}),
+			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"}),
 		],
 		"curriculum_version": lambda: [_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum")],
 		"curriculum_senate": lambda: [
