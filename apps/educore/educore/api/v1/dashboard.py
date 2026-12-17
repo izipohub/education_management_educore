@@ -441,6 +441,9 @@ def _work() -> list[dict]:
 		items += _safely(_claims_verify_work)
 	if _has(("Student Fees Officer",)):
 		items += _safely(_fees_office_work)
+	if _has(("Examinations Officer",)):
+		items += _safely(_exams_office_work)
+	items += _safely(_invigilator_work)
 	from educore.staff import leave as staff_leave
 
 	if staff_leave.is_hr() or staff_leave.manages():
@@ -615,6 +618,7 @@ def _approval_work(mine: list[str]) -> list:
 		"staff_claim": _claims_work,
 		"cash_up": lambda: [_item(_("Cash-ups to sign off"), _counter().to_sign(), "/counter", {"tab": "cash-ups"})],
 		"fee_correction": lambda: [_item(_("Fee corrections to approve"), _corrections().to_decide(), "/fee-corrections")],
+		"academic_misconduct": lambda: [_item(_("Academic misconduct cases to decide"), _integrity().to_decide(), "/academic-misconduct", {"tab": "decide"})],
 		"discipline_appeal": lambda: [
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
@@ -721,6 +725,23 @@ def _corrections():
 	from educore.finance import corrections
 
 	return corrections
+
+
+def _integrity():
+	from educore.academics import integrity
+
+	return integrity
+
+
+def _exams_office_work() -> list:
+	return [
+		_item(_("Academic sanctions to apply to results"), _integrity().to_apply(), "/academic-misconduct", {"tab": "apply"}),
+		_item(_("Sitting registers overdue"), _integrity().overdue(), "/exam-registers", {"tab": "campus"}),
+	]
+
+
+def _invigilator_work() -> list:
+	return [_item(_("Sitting registers to file"), _integrity().to_file(), "/exam-registers")]
 
 
 def _fees_office_work() -> list:

@@ -1,0 +1,280 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Academic Misconduct Case",
+ "autoname": "AMC-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "description": "Suspected cheating or plagiarism in an assessment, decided by the faculty (educore.academics.integrity)",
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_group",
+   "fieldtype": "Link",
+   "label": "Class",
+   "options": "Student Group",
+   "reqd": 1
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "read_only": 1
+  },
+  {
+   "fieldname": "course_name",
+   "fieldtype": "Data",
+   "label": "Course name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fieldname": "assessment",
+   "fieldtype": "Data",
+   "label": "Assessment",
+   "reqd": 1
+  },
+  {
+   "fieldname": "paper",
+   "fieldtype": "Link",
+   "label": "Examination paper",
+   "options": "Examination Paper",
+   "read_only": 1
+  },
+  {
+   "fieldname": "register",
+   "fieldtype": "Link",
+   "label": "Sitting register",
+   "options": "Examination Sitting Register",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Suspected of",
+   "options": "Copying\nUnauthorised material\nImpersonation\nPlagiarism\nCollusion\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Reported\nInvestigating\nDecided\nDismissed",
+   "default": "Reported",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "incident_date",
+   "fieldtype": "Date",
+   "label": "Happened on",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reported_by",
+   "fieldtype": "Link",
+   "label": "Reported by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reported_on",
+   "fieldtype": "Datetime",
+   "label": "Reported on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "What happened",
+   "reqd": 1
+  },
+  {
+   "fieldname": "investigation_section",
+   "fieldtype": "Section Break",
+   "label": "Investigation"
+  },
+  {
+   "fieldname": "investigation_note",
+   "fieldtype": "Small Text",
+   "label": "Investigation notes"
+  },
+  {
+   "fieldname": "student_response",
+   "fieldtype": "Small Text",
+   "label": "The student's response"
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "Decision"
+  },
+  {
+   "fieldname": "finding",
+   "fieldtype": "Select",
+   "label": "Finding",
+   "options": "\nResponsible\nNot responsible"
+  },
+  {
+   "fieldname": "sanction",
+   "fieldtype": "Select",
+   "label": "Sanction",
+   "options": "\nWarning\nZero for the assessment\nModule failed\nResult withheld\nReferred to discipline"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Reasons"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "disciplinary_case",
+   "fieldtype": "Link",
+   "label": "Disciplinary case",
+   "options": "Disciplinary Case",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "to_apply",
+   "fieldtype": "Check",
+   "label": "Results to change",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applied_by",
+   "fieldtype": "Link",
+   "label": "Applied by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applied_on",
+   "fieldtype": "Datetime",
+   "label": "Applied on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applied_note",
+   "fieldtype": "Small Text",
+   "label": "How it was applied"
+  }
+ ],
+ "field_order": [
+  "student",
+  "student_name",
+  "campus",
+  "student_group",
+  "course",
+  "course_name",
+  "department",
+  "assessment",
+  "paper",
+  "register",
+  "column_break_1",
+  "kind",
+  "status",
+  "incident_date",
+  "reported_by",
+  "reported_on",
+  "description",
+  "investigation_section",
+  "investigation_note",
+  "student_response",
+  "decision_section",
+  "finding",
+  "sanction",
+  "decision_note",
+  "decided_by",
+  "decided_on",
+  "disciplinary_case",
+  "column_break_2",
+  "to_apply",
+  "applied_by",
+  "applied_on",
+  "applied_note"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Examinations Officer",
+   "read": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1
+  },
+  {
+   "role": "Dean",
+   "read": 1
+  }
+ ]
+}

@@ -78,6 +78,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Student affairs", "Disciplinary appeals", "Record the appeal body's decision on an appeal",
 		("Registrar",),
 	),
+	"academic_misconduct": (
+		"Examinations", "Academic misconduct", "Decide a case of suspected cheating or plagiarism in the faculty, and its academic sanction",
+		("Dean",),
+	),
 	"fee_waiver": (
 		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",
 		("Bursar",),

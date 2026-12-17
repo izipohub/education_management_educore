@@ -212,6 +212,47 @@
    "fieldtype": "Check",
    "label": "A student keeping to a payment arrangement may register and is cleared for the debt it covers",
    "default": "1"
+  },
+  {
+   "fieldname": "academic_integrity_section",
+   "fieldtype": "Section Break",
+   "label": "Examination rooms and academic misconduct"
+  },
+  {
+   "fieldname": "register_due_days",
+   "fieldtype": "Int",
+   "label": "Days after a paper to file its sitting register",
+   "default": "2"
+  },
+  {
+   "fieldname": "register_marks_absent",
+   "fieldtype": "Check",
+   "label": "A student absent on a filed sitting register is marked absent on the class's mark sheet",
+   "default": "1"
+  },
+  {
+   "fieldname": "incidents_open_cases",
+   "fieldtype": "Check",
+   "label": "Suspected misconduct on a filed sitting register opens an academic misconduct case",
+   "default": "1"
+  },
+  {
+   "fieldname": "misconduct_tell_student",
+   "fieldtype": "Check",
+   "label": "The student is told when an academic misconduct case is opened against them",
+   "default": "1"
+  },
+  {
+   "fieldname": "misconduct_fail_module",
+   "fieldtype": "Check",
+   "label": "The faculty may fail the module as an academic misconduct sanction",
+   "default": "1"
+  },
+  {
+   "fieldname": "misconduct_withhold",
+   "fieldtype": "Check",
+   "label": "The faculty may withhold the result as an academic misconduct sanction",
+   "default": "1"
   }
  ],
  "track_changes": 1,
@@ -286,6 +327,13 @@
   "cash_up_note_over",
   "arrangements_allowed",
   "arrangement_max_months",
-  "arrangement_clears"
+  "arrangement_clears",
+  "academic_integrity_section",
+  "register_due_days",
+  "register_marks_absent",
+  "incidents_open_cases",
+  "misconduct_tell_student",
+  "misconduct_fail_module",
+  "misconduct_withhold"
  ]
 }

@@ -1,6 +1,7 @@
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
 import { CLAIM_ROLES } from "@/modules/claims/api";
 import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
+import { MISCONDUCT_ROLES, REGISTER_ROLES } from "@/modules/integrity/api";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
@@ -74,6 +75,18 @@ export const router = createRouter({
           name: "bursaries",
           component: () => import("@/modules/bursaries/BursariesView.vue"),
           meta: { title: "Bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"] },
+        },
+        {
+          path: "exam-registers",
+          name: "exam-registers",
+          component: () => import("@/modules/integrity/RegistersView.vue"),
+          meta: { title: "Sitting registers", roles: REGISTER_ROLES },
+        },
+        {
+          path: "academic-misconduct",
+          name: "academic-misconduct",
+          component: () => import("@/modules/integrity/MisconductView.vue"),
+          meta: { title: "Academic misconduct", roles: MISCONDUCT_ROLES, approvals: ["academic_misconduct"] },
         },
         {
           path: "counter",

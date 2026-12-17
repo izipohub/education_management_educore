@@ -963,3 +963,145 @@ class TestFeesOffice(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Payment Arrangement", name, "state"), "Behind")
 		frappe.set_user(FEES_OFFICER)
 		self.assertEqual(self.corrections.behind(), 1)
+
+
+EXAMS_OSH = "examinations-officer.osh" + D
+PAPER = "hh9sf23c92"  # CMP1521 WHK 2026 on 23 November, invigilated by the Windhoek computing lecturer
+
+
+class TestAcademicIntegrity(IntegrationTestCase):
+	"""10 and 14. The paper's sitting register, and academic misconduct decided by the faculty"""
+
+	def setUp(self):
+		from educore.academics import integrity
+
+		self.integrity = integrity
+		frappe.set_user("Administrator")
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		if not (self.student and frappe.db.exists("Examination Paper", PAPER) and frappe.db.exists("User", EXAMS)):
+			self.skipTest("run the demo setup first")
+		frappe.db.savepoint("integrity")
+		self.group = frappe.db.get_value("Examination Paper", PAPER, "student_group")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="integrity")
+
+	def _register(self, user=LECTURER):
+		frappe.set_user(user)
+		return self.integrity.open_register(PAPER)
+
+	def test_only_the_invigilators_and_the_campus_exams_office_keep_the_register(self):
+		for user in (STUDENT, DEAN, EXAMS_OSH):
+			if frappe.db.exists("User", user):
+				frappe.set_user(user)
+				self.assertRaises(frappe.PermissionError, self.integrity.open_register, PAPER)
+		reg = self._register()
+		self.assertEqual(reg.status, "Draft")
+		self.assertIn(self.student, {e.student for e in reg.entries})
+		self.assertTrue(all(e.attendance == "Present" for e in reg.entries))
+		frappe.set_user(EXAMS)
+		self.assertEqual(self.integrity.open_register(PAPER).name, reg.name)
+
+	def test_filing_marks_absences_and_opens_a_case_for_suspected_cheating(self):
+		sheet = frappe.db.get_value("Mark Sheet", {"student_group": self.group}, "name")
+		frappe.db.set_value("Mark Sheet", sheet, "status", "Draft")
+		frappe.db.sql("update `tabMark Sheet Entry` set exam_mark = '', absent = 0 where parent = %s", sheet)
+		cheat = frappe.db.get_value("Student", {"name": ("!=", self.student), "campus": frappe.db.get_value("Student", self.student, "campus")}, "name")
+		group = frappe.get_doc("Student Group", self.group)
+		frappe.get_doc({"doctype": "Student Group Student", "parent": group.name, "parenttype": "Student Group", "parentfield": "students", "student": cheat, "active": 1, "group_roll_number": 99}).db_insert()
+		reg = self._register()
+		self.assertRaises(
+			frappe.ValidationError, self.integrity.save_register, reg.name, incidents=[{"kind": "Suspected misconduct", "description": "Notes"}]
+		)
+		self.integrity.save_register(
+			reg.name,
+			entries=[{"student": self.student, "attendance": "Absent"}],
+			incidents=[
+				{"kind": "Suspected misconduct", "misconduct_kind": "Unauthorised material", "student": cheat, "at": "09:40", "description": "Notes under the answer book"},
+				{"kind": "Error in the paper", "description": "Question 3 refers to a missing table"},
+			],
+		)
+		out = self.integrity.file_register(reg.name)
+		reg = out["register"]
+		self.assertEqual((reg.status, reg.chief_invigilator, reg.absent), ("Filed", LECTURER, 1))
+		self.assertEqual(out["marked_absent"], 1)
+		self.assertEqual(frappe.db.get_value("Mark Sheet Entry", {"parent": sheet, "student": self.student}, "absent"), 1)
+		case = frappe.get_doc("Academic Misconduct Case", reg.incidents[0].misconduct_case)
+		self.assertEqual((case.student, case.status, case.assessment, case.reported_by), (cheat, "Reported", "Examination", LECTURER))
+		self.assertRaises(frappe.ValidationError, self.integrity.save_register, reg.name, remarks="late")
+		frappe.set_user(LECTURER)
+		self.assertRaises(frappe.PermissionError, self.integrity.reopen_register, reg.name, "Wrong student")
+		frappe.set_user(EXAMS)
+		self.integrity.reopen_register(reg.name, "Wrong student absent")
+		frappe.set_user(LECTURER)
+		self.integrity.save_register(reg.name, incidents=[{"name": reg.incidents[0].name}])
+		again = self.integrity.file_register(reg.name)
+		self.assertEqual(again["cases"], 0)
+		self.assertEqual(frappe.db.count("Academic Misconduct Case", {"register": reg.name}), 1)
+
+	def test_the_rules_can_leave_marks_and_cases_alone(self):
+		frappe.db.set_single_value("Institution Settings", "register_marks_absent", 0)
+		frappe.db.set_single_value("Institution Settings", "incidents_open_cases", 0)
+		sheet = frappe.db.get_value("Mark Sheet", {"student_group": self.group}, "name")
+		frappe.db.set_value("Mark Sheet", sheet, "status", "Draft")
+		reg = self._register()
+		self.integrity.save_register(
+			reg.name,
+			entries=[{"student": self.student, "attendance": "Absent"}],
+			incidents=[{"kind": "Suspected misconduct", "misconduct_kind": "Copying", "student": self.student, "description": "x"}],
+		)
+		out = self.integrity.file_register(reg.name)
+		self.assertEqual((out["marked_absent"], out["cases"]), (0, 0))
+
+	def _case(self, user=LECTURER):
+		frappe.set_user(user)
+		return self.integrity.report(self.student, self.group, "Assignment 2", "Plagiarism", "Copied from a classmate's report", frappe.utils.nowdate())
+
+	def test_the_lecturer_reports_and_the_dean_of_the_faculty_decides(self):
+		frappe.set_user(STUDENT)
+		self.assertRaises(frappe.PermissionError, self.integrity.report, self.student, self.group, "A", "Plagiarism", "x", frappe.utils.nowdate())
+		case = self._case()
+		self.assertTrue(self.integrity.can_see(case, STUDENT))
+		frappe.set_user(EXAMS)
+		self.integrity.investigate(case.name, "Both reports match word for word", "I worked with my classmate")
+		for user in (LECTURER, EXAMS, OTHER_DEAN):
+			if frappe.db.exists("User", user):
+				frappe.set_user(user)
+				self.assertRaises(frappe.PermissionError, self.integrity.decide, case.name, "Responsible", "Warning", "x")
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.ValidationError, self.integrity.decide, case.name, "Responsible", "Expelled", "x")
+		case = self.integrity.decide(case.name, "Responsible", "Zero for the assessment", "The two reports are the same")
+		self.assertEqual((case.status, case.to_apply), ("Decided", 1))
+		frappe.set_user(STUDENT)
+		self.assertNotIn("investigation_note", self.integrity.describe(case))
+		frappe.set_user(LECTURER)
+		self.assertRaises(frappe.PermissionError, self.integrity.mark_applied, case.name, "Done")
+		frappe.set_user(EXAMS)
+		self.assertIn(case.name, [c["name"] for c in self.integrity.cases("apply")])
+		self.integrity.mark_applied(case.name, "Assignment 2 set to 0 on the mark sheet")
+		self.assertEqual(self.integrity.to_apply(), 0)
+
+	def test_a_dean_does_not_decide_a_case_they_reported_and_referral_opens_a_disciplinary_case(self):
+		case = self._case(DEAN)
+		frappe.set_user(DEAN)
+		self.assertFalse(self.integrity.can_decide(case))
+		frappe.set_user("Administrator")
+		case = self.integrity.decide(case.name, "Responsible", "Referred to discipline", "Second offence")
+		self.assertTrue(case.disciplinary_case)
+		self.assertEqual(frappe.db.get_value("Disciplinary Case", case.disciplinary_case, "student"), self.student)
+		self.assertEqual(case.to_apply, 0)
+
+	def test_the_university_chooses_which_sanctions_the_faculty_may_give(self):
+		frappe.db.set_single_value("Institution Settings", "misconduct_fail_module", 0)
+		self.assertNotIn("Module failed", self.integrity.sanctions())
+		case = self._case()
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.ValidationError, self.integrity.decide, case.name, "Responsible", "Module failed", "x")
+		case = self.integrity.decide(case.name, "Not responsible", None, "The work is the student's own")
+		self.assertEqual(case.status, "Dismissed")
+
+	def test_records_are_not_written_through_the_rest_api(self):
+		frappe.set_user(EXAMS)
+		doc = frappe.get_doc({"doctype": "Academic Misconduct Case", "student": self.student, "student_group": self.group, "assessment": "x", "kind": "Other", "incident_date": frappe.utils.nowdate(), "description": "x"})
+		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)

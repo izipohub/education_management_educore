@@ -4,6 +4,7 @@ import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
 import { CLAIM_ROLES } from "@/modules/claims/api";
 import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
+import { REGISTER_ROLES } from "@/modules/integrity/api";
 import {
   Award,
   BadgeCheck,
@@ -53,6 +54,7 @@ import {
   Wrench,
   Gauge,
   Gavel,
+  ClipboardPen,
   Inbox,
   ListChecks,
   ListTree,
@@ -204,6 +206,8 @@ const NAV: NavItem[] = [
   { label: "External examining", icon: FileCheck, to: "/examiner", roles: EXAMINER_ROLES },
   { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer"], section: "Examinations" },
   { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer"], section: "Examinations" },
+  { label: "Sitting registers", icon: ClipboardPen, to: "/exam-registers", roles: REGISTER_ROLES, section: "Examinations" },
+  { label: "Academic misconduct", icon: ShieldAlert, to: "/academic-misconduct", roles: ["Lecturer", "Examinations Officer", "Head of Department", "Dean", "Registrar"], approvals: ["academic_misconduct"], section: "Examinations" },
   { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, approvals: ["graduation"], section: "Examinations" },
   { label: "Student payments", icon: Landmark, to: "/student-payments", roles: PAYMENT_ROLES, section: "Finance" },
   { label: "Sponsors", icon: HandCoins, to: "/sponsors", roles: SPONSOR_ROLES, section: "Finance" },
