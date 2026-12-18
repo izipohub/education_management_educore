@@ -282,6 +282,53 @@
    "fieldtype": "Int",
    "label": "Days an announcement is shown, unless the sender sets a date",
    "default": "30"
+  },
+  {
+   "fieldname": "recruitment_section",
+   "fieldtype": "Section Break",
+   "label": "Post requests and shortlisting"
+  },
+  {
+   "fieldname": "post_requests_on",
+   "fieldtype": "Check",
+   "label": "Heads of department may request new posts",
+   "default": "1"
+  },
+  {
+   "fieldname": "post_request_hr_step",
+   "fieldtype": "Check",
+   "label": "HR approves a post request after the Dean supports it",
+   "default": "1"
+  },
+  {
+   "fieldname": "post_request_needs_shortfall",
+   "fieldtype": "Check",
+   "label": "A post is requested only when the department's workload shows a shortfall",
+   "default": "0"
+  },
+  {
+   "fieldname": "post_request_open_vacancy",
+   "fieldtype": "Check",
+   "label": "An approved post request opens a vacancy for HR to publish",
+   "default": "1"
+  },
+  {
+   "fieldname": "panel_criteria",
+   "fieldtype": "Small Text",
+   "label": "What the panel scores, one per line",
+   "default": "Qualifications\nTeaching experience\nResearch and publications\nFit with the department"
+  },
+  {
+   "fieldname": "panel_scale",
+   "fieldtype": "Int",
+   "label": "Each criterion is scored out of",
+   "default": "5"
+  },
+  {
+   "fieldname": "panel_scores_hidden",
+   "fieldtype": "Check",
+   "label": "A panel member sees the other members' scores only after giving their own",
+   "default": "1"
   }
  ],
  "track_changes": 1,
@@ -368,6 +415,14 @@
   "announcements_by_text",
   "announcements_to_guardians",
   "announcements_lecturers",
-  "announcement_days"
+  "announcement_days",
+  "recruitment_section",
+  "post_requests_on",
+  "post_request_hr_step",
+  "post_request_needs_shortfall",
+  "post_request_open_vacancy",
+  "panel_criteria",
+  "panel_scale",
+  "panel_scores_hidden"
  ]
 }

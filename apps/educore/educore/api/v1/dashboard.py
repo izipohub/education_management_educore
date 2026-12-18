@@ -444,6 +444,7 @@ def _work() -> list[dict]:
 	if _has(("Examinations Officer",)):
 		items += _safely(_exams_office_work)
 	items += _safely(_invigilator_work)
+	items += _safely(_panel_work)
 	from educore.staff import leave as staff_leave
 
 	if staff_leave.is_hr() or staff_leave.manages():
@@ -618,6 +619,8 @@ def _approval_work(mine: list[str]) -> list:
 		"staff_claim": _claims_work,
 		"cash_up": lambda: [_item(_("Cash-ups to sign off"), _counter().to_sign(), "/counter", {"tab": "cash-ups"})],
 		"fee_correction": lambda: [_item(_("Fee corrections to approve"), _corrections().to_decide(), "/fee-corrections")],
+		"post_request": lambda: [_item(_("Post requests to decide"), _recruitment().waiting("dean"), "/post-requests", {"tab": "decide"})],
+		"post_request_hr": lambda: [_item(_("Post requests to approve"), _recruitment().waiting("hr"), "/post-requests", {"tab": "decide"})],
 		"academic_misconduct": lambda: [_item(_("Academic misconduct cases to decide"), _integrity().to_decide(), "/academic-misconduct", {"tab": "decide"})],
 		"discipline_appeal": lambda: [
 			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
@@ -738,6 +741,16 @@ def _exams_office_work() -> list:
 		_item(_("Academic sanctions to apply to results"), _integrity().to_apply(), "/academic-misconduct", {"tab": "apply"}),
 		_item(_("Sitting registers overdue"), _integrity().overdue(), "/exam-registers", {"tab": "campus"}),
 	]
+
+
+def _recruitment():
+	from educore.staff import recruitment
+
+	return recruitment
+
+
+def _panel_work() -> list:
+	return [_item(_("Shortlisted applicants to score"), _recruitment().to_score(), "/post-requests", {"tab": "panel"})]
 
 
 def _invigilator_work() -> list:

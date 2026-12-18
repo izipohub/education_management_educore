@@ -6,6 +6,7 @@ import { CLAIM_ROLES } from "@/modules/claims/api";
 import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import { REGISTER_ROLES } from "@/modules/integrity/api";
 import { SEND_ROLES as ANNOUNCE_ROLES } from "@/modules/announcements/api";
+import { POST_REQUEST_ROLES } from "@/modules/recruitment/api";
 import {
   Award,
   BadgeCheck,
@@ -71,6 +72,7 @@ import {
   SlidersHorizontal,
   UserCheck,
   UserPlus,
+  BriefcaseBusiness,
   UsersRound,
   Users,
 } from "@lucide/vue";
@@ -224,6 +226,7 @@ const NAV: NavItem[] = [
   { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
   { label: "Claims", icon: Coins, to: "/claims", roles: CLAIM_ROLES, approvals: ["staff_claim"], section: "Staff" },
   { label: "Check in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
+  { label: "Post requests", icon: BriefcaseBusiness, to: "/post-requests", roles: POST_REQUEST_ROLES, approvals: ["post_request", "post_request_hr"], section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },

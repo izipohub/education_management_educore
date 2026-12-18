@@ -3,6 +3,7 @@ import { CLAIM_ROLES } from "@/modules/claims/api";
 import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import { MISCONDUCT_ROLES, REGISTER_ROLES } from "@/modules/integrity/api";
 import { ANNOUNCEMENT_ROLES } from "@/modules/announcements/api";
+import { PANEL_ROLES } from "@/modules/recruitment/api";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
@@ -82,6 +83,12 @@ export const router = createRouter({
           name: "announcements",
           component: () => import("@/modules/announcements/AnnouncementsView.vue"),
           meta: { title: "Announcements", roles: ANNOUNCEMENT_ROLES },
+        },
+        {
+          path: "post-requests",
+          name: "post-requests",
+          component: () => import("@/modules/recruitment/PostRequestsView.vue"),
+          meta: { title: "Post requests", roles: PANEL_ROLES, approvals: ["post_request", "post_request_hr"] },
         },
         {
           path: "exam-registers",

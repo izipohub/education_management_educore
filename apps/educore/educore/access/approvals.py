@@ -82,6 +82,14 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Examinations", "Academic misconduct", "Decide a case of suspected cheating or plagiarism in the faculty, and its academic sanction",
 		("Dean",),
 	),
+	"post_request": (
+		"Human resources", "Post requests (Dean)", "Support or decline a head of department's request for a new post in the faculty",
+		("Dean",),
+	),
+	"post_request_hr": (
+		"Human resources", "Post requests (HR)", "Approve or decline a new post the Dean supports, and open its vacancy",
+		("HR Manager",),
+	),
 	"fee_waiver": (
 		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",
 		("Bursar",),

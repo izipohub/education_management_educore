@@ -1198,3 +1198,130 @@ class TestAnnouncements(IntegrationTestCase):
 	def test_announcements_are_not_written_through_the_rest_api(self):
 		doc = frappe.get_doc({"doctype": "Announcement", "title": "x", "message": "y", "audience": "All students"})
 		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
+
+
+HR_MANAGER = "hr-manager" + D
+MATHS_LECTURER = "lecturer.math.whk" + D
+MANAGEMENT_HOD = "head-of-department.mgmt" + D
+
+
+class TestPostRequests(IntegrationTestCase):
+	"""13. A head requests a post from the department's workload; the Dean and HR decide; a panel scores applicants"""
+
+	def setUp(self):
+		from educore.staff import recruitment
+
+		self.r = recruitment
+		frappe.set_user("Administrator")
+		for user in (HOD, DEAN, OTHER_DEAN, HR_MANAGER, LECTURER, MATHS_LECTURER):
+			if not frappe.db.exists("User", user):
+				self.skipTest("run the demo setup first")
+		frappe.db.savepoint("recruitment")
+		if not frappe.db.exists("Designation", "Lecturer"):
+			frappe.get_doc({"doctype": "Designation", "designation_name": "Lecturer"}).insert(ignore_permissions=True)
+		self.computing = frappe.db.get_value("Instructor", {"educore_user": LECTURER}, "department")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="recruitment")
+
+	def _request(self, **data):
+		frappe.set_user(HOD)
+		name = self.r.save_draft({"department": self.computing, "designation": "Lecturer", "posts": 1, "justification": "Two lecturers teach above the most.", "panel": [{"user": LECTURER, "chair": 1}, {"user": MATHS_LECTURER}], **data})
+		return self.r.send(name)["name"]
+
+	def test_a_head_requests_for_their_own_department_with_its_workload(self):
+		name = self._request()
+		doc = frappe.get_doc("Post Request", name)
+		self.assertEqual(doc.status, self.r.DEAN)
+		self.assertTrue(doc.academic_year)
+		self.assertEqual(doc.shortfall_hours, round(doc.overload_hours + doc.unstaffed_hours, 2))
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": DEAN, "reference_name": name}))
+		management = frappe.db.get_value("Instructor", {"educore_user": "lecturer.mgmt.whk" + D}, "department")
+		frappe.set_user(HOD)
+		self.assertRaises(frappe.PermissionError, self.r.save_draft, {"department": management, "designation": "Lecturer", "justification": "x"})
+		frappe.set_user(LECTURER)
+		self.assertFalse(self.r.can_request())
+
+	def test_the_faculty_dean_then_hr_approve_and_a_vacancy_opens(self):
+		name = self._request()
+		frappe.set_user(OTHER_DEAN)
+		self.assertRaises(frappe.PermissionError, self.r.support, name)
+		frappe.set_user(HR_MANAGER)
+		self.assertRaises(frappe.PermissionError, self.r.approve, name)
+		frappe.set_user(DEAN)
+		self.assertEqual(self.r.waiting("dean"), 1)
+		self.assertEqual(self.r.support(name, "Agreed")["status"], self.r.HR)
+		frappe.set_user(HR_MANAGER)
+		self.assertIn(name, self.r.to_decide())
+		doc = self.r.approve(name)
+		self.assertEqual(doc["status"], self.r.APPROVED)
+		self.assertTrue(doc["job_opening"])
+		self.assertEqual(frappe.db.get_value("Job Opening", doc["job_opening"], "publish"), 0)
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": LECTURER, "reference_name": name}))
+
+	def test_without_the_hr_step_the_dean_approves(self):
+		frappe.db.set_single_value("Institution Settings", "post_request_hr_step", 0)
+		frappe.db.set_single_value("Institution Settings", "post_request_open_vacancy", 0)
+		name = self._request()
+		frappe.set_user(DEAN)
+		doc = self.r.support(name)
+		self.assertEqual(doc["status"], self.r.APPROVED)
+		self.assertFalse(doc["job_opening"])
+
+	def test_a_request_needs_a_shortfall_where_the_university_says_so(self):
+		from unittest.mock import patch
+
+		frappe.db.set_single_value("Institution Settings", "post_request_needs_shortfall", 1)
+		empty = {"academic_year": "x", "semester": "Semester 1", "overload_hours": 0, "unstaffed_hours": 0, "shortfall_hours": 0, "max_hours": 16}
+		frappe.set_user(HOD)
+		name = self.r.save_draft({"department": self.computing, "designation": "Lecturer", "justification": "Growth"})
+		with patch.object(self.r, "shortfall", return_value=empty):
+			self.assertRaises(frappe.ValidationError, self.r.send, name)
+
+	def test_a_declined_request_says_why(self):
+		name = self._request()
+		frappe.set_user(DEAN)
+		self.assertRaises(frappe.ValidationError, self.r.decline, name, "")
+		self.assertEqual(self.r.decline(name, "No budget this year")["status"], self.r.DECLINED)
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": HOD, "reference_name": name}))
+
+	def test_the_panel_scores_shortlisted_applicants(self):
+		name = self._request()
+		frappe.set_user(DEAN)
+		self.r.support(name)
+		frappe.set_user(HR_MANAGER)
+		opening = self.r.approve(name)["job_opening"]
+		frappe.set_user("Administrator")
+		applicant = frappe.get_doc({"doctype": "Job Applicant", "applicant_name": "Test Applicant", "email_id": "applicant.test@example.com", "job_title": opening, "status": "Shortlisted"}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Job Applicant", "applicant_name": "Not Shortlisted", "email_id": "other.test@example.com", "job_title": opening, "status": "Open"}).insert(ignore_permissions=True)
+		criteria = self.r.criteria()
+		full = {c: self.r.scale() for c in criteria}
+
+		frappe.set_user(LECTURER)
+		self.assertEqual(self.r.to_score(), 1)
+		data = self.r.panel(name)
+		self.assertEqual([a["name"] for a in data["applicants"]], [applicant.name])
+		self.assertRaises(frappe.ValidationError, self.r.score, name, applicant.name, {criteria[0]: self.r.scale() + 1}, "Recommend")
+		self.r.score(name, applicant.name, full, "Recommend")
+		self.assertEqual(self.r.to_score(), 0)
+
+		# the other member sees no score until they give their own
+		frappe.set_user(MATHS_LECTURER)
+		self.assertEqual(self.r.panel(name)["applicants"][0]["scores"], [])
+		data = self.r.score(name, applicant.name, {c: 1 for c in criteria}, "Reserve")
+		self.assertEqual(len(data["applicants"][0]["scores"]), 1)
+
+		frappe.set_user(HR_MANAGER)
+		data = self.r.panel(name)
+		self.assertTrue(data["sees_all"])
+		self.assertEqual(data["applicants"][0]["scored"], 2)
+		self.assertEqual(data["applicants"][0]["recommended"], 1)
+
+		frappe.set_user(MANAGEMENT_HOD)
+		self.assertRaises(frappe.PermissionError, self.r.panel, name)
+		self.assertRaises(frappe.PermissionError, self.r.score, name, applicant.name, full, "Recommend")
+
+	def test_post_requests_are_not_written_through_the_rest_api(self):
+		doc = frappe.get_doc({"doctype": "Post Request", "department": self.computing, "designation": "Lecturer", "justification": "x"})
+		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
