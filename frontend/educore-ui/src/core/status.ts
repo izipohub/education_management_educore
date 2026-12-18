@@ -5,7 +5,7 @@
  */
 
 export type Severity = "success" | "info" | "warn" | "danger" | "secondary" | "contrast";
-export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "research" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail" | "payroll" | "attendance" | "purchase" | "booking" | "fault" | "payment" | "amendment";
+export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "research" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail" | "payroll" | "attendance" | "purchase" | "booking" | "fault" | "payment" | "amendment" | "recognition";
 
 type Entry = [label: string, severity: Severity];
 
@@ -149,6 +149,11 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Recommended: ["Recommended", "info"],
     Approved: ["Approved", "success"],
     Superseded: ["Superseded", "secondary"],
+  },
+  recognition: {
+    Requested: ["To approve", "warn"],
+    Approved: ["Approved", "success"],
+    Rejected: ["Rejected", "danger"],
   },
   amendment: {
     Requested: ["With department", "warn"],

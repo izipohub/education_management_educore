@@ -34,6 +34,8 @@ export interface Candidate {
   reference: string | null;
   /** a result changed after completion and the requirements are no longer met: kept or withdrawn by the Registrar */
   review?: string | null;
+  /** the class of the award: kept at completion, else as it stands so far; classification null when not classified */
+  award?: { classification: string | null; summary: string | null };
   /** eligible students: financial clearance, which graduation needs where the university requires it */
   clearance?: { cleared: boolean; reasons: string[]; needed: boolean };
 }

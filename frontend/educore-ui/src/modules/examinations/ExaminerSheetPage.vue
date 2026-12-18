@@ -9,11 +9,12 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import { formatDate } from "@/core/format";
-import { type ExaminerSheet, type Verdict, examinerSheet, reportOnSheet } from "./externalExaminers";
+import { type ExaminerSheet, type Verdict, examinerSheet, reportOnSecondSitting, reportOnSheet } from "./externalExaminers";
 
 /**
  * A moderated class's marks for the external examiner: student numbers and marks, the department's moderation notes,
- * and the examiner's verdict for the examination board. The examiner changes no mark.
+ * and the examiner's verdict for the examination board. The examiner changes no mark. The second sitting
+ * (supplementary and special examinations) is reviewed the same way once the department has moderated it.
  */
 const props = defineProps<{ group: string }>();
 const toast = useToast();
@@ -23,12 +24,19 @@ const verdict = ref<Verdict>("Endorsed");
 const report = ref("");
 const saving = ref(false);
 
+const suppVerdict = ref<Verdict>("Endorsed");
+const suppReport = ref("");
 onMounted(async () => {
   try {
     sheet.value = await examinerSheet(props.group);
     if (sheet.value.examiner) {
       verdict.value = sheet.value.examiner.verdict;
       report.value = sheet.value.examiner.report ?? "";
+    }
+    const second = sheet.value.second_sitting?.examiner;
+    if (second) {
+      suppVerdict.value = second.verdict;
+      suppReport.value = second.report ?? "";
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -48,6 +56,20 @@ const verdicts = [
 ];
 const ready = computed(() => verdict.value === "Endorsed" || report.value.trim().length > 0);
 const show = (n: number | null) => (n === null || n === undefined ? "—" : String(n));
+
+const suppReady = computed(() => suppVerdict.value === "Endorsed" || suppReport.value.trim().length > 0);
+async function saveSupp() {
+  if (!suppReady.value) return;
+  saving.value = true;
+  try {
+    sheet.value = await reportOnSecondSitting(props.group, suppVerdict.value, suppReport.value);
+    toast.add({ severity: "success", summary: "Review recorded", detail: "The examination board sees it with the second-sitting marks", life: 3000 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not saved", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    saving.value = false;
+  }
+}
 
 async function save() {
   if (!ready.value) return;
@@ -81,6 +103,37 @@ async function save() {
           <p v-if="sheet.examiner?.on" class="ec-muted when">Recorded {{ formatDate(sheet.examiner.on) }}</p>
           <template v-if="sheet.can_report" #footer>
             <EcButton :label="sheet.examiner ? 'Update review' : 'Record review'" :loading="saving" :disabled="!ready" @click="save" />
+          </template>
+        </EcPanel>
+
+        <EcPanel v-if="sheet.second_sitting" title="Second sitting" :note="sheet.second_sitting.can_report ? 'Moderated, before the examination board meets' : 'The board has published these results'" flush>
+          <table class="ec-table">
+            <thead>
+              <tr><th>Student number</th><th>Examination</th><th class="num">First attempt</th><th class="num">Mark</th><th class="num">Final</th><th>Result</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="e in sheet.second_sitting.entries" :key="e.student">
+                <td>{{ e.student }}</td>
+                <td>{{ e.sitting }}</td>
+                <td class="num">{{ e.sitting === "Special" ? "Absent" : show(e.first_final_mark) }}</td>
+                <td class="num">{{ show(e.exam_mark) }}</td>
+                <td class="num">{{ show(e.final_mark) }}</td>
+                <td>{{ e.result || "—" }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="supp-review">
+            <template v-if="sheet.second_sitting.can_report">
+              <EcSegmented v-model="suppVerdict" :options="verdicts" label="Verdict on the second sitting" />
+              <EcField :label="suppVerdict === 'Endorsed' ? 'Comments (optional)' : 'Your concerns'" for="supp-report" hint="The examination board reads this with the marks">
+                <Textarea id="supp-report" v-model="suppReport" rows="3" auto-resize fluid />
+              </EcField>
+            </template>
+            <p v-else-if="sheet.second_sitting.examiner" class="verdict"><strong>{{ sheet.second_sitting.examiner.verdict }}</strong><template v-if="sheet.second_sitting.examiner.report">: {{ sheet.second_sitting.examiner.report }}</template></p>
+            <p v-else class="ec-muted verdict">You did not record a review before the board published these results.</p>
+          </div>
+          <template v-if="sheet.second_sitting.can_report" #footer>
+            <EcButton :label="sheet.second_sitting.examiner ? 'Update review' : 'Record review'" :loading="saving" :disabled="!suppReady" @click="saveSupp" />
           </template>
         </EcPanel>
 
@@ -132,6 +185,11 @@ async function save() {
 .when {
   margin-top: 0.5rem;
   font-size: 0.8125rem;
+}
+.supp-review {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
 }
 .note {
   color: var(--ec-muted);

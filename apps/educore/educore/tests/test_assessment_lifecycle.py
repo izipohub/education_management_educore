@@ -20,7 +20,7 @@ LECTURER = "lecturer.comp.whk@educore.localhost"
 MODERATOR = "dean.fst@educore.localhost"
 EXAMS = "examinations-officer.whk@educore.localhost"
 REGISTRAR = "registrar@educore.localhost"
-SETTINGS = ("rounding", "exam_subminimum", "supplementary_after_special", "attendance_bars_exam", "remark_days", "ca_close_days")
+SETTINGS = ("rounding", "exam_subminimum", "supplementary_after_special", "attendance_bars_exam", "remark_days", "ca_close_days", "supp_moderation")
 
 
 def _as(user):
@@ -296,13 +296,15 @@ class TestAssessmentLifecycle(IntegrationTestCase):
 	# --- a special examination, then a supplementary ------------------------------------------------
 
 	def test_a_special_in_the_supplementary_band_earns_a_supplementary(self):
-		self._setting(supplementary_after_special=1)
+		self._setting(supplementary_after_special=1, supp_moderation=1)
 		self._publish(50, None, absent=1)
 		student = api.sheet(CLASS)["entries"][0]["student"]
 		api.grant_special(CLASS, student, "Hospitalised")
 		_as(LECTURER)
 		api.save_supplementary(CLASS, [{"student": student, "supp_exam_mark": 42}])  # the special: 46
 		api.submit_supplementary(CLASS)
+		_as(MODERATOR)
+		api.moderate_supplementary(CLASS)
 		_as(EXAMS)
 		done = api.publish_supplementary(CLASS, "Special Examination Board")
 		entry = next(e for e in done["entries"] if e["student"] == student)
@@ -313,6 +315,8 @@ class TestAssessmentLifecycle(IntegrationTestCase):
 		_as(LECTURER)
 		api.save_supplementary(CLASS, [{"student": student, "supp_exam_mark": 80}])
 		api.submit_supplementary(CLASS)
+		_as(MODERATOR)
+		api.moderate_supplementary(CLASS)
 		_as(EXAMS)
 		done = api.publish_supplementary(CLASS, "Supplementary Examination Board")
 		entry = next(e for e in done["entries"] if e["student"] == student)

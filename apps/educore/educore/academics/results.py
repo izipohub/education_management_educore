@@ -36,6 +36,11 @@ DEFAULTS = {
 	"attendance_bars_exam": 0,
 	"remark_days": 10,
 	"ca_close_days": 3,
+	"supp_moderation": 1,
+	"award_measure": "Average mark",
+	"award_years": "All years",
+	"award_counts_fails": 0,
+	"recognition_cap": 50,
 	"probation_share": 50,
 	"min_attendance": 0,
 	"students_see_scores": 1,
@@ -61,6 +66,13 @@ AUTOMATIC_STANDING = ("Good standing", "Probation")
 def ensure_defaults():
 	"""From every migrate: the defaults for anything never set, and a grading scale to start from"""
 	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Examination Settings'"))
+	if not frappe.db.get_global("educore_award_classes_seeded"):
+		# the first time: classes and grade points to start from (educore.academics.classification). A flag, not a
+		# stored field: installing the DocType writes its field defaults, so "never set" cannot tell
+		from educore.academics import classification
+
+		classification.seed()
+		frappe.db.set_global("educore_award_classes_seeded", 1)
 	for field, value in DEFAULTS.items():
 		if field not in stored:
 			frappe.db.set_single_value("Examination Settings", field, value)
@@ -443,6 +455,25 @@ def published_of(student: str) -> list[dict]:
 		student,
 		as_dict=True,
 	)
+	# results recognised without a class mark sheet (educore.academics.recognition)
+	from educore.academics import recognition
+
+	for r in recognition.approved(student):
+		rows.append(
+			frappe._dict(
+				academic_year=r.academic_year or "",
+				course=r.course,
+				student_group=None,
+				final_mark=r.final_mark,
+				grade=r.grade,
+				result=r.result,
+				published_on=None,
+				recognised=r.kind,
+				from_institution=r.from_institution,
+			)
+		)
+	rows.sort(key=lambda r: r.course)
+	rows.sort(key=lambda r: r.academic_year or "", reverse=True)
 	for r in rows:
 		r["code"] = frappe.db.get_value("Course", r.course, "educore_course_code")
 		r["credits"] = credits(r.course, student)
