@@ -49,6 +49,9 @@ def _reconcile(customer: str, company: str) -> int:
 			"party_type": "Customer",
 			"party": customer,
 			"receivable_payable_account": get_party_account("Customer", customer, company),
+			# every open invoice and payment, not ERPNext's first 50 of each (a sponsor can have hundreds)
+			"invoice_limit": 0,
+			"payment_limit": 0,
 		}
 	)
 	pr.get_unreconciled_entries()
