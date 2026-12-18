@@ -32,6 +32,7 @@ import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
+import { RESEARCH_ROLES } from "@/modules/records/research";
 import { REGISTRATION_ROLES } from "@/modules/registration/groups";
 import { STAFF_ROLES } from "@/modules/staff/api";
 import { SPONSOR_ROLES } from "@/modules/finance/sponsors";
@@ -351,6 +352,19 @@ export const router = createRouter({
           component: () => import("@/modules/records/DisciplinaryCasePage.vue"),
           props: true,
           meta: { title: "Disciplinary case", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"] },
+        },
+        {
+          path: "research",
+          name: "research",
+          component: () => import("@/modules/records/ResearchView.vue"),
+          meta: { title: "Postgraduate research", roles: RESEARCH_ROLES, approvals: ["research_board"] },
+        },
+        {
+          path: "research/:name",
+          name: "research-candidature",
+          component: () => import("@/modules/records/ResearchCandidaturePage.vue"),
+          props: true,
+          meta: { title: "Research candidature", roles: RESEARCH_ROLES, approvals: ["research_board"] },
         },
         {
           path: "students/:name",
