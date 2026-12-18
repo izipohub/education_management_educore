@@ -32,6 +32,8 @@ export interface Candidate {
   status: Completion;
   completed_on: string | null;
   reference: string | null;
+  /** a result changed after completion and the requirements are no longer met: kept or withdrawn by the Registrar */
+  review?: string | null;
   /** eligible students: financial clearance, which graduation needs where the university requires it */
   clearance?: { cleared: boolean; reasons: string[]; needed: boolean };
 }
@@ -46,3 +48,5 @@ export interface Candidates {
 export const listCandidates = (params: { program?: string; campus?: string } = {}) => get<Candidates>(`${API}.candidates`, params);
 export const confirmCompletion = (students: string[], reference: string, completed_on: string) =>
   post<{ confirmed: number }>(`${API}.confirm`, { students, reference, completed_on });
+export const settleReview = (student: string, keep: boolean, reference: string) =>
+  post<Candidate>(`${API}.settle_review`, { student, keep: keep ? 1 : 0, reference });

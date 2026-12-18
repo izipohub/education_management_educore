@@ -13,7 +13,8 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type Entry, type Sheet, approve, approvePlan, getSheet, returnPlan, moderate, publish, grantSpecial, publishSupplementary, returnSheet, workOut } from "./api";
+import AmendmentsPanel from "./AmendmentsPanel.vue";
+import { type Entry, type Sheet, approve, approvePlan, getSheet, returnPlan, moderate, publish, grantSpecial, publishSupplementary, reopenCa, returnSheet, workOut } from "./api";
 
 /**
  * A class's marks for the department and the examinations office: the results and how the class did, who did
@@ -48,7 +49,19 @@ const back = computed(() =>
 const adjusting = computed(() => Boolean(sheet.value?.can_moderate));
 const input = (e: Entry) => ({ student: e.student, ca_mark: e.ca_mark, exam_mark: e.exam_mark, absent: e.absent });
 const changed = computed(() => JSON.stringify(rows.value.map(input)) !== JSON.stringify((sheet.value?.entries ?? []).map(input)));
-const live = (e: Entry) => (sheet.value ? workOut(e, sheet.value.rules) : { final_mark: null, grade: null, result: null });
+const live = (e: Entry) => (sheet.value && !e.withdrawn ? workOut(e, sheet.value.rules) : { final_mark: null, grade: null, result: null });
+
+// reopening the CA (the department, while the marks are with the lecturer): admission is decided again at its close
+const reopening = ref(false);
+const reopenNote = ref("");
+async function confirmReopen() {
+  if (await run(() => reopenCa(props.group, reopenNote.value.trim()), "CA reopened for the lecturer")) reopening.value = false;
+}
+const changes = computed(() => {
+  const c = sheet.value?.class_changes;
+  if (!c || (!c.joined.length && !c.left.length)) return "";
+  return [c.joined.length ? `joined: ${c.joined.join(", ")}` : "", c.left.length ? `left: ${c.left.join(", ")}` : ""].filter(Boolean).join("; ");
+});
 
 async function run(call: () => Promise<Sheet | unknown>, message: string) {
   busy.value = true;
@@ -143,6 +156,7 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
       <EcButton v-else-if="sheet.can_publish_supp" label="Publish supplementary results" variant="primary" :disabled="busy" @click="(publishingSupp = true), (suppBoard = '')" />
     </template>
 
+    <p v-if="changes" class="own-work warn">The class list changed after these marks were submitted ({{ changes }}). Return the marks to the lecturer to bring them in step.</p>
     <p v-if="ownWork" class="own-work ec-muted">You teach this class, so another moderator in the department or faculty moderates its marks.</p>
 
     <EcPanel v-if="sheet && sheet.assessments.length" title="Assessment plan" flush>
@@ -182,7 +196,10 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
       <p v-else class="examiner ec-muted">{{ sheet.examiners.join(", ") }} {{ sheet.examiners.length === 1 ? "has" : "have" }} not reviewed these marks yet.</p>
     </EcPanel>
 
-    <EcPanel v-if="sheet" title="Results" :note="sheet.status === 'Not started' ? 'No marks yet' : undefined" flush>
+    <EcPanel v-if="sheet" title="Results" :note="sheet.status === 'Not started' ? 'No marks yet' : sheet.ca_closed ? `CA closed${sheet.ca_closed_on ? ` ${formatDate(sheet.ca_closed_on)}` : ''}` : undefined" flush>
+      <template v-if="sheet.can_reopen_ca" #footer>
+        <EcButton label="Reopen CA" variant="ghost" size="sm" :disabled="busy" @click="(reopening = true), (reopenNote = '')" />
+      </template>
       <table v-if="rows.length" class="ec-table marks">
         <colgroup>
           <col />
@@ -196,18 +213,20 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
           <tr><th>Student</th><th class="num">CA</th><th class="num">Examination</th><th class="num">Final</th><th>Grade</th><th>Result</th></tr>
         </thead>
         <tbody>
-          <tr v-for="e in rows" :key="e.student">
+          <tr v-for="e in rows" :key="e.student" :class="{ gone: e.withdrawn }">
             <td>
               {{ e.student_name }}
               <div class="ec-muted">{{ e.student }}</div>
+              <div v-if="e.withdrawn" class="ec-muted">Left the class</div>
+              <div v-else-if="e.admission === 'Not admitted' && e.admission_reason" class="ec-muted">Not admitted: {{ e.admission_reason }}</div>
               <div v-if="e.moderation_note" class="ec-muted">Moderated: {{ e.moderation_note }}</div>
             </td>
             <td class="num">
-              <InputNumber v-if="adjusting" v-model="e.ca_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`CA, ${e.student_name}`" fluid />
+              <InputNumber v-if="adjusting && !e.withdrawn" v-model="e.ca_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`CA, ${e.student_name}`" fluid />
               <template v-else>{{ e.ca_mark ?? "" }}</template>
             </td>
             <td class="num">
-              <InputNumber v-if="adjusting && !e.absent" v-model="e.exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`Examination, ${e.student_name}`" fluid />
+              <InputNumber v-if="adjusting && !e.absent && !e.withdrawn" v-model="e.exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`Examination, ${e.student_name}`" fluid />
               <template v-else>{{ e.absent ? "Absent" : (e.exam_mark ?? "") }}</template>
             </td>
             <td class="num final">{{ live(e).final_mark ?? "" }}</td>
@@ -230,13 +249,15 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
           <tr v-for="e in suppRows" :key="e.student">
             <td>{{ e.student_name }}<div class="ec-muted">{{ e.sitting }}<template v-if="e.special_reason"> · {{ e.special_reason }}</template></div></td>
             <td class="num">{{ e.sitting === "Special" ? "Absent" : (e.first_final_mark ?? e.final_mark) }}</td>
-            <td class="num">{{ e.supp_exam_mark ?? "" }}</td>
-            <td class="num">{{ e.first_result ? e.final_mark : "" }}</td>
-            <td><StatusTag v-if="e.first_result" kind="result" :value="e.result" /></td>
+            <td class="num">{{ e.supp_exam_mark ?? "" }}<div v-if="e.sitting === 'Supplementary' && e.special_exam_mark != null" class="ec-muted">Special {{ e.special_exam_mark }}</div></td>
+            <td class="num">{{ e.first_result && !e.sitting_open ? e.final_mark : "" }}</td>
+            <td><StatusTag v-if="e.first_result && !e.sitting_open" kind="result" :value="e.result" /></td>
           </tr>
         </tbody>
       </table>
     </EcPanel>
+
+    <AmendmentsPanel v-if="sheet && sheet.status === 'Published'" :group="group" :entries="sheet.entries" :published="sheet.status === 'Published'" @changed="load" />
 
     <template v-if="sheet" #aside>
       <EcPanel v-if="sheet.summary && sheet.entries.length" title="How the class did">
@@ -289,6 +310,16 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="returningPlan = false" />
       <EcButton label="Return" variant="primary" :loading="busy" :disabled="!planNote.trim()" @click="confirmReturnPlan" />
+    </template>
+  </EcModal>
+
+  <EcModal :open="reopening" title="Reopen the CA" description="The lecturer can change CA marks again; who may write the examination is decided again when the CA is closed" @update:open="(v: boolean) => (reopening = v)">
+    <EcField label="Why" for="reopen-note">
+      <Textarea id="reopen-note" v-model="reopenNote" rows="2" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="reopening = false" />
+      <EcButton label="Reopen" variant="primary" :loading="busy" :disabled="!reopenNote.trim()" @click="confirmReopen" />
     </template>
   </EcModal>
 
@@ -383,6 +414,14 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
 
 .final {
   font-weight: 600;
+}
+
+.gone td {
+  opacity: 0.6;
+}
+
+.warn {
+  color: var(--ec-warning, var(--ec-text));
 }
 
 .grant {

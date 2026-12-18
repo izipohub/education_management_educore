@@ -97,13 +97,49 @@
    "fieldtype": "Data",
    "label": "First Result",
    "read_only": 1
+  },
+  {
+   "fieldname": "special_exam_mark",
+   "fieldtype": "Data",
+   "label": "Special Examination Mark",
+   "description": "The special examination written for an accepted absence: stands as the first attempt."
+  },
+  {
+   "fieldname": "published_sitting",
+   "fieldtype": "Select",
+   "label": "Second Sitting Published",
+   "options": "\nSpecial\nSupplementary",
+   "read_only": 1,
+   "description": "The last second examination whose result is published."
+  },
+  {
+   "fieldname": "admission",
+   "fieldtype": "Select",
+   "label": "Examination Admission",
+   "options": "\nAdmitted\nNot admitted",
+   "read_only": 1,
+   "description": "Decided when the CA is closed, before the examination."
+  },
+  {
+   "fieldname": "admission_reason",
+   "fieldtype": "Data",
+   "label": "Admission Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "withdrawn",
+   "fieldtype": "Check",
+   "label": "Left the Class",
+   "read_only": 1,
+   "default": "0",
+   "description": "No longer on the class list: kept apart, with its marks, until the marks are submitted."
   }
  ],
  "actions": [],
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-11-24 09:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -118,6 +154,9 @@
   "ca_mark",
   "exam_mark",
   "absent",
+  "admission",
+  "admission_reason",
+  "withdrawn",
   "final_mark",
   "grade",
   "result",
@@ -125,6 +164,8 @@
   "special_granted",
   "special_reason",
   "supp_exam_mark",
+  "special_exam_mark",
+  "published_sitting",
   "first_final_mark",
   "first_result"
  ]

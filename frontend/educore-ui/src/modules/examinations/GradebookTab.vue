@@ -56,8 +56,8 @@ const editable = computed(() => sheet.value?.status === "Draft");
 const planStatus = computed(() => sheet.value?.plan?.status ?? null);
 /** the plan is the lecturer's to change: not with the department, not approved */
 const planOpen = computed(() => editable.value && !planStatus.value);
-/** scores go in once the plan is approved */
-const scoring = computed(() => editable.value && planStatus.value === "Approved");
+/** scores go in once the plan is approved, until the lecturer closes the CA before the examination */
+const scoring = computed(() => editable.value && planStatus.value === "Approved" && !sheet.value?.ca_closed);
 const assessments = computed(() => sheet.value?.assessments ?? []);
 const types = computed(() => sheet.value?.assessment_types ?? []);
 const isOnline = (a: Assessment) => Boolean(types.value.find((t) => t.type_name === a.kind)?.online);

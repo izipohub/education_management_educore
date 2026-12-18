@@ -120,6 +120,10 @@ export interface MyModuleAssessments {
   marked: number;
   /** the CA from the scores, once every assessment is marked */
   ca: number | null;
+  /** admission to the examination, decided when the lecturer closes the CA */
+  ca_closed?: boolean;
+  admission?: "Admitted" | "Not admitted" | null;
+  admission_reason?: string | null;
 }
 
 /** The signed-in student's modules this year, their assessments and scores */
