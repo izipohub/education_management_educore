@@ -13,7 +13,8 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type Entry, type Sheet, mySheet, saveMarks, saveSupplementary, submitMarks, submitSupplementary, workOut, workOutSitting } from "./api";
+import { formatDate } from "@/core/format";
+import { type Entry, type Sheet, caOnly, closeCa, mySheet, saveMarks, saveSupplementary, submitMarks, submitSupplementary, workOut, workOutSitting } from "./api";
 
 /**
  * A lecturer's marks for one class: continuous assessment and examination per student, the final mark, grade and
@@ -48,16 +49,34 @@ watch(
 );
 
 const editable = computed(() => sheet.value?.status === "Draft");
-const live = (e: Entry) => (sheet.value ? workOut(e, sheet.value.rules) : { final_mark: null, grade: null, result: null });
+/** the CA is closed (and admission decided) before the examination; after that only the examination is entered */
+const caClosed = computed(() => Boolean(sheet.value?.ca_closed));
+const caEditable = computed(() => editable.value && !caClosed.value && !sheet.value?.ca_from_gradebook);
+/** a module assessed by CA alone has no examination, no absence and no admission */
+const noExam = computed(() => Boolean(sheet.value && caOnly(sheet.value.rules)));
+/** the examination has come with the CA open: saving examination marks closes it first */
+const examLocked = computed(() => Boolean(sheet.value?.exam_marks_wait));
+/** when the CA closes by itself, before the examination on the timetable */
+const caDeadline = computed(() => {
+  const s = sheet.value;
+  if (!s || caClosed.value || noExam.value || !s.exam_day || !s.ca_close_days) return "";
+  const d = new Date(`${s.exam_day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - s.ca_close_days);
+  return `The examination is on ${formatDate(s.exam_day)}. The CA closes by itself on ${formatDate(d.toISOString().slice(0, 10))} if every mark is in.`;
+});
+const none = { final_mark: null, grade: null, result: null };
+const live = (e: Entry) => (sheet.value && !e.withdrawn ? workOut(e, sheet.value.rules) : none);
 const input = (e: Entry) => ({ student: e.student, ca_mark: e.ca_mark, exam_mark: e.exam_mark, absent: e.absent });
-const changed = computed(() => JSON.stringify(rows.value.map(input)) !== JSON.stringify((sheet.value?.entries ?? []).map(input)));
-const missing = computed(() => rows.value.filter((e) => !live(e).result).length);
+const active = computed(() => rows.value.filter((e) => !e.withdrawn));
+const left = computed(() => rows.value.length - active.value.length);
+const changed = computed(() => JSON.stringify(active.value.map(input)) !== JSON.stringify((sheet.value?.entries ?? []).filter((e) => !e.withdrawn).map(input)));
+const missing = computed(() => active.value.filter((e) => !live(e).result).length);
 const search = ref("");
 type Filter = "all" | "missing" | "failing";
 const filter = ref<Filter>("all");
-const failing = computed(() => rows.value.filter((e) => live(e).result && live(e).result !== "Pass").length);
+const failing = computed(() => active.value.filter((e) => live(e).result && live(e).result !== "Pass").length);
 const filters = computed(() => [
-  { value: "all" as Filter, label: `All ${rows.value.length}` },
+  { value: "all" as Filter, label: `All ${active.value.length}` },
   { value: "missing" as Filter, label: `Without a result ${missing.value}` },
   { value: "failing" as Filter, label: `Not passing ${failing.value}` },
 ]);
@@ -65,14 +84,14 @@ const shown = computed(() => {
   const q = search.value.trim().toLowerCase();
   return rows.value.filter((e) => {
     if (q && !`${e.student_name} ${e.student}`.toLowerCase().includes(q)) return false;
-    if (filter.value === "missing") return !live(e).result;
+    if (filter.value === "missing") return !e.withdrawn && !live(e).result;
     if (filter.value === "failing") return Boolean(live(e).result) && live(e).result !== "Pass";
     return true;
   });
 });
 const summary = computed(() => {
   const counts: Record<string, number> = {};
-  for (const e of rows.value) {
+  for (const e of active.value) {
     const r = live(e).result;
     if (r) counts[r] = (counts[r] ?? 0) + 1;
   }
@@ -82,7 +101,7 @@ const summary = computed(() => {
 async function save(quiet = false) {
   saving.value = true;
   try {
-    take(await saveMarks(props.group, rows.value.map(input)));
+    take(await saveMarks(props.group, active.value.map(input)));
     if (!quiet) toast.add({ severity: "success", summary: "Marks saved", life: 2000 });
     return true;
   } catch (e) {
@@ -106,18 +125,39 @@ async function submit() {
   }
 }
 
-// the supplementary sitting, once the results are published
+// closing the CA: who may write the examination is decided now, and the CA marks are kept as they stand
+const closing = ref(false);
+const barred = computed(() => active.value.filter((e) => live(e).result === "Not admitted").length);
+const caMissing = computed(() => (sheet.value && sheet.value.rules.ca_weight > 0 ? active.value.filter((e) => e.ca_mark === null || e.ca_mark === undefined).length : 0));
+async function confirmClose() {
+  if (changed.value && !(await save(true))) return;
+  saving.value = true;
+  try {
+    take(await closeCa(props.group));
+    closing.value = false;
+    toast.add({ severity: "success", summary: "CA closed; students not admitted have been told", life: 3000 });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not closed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    saving.value = false;
+  }
+}
+
+// the supplementary or special sitting, once the results are published: a student whose second examination is
+// still to be written (a special that lands in the supplementary band goes on to a supplementary)
 const suppRows = computed(() => rows.value.filter((e) => e.writes_supplementary));
-const suppOpen = computed(() => sheet.value?.status === "Published" && sheet.value.supp_status === "Open" && suppRows.value.length > 0);
+const suppOpen = computed(() => sheet.value?.status === "Published" && sheet.value.supp_status === "Open" && suppRows.value.some((e) => e.sitting_open));
+const openRows = computed(() => suppRows.value.filter((e) => e.sitting_open));
 const suppChanged = computed(
-  () => JSON.stringify(suppRows.value.map((e) => e.supp_exam_mark)) !== JSON.stringify((sheet.value?.entries ?? []).filter((e) => e.writes_supplementary).map((e) => e.supp_exam_mark)),
+  () => JSON.stringify(openRows.value.map((e) => e.supp_exam_mark)) !== JSON.stringify((sheet.value?.entries ?? []).filter((e) => e.sitting_open).map((e) => e.supp_exam_mark)),
 );
-const suppMissing = computed(() => suppRows.value.filter((e) => e.supp_exam_mark === null || e.supp_exam_mark === undefined).length);
+const suppMissing = computed(() => openRows.value.filter((e) => e.supp_exam_mark === null || e.supp_exam_mark === undefined).length);
+const writing = (e: Entry) => suppOpen.value && Boolean(e.sitting_open);
 const liveSupp = (e: Entry) => (sheet.value ? workOutSitting(e, sheet.value.rules) : { final_mark: null, grade: null, result: null });
 async function saveSupp(quiet = false) {
   saving.value = true;
   try {
-    take(await saveSupplementary(props.group, suppRows.value.map((e) => ({ student: e.student, supp_exam_mark: e.supp_exam_mark }))));
+    take(await saveSupplementary(props.group, openRows.value.map((e) => ({ student: e.student, supp_exam_mark: e.supp_exam_mark }))));
     if (!quiet) toast.add({ severity: "success", summary: "Supplementary marks saved", life: 2000 });
     return true;
   } catch (e) {
@@ -142,7 +182,13 @@ async function submitSupp() {
 
 const rulesNote = computed(() => {
   const r = sheet.value?.rules;
-  return r ? `CA ${r.ca_weight}%, examination ${100 - r.ca_weight}% · pass ${r.pass_mark}` : "";
+  if (!r) return "";
+  const parts = [noExam.value ? "CA only, no examination" : r.ca_weight <= 0 ? "Examination only" : `CA ${r.ca_weight}%, examination ${100 - r.ca_weight}%`];
+  if (!noExam.value && r.ca_weight > 0) parts.push(`admission CA ${r.exam_admission_ca}`);
+  if (!noExam.value && r.exam_subminimum) parts.push(`examination sub-minimum ${r.exam_subminimum}`);
+  parts.push(`pass ${r.pass_mark}`);
+  if (r.own_scheme) parts.push("the module's own scheme");
+  return parts.join(" · ");
 });
 </script>
 
@@ -150,13 +196,16 @@ const rulesNote = computed(() => {
   <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
   <template v-else-if="sheet">
     <Message v-if="sheet.return_note && editable" severity="warn" :closable="false">Returned by the department: {{ sheet.return_note }}</Message>
+    <Message v-if="examLocked && editable" severity="warn" :closable="false">The examination has been written with the CA still open. Saving examination marks closes the CA first, so every CA mark must be in. Students the CA does not admit get no examination mark.</Message>
+    <Message v-else-if="caDeadline && editable" severity="info" :closable="false">{{ caDeadline }}</Message>
     <section class="ec-card tab">
       <div class="bar">
         <StatusTag kind="marks" :value="sheet.status" />
-        <span class="ec-muted small">{{ rulesNote }}<template v-if="sheet.ca_from_gradebook"> · CA from the gradebook</template><template v-if="summary"> · {{ summary }}</template></span>
+        <span class="ec-muted small">{{ rulesNote }}<template v-if="sheet.ca_from_gradebook"> · CA from the gradebook</template><template v-if="caClosed"> · CA closed</template><template v-if="left"> · {{ left }} left the class</template><template v-if="summary"> · {{ summary }}</template></span>
         <span class="spacer" />
         <template v-if="editable">
           <EcButton label="Save" size="sm" :loading="saving" :disabled="!changed" @click="save()" />
+          <EcButton v-if="!caClosed && !noExam" label="Close CA" size="sm" :disabled="saving" title="Decide who may write the examination; the CA marks then stay as they are" @click="closing = true" />
           <EcButton label="Submit to the department" size="sm" variant="primary" :disabled="saving || missing > 0" :title="missing ? `${missing} students still without a result` : undefined" @click="confirming = true" />
         </template>
       </div>
@@ -172,8 +221,7 @@ const rulesNote = computed(() => {
         <colgroup>
           <col />
           <col class="c-mark" />
-          <col class="c-mark" />
-          <col class="c-absent" />
+          <template v-if="!noExam"><col class="c-mark" /><col class="c-absent" /></template>
           <col class="c-final" />
           <col class="c-grade" />
           <col class="c-result" />
@@ -182,32 +230,35 @@ const rulesNote = computed(() => {
           <tr>
             <th>Student</th>
             <th class="num">CA</th>
-            <th class="num">Examination</th>
-            <th>Absent</th>
+            <template v-if="!noExam"><th class="num">Examination</th><th>Absent</th></template>
             <th class="num">Final</th>
             <th>Grade</th>
             <th>Result</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="e in shown" :key="e.student">
+          <tr v-for="e in shown" :key="e.student" :class="{ gone: e.withdrawn }">
             <td>
               {{ e.student_name }}
               <div class="ec-muted">{{ e.student }}</div>
+              <div v-if="e.withdrawn" class="ec-muted">Left the class: kept with its marks until you submit, then removed</div>
+              <div v-else-if="e.admission === 'Not admitted' && e.admission_reason" class="ec-muted">Not admitted: {{ e.admission_reason }}</div>
               <div v-if="e.moderation_note" class="ec-muted">Moderated: {{ e.moderation_note }}</div>
             </td>
             <td class="num">
-              <InputNumber v-if="editable && !sheet.ca_from_gradebook" v-model="e.ca_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`CA, ${e.student_name}`" fluid />
+              <InputNumber v-if="caEditable && !e.withdrawn" v-model="e.ca_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`CA, ${e.student_name}`" fluid />
               <template v-else>{{ e.ca_mark ?? "" }}</template>
             </td>
-            <td class="num">
-              <InputNumber v-if="editable" v-model="e.exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :disabled="Boolean(e.absent)" :aria-label="`Examination, ${e.student_name}`" fluid />
-              <template v-else>{{ e.exam_mark ?? "" }}</template>
-            </td>
-            <td>
-              <Checkbox v-if="editable" v-model="e.absent" :true-value="1" :false-value="0" binary :aria-label="`Absent, ${e.student_name}`" />
-              <template v-else>{{ e.absent ? "Absent" : "" }}</template>
-            </td>
+            <template v-if="!noExam">
+              <td class="num">
+                <InputNumber v-if="editable && !e.withdrawn && e.admission !== 'Not admitted'" v-model="e.exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :disabled="Boolean(e.absent)" :aria-label="`Examination, ${e.student_name}`" fluid />
+                <template v-else>{{ e.exam_mark ?? "" }}</template>
+              </td>
+              <td>
+                <Checkbox v-if="editable && !e.withdrawn && e.admission !== 'Not admitted'" v-model="e.absent" :true-value="1" :false-value="0" binary :aria-label="`Absent, ${e.student_name}`" />
+                <template v-else>{{ e.absent ? "Absent" : "" }}</template>
+              </td>
+            </template>
             <td class="num final">{{ live(e).final_mark ?? "" }}</td>
             <td>{{ live(e).grade ?? "" }}</td>
             <td><StatusTag v-if="live(e).result" kind="result" :value="live(e).result" /></td>
@@ -236,17 +287,18 @@ const rulesNote = computed(() => {
             <td>
               {{ e.student_name }}
               <div class="ec-muted">{{ e.sitting }} · CA {{ e.ca_mark }}<template v-if="e.special_reason"> · {{ e.special_reason }}</template></div>
+              <div v-if="e.sitting === 'Supplementary' && e.special_exam_mark != null" class="ec-muted">Special examination {{ e.special_exam_mark }}, in the supplementary band</div>
             </td>
             <td class="num">{{ e.sitting === "Special" ? "Absent" : (e.first_final_mark ?? e.final_mark) }}</td>
             <td class="num">
-              <InputNumber v-if="suppOpen" v-model="e.supp_exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`${e.sitting}, ${e.student_name}`" fluid />
+              <InputNumber v-if="writing(e)" v-model="e.supp_exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`${e.sitting}, ${e.student_name}`" fluid />
               <template v-else>{{ e.supp_exam_mark ?? "" }}</template>
             </td>
-            <td class="num final">{{ suppOpen ? (liveSupp(e).final_mark ?? "") : (e.first_result ? e.final_mark : "") }}</td>
-            <td>{{ suppOpen ? (liveSupp(e).grade ?? "") : (e.first_result ? e.grade : "") }}</td>
+            <td class="num final">{{ writing(e) ? (liveSupp(e).final_mark ?? "") : (e.first_result ? e.final_mark : "") }}</td>
+            <td>{{ writing(e) ? (liveSupp(e).grade ?? "") : (e.first_result ? e.grade : "") }}</td>
             <td>
-              <StatusTag v-if="suppOpen && liveSupp(e).result" kind="result" :value="liveSupp(e).result" />
-              <StatusTag v-else-if="!suppOpen && e.first_result" kind="result" :value="e.result" />
+              <StatusTag v-if="writing(e) && liveSupp(e).result" kind="result" :value="liveSupp(e).result" />
+              <StatusTag v-else-if="!writing(e) && e.first_result" kind="result" :value="e.result" />
             </td>
           </tr>
         </tbody>
@@ -257,6 +309,15 @@ const rulesNote = computed(() => {
       </template>
     </EcPanel>
   </template>
+
+  <EcModal :open="closing" title="Close the CA?" description="Students below the admission CA may not write the examination and are told so now. After this the CA marks stay as they are; the department can reopen them." @update:open="(v: boolean) => (closing = v)">
+    <p class="ec-muted">{{ barred ? `${barred} ${barred === 1 ? "student is" : "students are"} not admitted on these marks.` : "Every student with a CA mark is admitted." }}</p>
+    <p v-if="caMissing" class="ec-muted">{{ caMissing }} {{ caMissing === 1 ? "student still has" : "students still have" }} no CA mark; enter every CA mark first.</p>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="closing = false" />
+      <EcButton label="Close CA" variant="primary" :loading="saving" :disabled="caMissing > 0" @click="confirmClose" />
+    </template>
+  </EcModal>
 
   <EcModal :open="confirming" title="Submit the marks?" description="The department moderates them next; they are returned to you if anything needs changing." @update:open="(v: boolean) => (confirming = v)">
     <template #footer>
@@ -293,6 +354,10 @@ const rulesNote = computed(() => {
 
 .final {
   font-weight: 600;
+}
+
+.gone td {
+  opacity: 0.6;
 }
 
 .tab {

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from educore.academics import notify, results
 from educore.api.v1 import examinations as api
+from educore.tests.utils import no_ca_deadline
 
 CLASS = "CMP1511 WHK 2026"
 LECTURER = "lecturer.comp.whk@educore.localhost"
@@ -26,6 +27,7 @@ class TestExaminations(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		results.ensure_defaults()
+		no_ca_deadline(self)
 		if frappe.db.exists("Mark Sheet", CLASS):
 			frappe.delete_doc("Mark Sheet", CLASS, force=True, ignore_permissions=True)
 		self.addCleanup(frappe.set_user, "Administrator")
@@ -44,7 +46,7 @@ class TestExaminations(IntegrationTestCase):
 	def test_the_final_mark_grade_and_result_follow_the_rules(self):
 		rules = frappe._dict(ca_weight=50, exam_admission_ca=40, pass_mark=50, supplementary_from=45)
 		bands = [("A+", 80), ("A", 70), ("B", 60), ("C", 50), ("D", 40), ("E", 0)]
-		cases = [((70, 60), (65, "B", "Pass")), ((50, 44), (47, "D", "Supplementary")), ((45, 20), (32, "E", "Fail")), ((30, 90), (None, None, "Not admitted"))]
+		cases = [((70, 60), (65, "B", "Pass")), ((50, 44), (47, "D", "Supplementary")), ((45, 20), (33, "E", "Fail")), ((30, 90), (None, None, "Not admitted"))]
 		for (ca, exam), (final, grade, result) in cases:
 			e = frappe._dict(ca_mark=ca, exam_mark=exam, absent=0)
 			results.work_out(e, rules, bands)

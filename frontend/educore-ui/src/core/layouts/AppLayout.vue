@@ -184,7 +184,7 @@ const NAV: NavItem[] = [
   { label: "Timetable", icon: CalendarDays, to: "/timetable", roles: TIMETABLE_ROLES, section: "Academic" },
   { label: "Academic staff", icon: Contact, to: "/academic-staff", roles: STAFF_ROLES, section: "Academic" },
   { label: "Workload", icon: Gauge, to: "/workload", roles: ["Head of Department", "Dean"], section: "Academic", from: "workload" },
-  { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"], section: "Examinations", from: "approvals" },
+  { label: "Approvals", icon: Stamp, to: "/approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation", "result_amendment"], section: "Examinations", from: "approvals" },
   { label: "Examinations", icon: FileCheck, to: "/examinations", roles: EXAMINATION_ROLES, approvals: EXAMS, section: "Examinations" },
   { label: "Examination timetable", icon: CalendarClock, to: "/examination-timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"], section: "Examinations" },
   { label: "External examiners", icon: UserCheck, to: "/external-examiners", roles: APPOINT_ROLES, section: "Examinations" },

@@ -56,6 +56,8 @@ scheduler_events = {
 		"educore.admissions.offers.daily",
 		# annual leave carried over: a written warning a month before it lapses (Labour Act s23(5))
 		"educore.staff.leave.warn_carried_leave",
+		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
+		"educore.academics.ca_deadline.close_due_ca",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)

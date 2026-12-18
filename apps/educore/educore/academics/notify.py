@@ -152,6 +152,32 @@ TEMPLATES = {
 		"my-studies",
 		"Examinations Office",
 	),
+	"exam_not_admitted": (
+		"Examination admission: {courses}",
+		[
+			"Dear {first_name},",
+			"Your continuous assessment for {courses} is closed, and you are not admitted to the examination: {reason}.",
+			"If you think this is wrong, raise a results query with the Examinations Office before the examination.",
+		],
+		"my-studies",
+		"Examinations Office",
+	),
+	"result_amended": (
+		"Result changed: {courses}",
+		[
+			"Dear {first_name},",
+			"After a {kind}, your result for {courses} is now {result}{mark}. The examination board approved the change.",
+			"It is on My studies.",
+		],
+		"my-studies",
+		"Examinations Office",
+	),
+	"result_amendment_declined": (
+		"Your {kind} for {courses}",
+		["Dear {first_name},", "Your {kind} for {courses} was considered, and your result stays as it is: {note}"],
+		"my-studies",
+		"Examinations Office",
+	),
 	"exam_timetable_published": (
 		"Your examination timetable: {session}",
 		[
@@ -174,6 +200,16 @@ TEMPLATES = {
 			"Dear {first_name},",
 			"Congratulations. The completion of your {programme} was approved by the {reference} on {completed_on}.",
 			"The Office of the Registrar will contact you about the graduation ceremony and your certificate.",
+		],
+		"my-studies",
+		"Office of the Registrar",
+	),
+	"programme_completion_withdrawn": (
+		"Programme completion withdrawn: {programme}",
+		[
+			"Dear {first_name},",
+			"After a change to one of your results, you no longer meet the requirements of the {programme}. The {reference} withdrew its completion.",
+			"Your record on My studies shows what is still outstanding. The Office of the Registrar can tell you more.",
 		],
 		"my-studies",
 		"Office of the Registrar",

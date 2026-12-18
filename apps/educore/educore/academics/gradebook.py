@@ -203,6 +203,15 @@ def out(doc) -> dict:
 # --- the student --------------------------------------------------------------------------------------
 
 
+def _admission(doc, student: str) -> dict:
+	entry = next((e for e in doc.entries if e.student == student), None) if doc and doc.get("ca_closed") else None
+	return {
+		"ca_closed": bool(entry),
+		"admission": entry.get("admission") if entry else None,
+		"admission_reason": entry.get("admission_reason") if entry else None,
+	}
+
+
 def of_student(student: str) -> dict:
 	"""The student's modules of their latest year with each one's approved assessments (type, out of, share, due
 	date, Moodle activity) and, when the university shows them as marked or once published, their scores and CA"""
@@ -249,6 +258,8 @@ def of_student(student: str) -> dict:
 				"scores_shown": shown,
 				"marked": sum(1 for a in (doc.assessments if shown else []) if mine.get(a.assessment_key) is not None),
 				"ca": ca_of(doc, student) if shown else None,
+				# admission to the examination, decided when the lecturer closes the CA
+				**_admission(doc, student),
 			}
 		)
 	return {"academic_year": year, "modules": modules}
