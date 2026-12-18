@@ -17,7 +17,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, now_datetime, nowdate
+from frappe.utils import now_datetime, nowdate
 
 from educore.access import approvals
 

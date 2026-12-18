@@ -13,11 +13,11 @@ from educore.staff import payroll
 
 LINE_FIELDS = (
 	"name", "employee", "employee_name", "designation", "department", "bank_name", "bank_ac_no", "working_days", "paid_days",
-	"unpaid_leave_days", "basic", "housing_allowance", "transport_allowance", "other_allowance", "claims", "gross", "pension_employee",
+	"unpaid_leave_days", "basic", "housing_allowance", "transport_allowance", "other_allowance", "claims", "adjustments", "adjustments_note", "gross", "pension_employee",
 	"ssc_employee", "paye", "total_deductions", "net", "pension_employer", "ssc_employer", "taxable",
 )
 RUN_FIELDS = (
-	"name", "period", "status", "prepared_by", "prepared_on", "submitted_on", "decided_by", "decided_on", "decision_note",
+	"name", "period", "run_type", "note", "status", "prepared_by", "prepared_on", "submitted_on", "decided_by", "decided_on", "decision_note",
 	"staff_count", "total_gross", "total_paye", "total_ssc", "total_pension", "total_net",
 )
 
@@ -40,7 +40,7 @@ def _run(r) -> dict:
 	return {
 		**{f: r.get(f) for f in RUN_FIELDS},
 		"period": str(r.period),
-		"month": getdate(r.period).strftime("%B %Y"),
+		"month": getdate(r.period).strftime("%B %Y") + (" " + _("(extra)") if r.get("run_type") == payroll.OFF_CYCLE else ""),
 		"prepared_on": _str(r.prepared_on),
 		"submitted_on": _str(r.submitted_on),
 		"decided_on": _str(r.decided_on),
@@ -72,7 +72,16 @@ def overview() -> dict:
 		"can_confirm": _can_confirm(),
 		"this_month": str(month),
 		"to_decide": sum(1 for r in runs if payroll.can_decide(frappe._dict(r))),
+		"pending_adjustments": frappe.db.count("Payroll Adjustment", {"status": payroll.PENDING}),
+		"corrects_paid_months": payroll.corrects_paid_months(),
+		"can_off_cycle": payroll.can_prepare() and _off_cycle_on(),
 	}
+
+
+def _off_cycle_on() -> bool:
+	from educore.institution import rules
+
+	return rules.on("payroll_off_cycle_runs")
 
 
 @frappe.whitelist(methods=["GET"])
@@ -92,6 +101,7 @@ def run(name: str) -> dict:
 		"no_bank": [l["employee_name"] for l in lines if not l["bank_ac_no"]],
 		"without_salary": payroll.without_salary(doc.period) if doc.status in (payroll.DRAFT, payroll.RETURNED) else [],
 		"can_prepare": payroll.can_prepare() and doc.status in (payroll.DRAFT, payroll.RETURNED),
+		"can_off_cycle": payroll.can_prepare() and _off_cycle_on() and doc.status == payroll.APPROVED and doc.run_type != payroll.OFF_CYCLE,
 		"can_decide": payroll.can_decide(doc),
 		"own": doc.prepared_by == frappe.session.user,
 		"settings": _settings_summary(),
@@ -99,8 +109,56 @@ def run(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def prepare(period: str) -> dict:
-	return run(payroll.prepare(period).name)
+def prepare(period: str, name: str | None = None) -> dict:
+	return run(payroll.prepare(period, name or None).name)
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare_off_cycle(period: str, employees: list | str, note: str) -> dict:
+	employees = frappe.parse_json(employees) if isinstance(employees, str) else employees
+	return run(payroll.prepare_off_cycle(period, employees or [], note).name)
+
+
+# --- adjustments --------------------------------------------------------------------------------------------
+
+ADJUSTMENT_FIELDS = ("name", "employee", "employee_name", "kind", "for_period", "reason", "amount", "basic_amount", "status", "payroll_run", "source", "added_by", "added_on")
+
+
+@frappe.whitelist(methods=["GET"])
+def adjustments(status: str | None = None) -> dict:
+	"""Adjustments waiting for a payroll or in one not yet approved (status "all": the last 200 of every kind)"""
+	_require()
+	filters = {} if status == "all" else {"status": ("in", (payroll.PENDING, payroll.IN_PAYROLL))}
+	rows = frappe.get_all("Payroll Adjustment", filters=filters, fields=list(ADJUSTMENT_FIELDS), order_by="creation desc", limit=200)
+	return {
+		"rows": [
+			{
+				**r,
+				"for_period": _str(r.for_period),
+				"for_month": getdate(r.for_period).strftime("%B %Y") if r.for_period else None,
+				"added_on": _str(r.added_on),
+				"added_by_name": get_fullname(r.added_by) if r.added_by else None,
+				"can_cancel": payroll.can_prepare() and r.status in (payroll.PENDING, payroll.IN_PAYROLL),
+			}
+			for r in rows
+		],
+		"staff": [{"employee": e.name, "employee_name": e.employee_name} for e in frappe.get_all("Employee", fields=["name", "employee_name"], order_by="employee_name", limit=0)]
+		if payroll.can_prepare()
+		else [],
+		"can_add": payroll.can_prepare(),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def add_adjustment(employee: str, amount: float | str, reason: str, kind: str = "Correction", basic_amount: float | str = 0, for_period: str | None = None) -> dict:
+	payroll.add_adjustment(employee, flt(amount), reason, kind, flt(basic_amount), for_period or None)
+	return adjustments()
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_adjustment(name: str) -> dict:
+	payroll.cancel_adjustment(name)
+	return adjustments()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -121,7 +179,7 @@ def payment_list(name: str, bank: str | None = None, format: str = "csv"):
 	rows = payroll.payment_list(doc, bank or None)
 	header = [_("Bank"), _("Account holder"), _("Staff number"), _("Account number"), _("Amount (N$)"), _("Reference")]
 	data = [[r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"]] for r in rows]
-	stem = f"Payments {str(doc.period)[:7]}" + (f" {bank}" if bank else "")
+	stem = f"Payments {doc.name.removeprefix('PAY-')}" + (f" {bank}" if bank else "")
 	if format == "xlsx":
 		from frappe.utils.xlsxutils import make_xlsx
 

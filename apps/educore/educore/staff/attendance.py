@@ -400,13 +400,6 @@ def explain(employee: str, on, explanation: str):
 	return doc
 
 
-def _payroll_closed(on) -> bool:
-	from educore.staff import payroll
-
-	status = frappe.db.get_value("Payroll Run", payroll.run_name(on), "status")
-	return status in (payroll.SUBMITTED, payroll.APPROVED)
-
-
 def decide(employee: str, on, outcome: str, note: str | None = None):
 	"""The line manager's (or HR's) decision on a flagged day"""
 	if not can_review(employee):
@@ -425,8 +418,9 @@ def decide(employee: str, on, outcome: str, note: str | None = None):
 	if outcome == UNPAID:
 		if ABSENT not in day["flags"]:
 			frappe.throw(_("Only an absence can become unpaid leave"))
-		if _payroll_closed(on):
-			frappe.throw(_("The payroll for {0} is already submitted: the absence can no longer become unpaid leave").format(getdate(on).strftime("%B %Y")))
+		from educore.staff import payroll
+
+		payroll.check_change(employee, on, on)  # a paid month is corrected in the next payroll
 		doc.leave_application = _unpaid_leave(employee, on, note).name
 	doc.set("flagged", ", ".join(day["flags"]))
 	doc.outcome, doc.decision_note = outcome, note or None

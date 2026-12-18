@@ -14,9 +14,16 @@ export interface TablesStatus {
   confirmed_by: string | null;
   confirmed_on: string | null;
 }
+export type RunType = "Regular" | "Off-cycle";
+export type AdjustmentStatus = "Pending" | "In payroll" | "Paid" | "Cancelled";
+export type AdjustmentKind = "Recalculation" | "Arrears" | "Final pay" | "Correction" | "Other";
+
 export interface RunSummary {
   name: string;
   period: string;
+  /** a month's regular payroll, or an extra (off-cycle) payroll once the regular one is approved */
+  run_type?: RunType;
+  note?: string | null;
   month: string;
   status: RunStatus;
   prepared_by_name: string | null;
@@ -49,6 +56,9 @@ export interface PayLine {
   transport_allowance: number;
   other_allowance: number;
   claims?: number;
+  /** pay added or (negative) deducted by Payroll Adjustments, with their reasons one to a line */
+  adjustments?: number;
+  adjustments_note?: string | null;
   gross: number;
   pension_employee: number;
   ssc_employee: number;
@@ -65,6 +75,7 @@ export interface Run extends RunSummary {
   no_bank: string[];
   without_salary: { employee: string; employee_name: string; designation: string | null }[];
   can_prepare: boolean;
+  can_off_cycle?: boolean;
   own: boolean;
   settings: TablesStatus;
 }
@@ -76,6 +87,39 @@ export interface PayrollOverview {
   can_confirm: boolean;
   this_month: string;
   to_decide: number;
+  pending_adjustments?: number;
+  corrects_paid_months?: boolean;
+  can_off_cycle?: boolean;
+}
+export interface Adjustment {
+  name: string;
+  employee: string;
+  employee_name: string;
+  kind: AdjustmentKind;
+  for_period: string | null;
+  for_month: string | null;
+  reason: string;
+  amount: number;
+  basic_amount: number;
+  status: AdjustmentStatus;
+  payroll_run: string | null;
+  source: "Recalculation" | "Payroll Officer";
+  added_by_name: string | null;
+  added_on: string | null;
+  can_cancel: boolean;
+}
+export interface Adjustments {
+  rows: Adjustment[];
+  staff: { employee: string; employee_name: string }[];
+  can_add: boolean;
+}
+export interface NewAdjustment {
+  employee: string;
+  amount: number;
+  basic_amount: number;
+  kind: Exclude<AdjustmentKind, "Recalculation">;
+  reason: string;
+  for_period?: string | null;
 }
 export interface Salary {
   from_date: string;
@@ -108,7 +152,11 @@ export interface TaxTables extends TablesStatus {
 
 export const getPayroll = () => get<PayrollOverview>(`${API}.overview`);
 export const getRun = (name: string) => get<Run>(`${API}.run`, { name });
-export const prepareRun = (period: string) => post<Run>(`${API}.prepare`, { period });
+export const prepareRun = (period: string, name?: string) => post<Run>(`${API}.prepare`, name ? { period, name } : { period });
+export const prepareOffCycle = (period: string, employees: string[], note: string) => post<Run>(`${API}.prepare_off_cycle`, { period, employees, note });
+export const getAdjustments = (status?: "all") => get<Adjustments>(`${API}.adjustments`, status ? { status } : {});
+export const addAdjustment = (values: NewAdjustment) => post<Adjustments>(`${API}.add_adjustment`, { ...values });
+export const cancelAdjustment = (name: string) => post<Adjustments>(`${API}.cancel_adjustment`, { name });
 export const submitRun = (name: string) => post<Run>(`${API}.submit`, { name });
 export const decideRun = (name: string, approve: boolean, note?: string) => post<Run>(`${API}.decide`, { name, approve: approve ? 1 : 0, note });
 export const paymentListUrl = (name: string, format: "csv" | "xlsx", bank?: string) =>

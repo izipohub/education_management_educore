@@ -130,3 +130,131 @@ class TestPayroll(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Payroll Run", run.name, "status"), payroll.RETURNED)
 		frappe.set_user("Administrator")
 		self.assertEqual(payroll.prepare(DECEMBER).status, payroll.RETURNED)  # corrected and recalculated
+
+
+NOVEMBER = "2026-11-01"  # approved by the demo
+
+
+class TestPayrollCorrections(IntegrationTestCase):
+	"""A month once approved is never changed: a backdated salary or late unpaid leave is worked out again and the
+	difference paid or deducted in the next payroll; the Payroll Officer's own adjustments and extra payrolls"""
+
+	def setUp(self):
+		if frappe.db.get_value("Payroll Run", payroll.run_name(NOVEMBER), "status") != payroll.APPROVED:
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("payroll_corrections_test")
+		self.addCleanup(frappe.clear_document_cache, payroll.SETTINGS, payroll.SETTINGS)
+		self.addCleanup(frappe.clear_document_cache, "Institution Settings", "Institution Settings")
+		if frappe.db.exists("Payroll Run", payroll.run_name(DECEMBER)):
+			frappe.delete_doc("Payroll Run", payroll.run_name(DECEMBER), force=True)
+		self.lecturer = frappe.db.get_value("Employee", {"user_id": LECTURER})
+		self.paid = next(l for l in frappe.get_doc("Payroll Run", payroll.run_name(NOVEMBER)).lines if l.employee == self.lecturer)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="payroll_corrections_test")
+
+	def _waiting(self, month=NOVEMBER):
+		return frappe.get_all(
+			"Payroll Adjustment",
+			filters={"employee": self.lecturer, "for_period": month, "status": payroll.PENDING},
+			fields=["name", "amount", "basic_amount", "kind"],
+		)
+
+	def _raise(self, by: float, from_date=NOVEMBER):
+		salary = payroll.salary_of(self.lecturer, "2026-11-30")
+		values = {f: salary.get(f) for f in ("basic", *payroll.ALLOWANCES)}
+		values["basic"] = flt(salary.basic) + by
+		frappe.set_user(PAYROLL)
+		payroll.set_salary(self.lecturer, from_date, {**values, "pension_member": salary.pension_member})
+		frappe.set_user("Administrator")
+
+	def test_a_backdated_salary_is_paid_as_arrears_once(self):
+		self._raise(1_000)
+		share = flt(self.paid.paid_days) / flt(self.paid.working_days)
+		[waiting] = self._waiting()
+		self.assertEqual(waiting.kind, payroll.RECALCULATION)
+		self.assertEqual(flt(waiting.amount, 2), flt(1_000 * share, 2))
+		self.assertEqual(flt(waiting.basic_amount, 2), flt(1_000 * share, 2))
+		# saved again (a correction to the same salary): still one adjustment, for what is still owed
+		self._raise(1_500)
+		[waiting] = self._waiting()
+		self.assertEqual(flt(waiting.amount, 2), flt(1_500 * share, 2))
+
+		# December pays it, with pension on the arrears, and it is paid once December is approved
+		frappe.set_user(PAYROLL)
+		run = payroll.prepare(DECEMBER)
+		line = next(l for l in run.lines if l.employee == self.lecturer)
+		self.assertEqual(flt(line.adjustments, 2), flt(waiting.amount, 2))
+		self.assertIn("November 2026", line.adjustments_note)
+		self.assertEqual(frappe.db.get_value("Payroll Adjustment", waiting.name, "status"), payroll.IN_PAYROLL)
+		payroll.submit(run.name)
+		frappe.set_user(BURSAR)
+		payroll.decide(run.name, True)
+		self.assertEqual(frappe.db.get_value("Payroll Adjustment", waiting.name, "status"), payroll.PAID)
+		# November worked out again now owes nothing more
+		frappe.set_user("Administrator")
+		self.assertEqual(payroll.recalculate(self.lecturer, NOVEMBER), [])
+
+	def test_unpaid_leave_decided_after_the_month_was_paid_is_deducted_next_month(self):
+		frappe.set_user(LECTURER)
+		app = leave.apply(self.lecturer, leave.UNPAID, "2026-11-16", "2026-11-17", "Family matter")
+		frappe.set_user(HOD)
+		leave.decide(app.name, True)
+		[waiting] = self._waiting()
+		day = (flt(self.paid.basic) + flt(self.paid.housing_allowance) + flt(self.paid.transport_allowance) + flt(self.paid.other_allowance)) / flt(self.paid.paid_days)
+		self.assertAlmostEqual(flt(waiting.amount), -2 * day, delta=0.05)
+		# taken back before December is paid: nothing is owed either way
+		frappe.set_user("Administrator")
+		frappe.get_doc("Leave Application", app.name).cancel()
+		self.assertFalse(self._waiting())
+
+	def test_a_month_waiting_for_approval_cannot_change(self):
+		frappe.set_user(PAYROLL)
+		run = payroll.prepare(DECEMBER)
+		payroll.submit(run.name)
+		frappe.set_user(LECTURER)
+		app = leave.apply(self.lecturer, leave.UNPAID, "2026-12-21", "2026-12-21", "Personal")
+		frappe.set_user(HOD)
+		self.assertRaises(frappe.ValidationError, leave.decide, app.name, True)
+
+	def test_with_corrections_switched_off_a_paid_month_is_refused(self):
+		frappe.db.set_single_value("Institution Settings", "payroll_corrects_paid_months", 0)
+		self.assertRaises(frappe.ValidationError, self._raise, 1_000)
+		self._raise(1_000, "2026-12-01")  # from a month not yet paid
+		self.assertFalse(self._waiting())
+
+	def test_an_adjustment_and_an_extra_payroll(self):
+		frappe.set_user(PAYROLL)
+		self.assertRaises(frappe.ValidationError, payroll.add_adjustment, self.lecturer, 500, " ")  # says why
+		adj = payroll.add_adjustment(self.lecturer, 5_000, "Acting allowance, October and November", "Arrears")
+		# the month's payroll must be approved before an extra one, and an extra one says why
+		self.assertRaises(frappe.ValidationError, payroll.prepare_off_cycle, DECEMBER, [self.lecturer], "Arrears")
+		self.assertRaises(frappe.ValidationError, payroll.prepare_off_cycle, NOVEMBER, [self.lecturer], " ")
+		run = payroll.prepare_off_cycle(NOVEMBER, [self.lecturer], "Acting allowance that cannot wait")
+		self.assertEqual(run.name, payroll.run_name(NOVEMBER) + "-X1")
+		self.assertEqual(run.run_type, payroll.OFF_CYCLE)
+		[line] = run.lines
+		self.assertEqual(flt(line.basic), 0)  # November's salary was paid already
+		self.assertEqual(flt(line.adjustments), 5_000)
+		# taxed as a once-off payment on top of November's income, not annualised on its own
+		usual = flt(self.paid.taxable) + flt(line.claims)  # any claims waiting are paid with it, as usual income
+		expected = flt(payroll.annual_tax(usual * 12 + 5_000) - payroll.annual_tax(usual * 12), 2)
+		self.assertAlmostEqual(flt(line.paye), expected, delta=0.02)
+		self.assertEqual(frappe.db.get_value("Payroll Adjustment", adj.name, "status"), payroll.IN_PAYROLL)
+		payroll.submit(run.name)
+		self.assertRaises(frappe.ValidationError, payroll.cancel_adjustment, adj.name)  # waiting for approval
+		frappe.set_user(BURSAR)
+		payroll.decide(run.name, True)
+		self.assertEqual(frappe.db.get_value("Payroll Adjustment", adj.name, "status"), payroll.PAID)
+		self.assertEqual(payroll.run_name(NOVEMBER, True), payroll.run_name(NOVEMBER) + "-X2")
+
+	def test_cancelling_an_adjustment_in_a_draft_works_the_draft_out_again(self):
+		frappe.set_user(PAYROLL)
+		adj = payroll.add_adjustment(self.lecturer, 750, "Overtime marking", "Other")
+		run = payroll.prepare(DECEMBER)
+		self.assertEqual(flt(next(l for l in run.lines if l.employee == self.lecturer).adjustments), 750)
+		payroll.cancel_adjustment(adj.name)
+		run = frappe.get_doc("Payroll Run", run.name)
+		self.assertEqual(flt(next(l for l in run.lines if l.employee == self.lecturer).adjustments), 0)

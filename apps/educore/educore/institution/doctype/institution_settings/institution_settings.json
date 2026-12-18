@@ -172,6 +172,26 @@
    "default": "1"
   },
   {
+   "fieldname": "payroll_section",
+   "fieldtype": "Section Break",
+   "label": "Payroll corrections",
+   "description": "Kept by HR and the Bursar."
+  },
+  {
+   "fieldname": "payroll_corrects_paid_months",
+   "fieldtype": "Check",
+   "label": "Correct months already paid",
+   "default": "1",
+   "description": "When a salary is backdated into a paid month, or unpaid leave is decided or withdrawn after its month was paid, the difference is worked out and paid or deducted in the next payroll. Off: such changes are refused once the month is paid."
+  },
+  {
+   "fieldname": "payroll_off_cycle_runs",
+   "fieldtype": "Check",
+   "label": "Allow extra (off-cycle) payrolls",
+   "default": "1",
+   "description": "Once a month's payroll is approved, the Payroll Officer can prepare an extra payroll for chosen staff: a late joiner, a leaver's final pay or arrears that cannot wait. It needs the same approval."
+  },
+  {
    "fieldname": "fees_office_section",
    "fieldtype": "Section Break",
    "label": "Fees office"
@@ -428,6 +448,9 @@
   "claim_rate_marking",
   "claim_max_teaching_hours",
   "claim_teaching_own_classes",
+  "payroll_section",
+  "payroll_corrects_paid_months",
+  "payroll_off_cycle_runs",
   "fees_office_section",
   "counter_card",
   "counter_cheque",
