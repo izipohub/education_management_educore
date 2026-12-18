@@ -105,6 +105,7 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Withdrawn: ["Withdrawn", "secondary"],
   },
   sponsorship: {
+    "Waiting for approval": ["Waiting for approval", "warn"],
     Recorded: ["Recorded", "info"],
     Invoiced: ["Invoiced", "success"],
     Withdrawn: ["Withdrawn", "secondary"],

@@ -14,6 +14,10 @@ educore.finance.student_fees), apply() moves the sponsor's share off it:
 
 Income is booked once (the student's invoice) and moved, never doubled. A late registration fee is the student's own
 and is never sponsored. Withdrawing a sponsorship cancels both, as long as the sponsor has not paid towards it.
+
+A new sponsorship waits for the approval matrix's "sponsorship" (the Bursar by default), never given by the person
+who recorded it, before any fees move (Institution Settings can turn this off). One that comes from an awarded
+bursary was approved with the award.
 """
 
 import re
@@ -25,7 +29,12 @@ from frappe.utils import add_days, flt, getdate, nowdate
 SPONSOR_DEBTORS = "Sponsor Debtors"
 CUSTOMER_GROUP = "Sponsor"
 FULL, PERCENT, AMOUNT = "Full fees", "Percent of fees", "Amount"
-RECORDED, INVOICED, WITHDRAWN = "Recorded", "Invoiced", "Withdrawn"
+WAITING, RECORDED, INVOICED, WITHDRAWN = "Waiting for approval", "Recorded", "Invoiced", "Withdrawn"
+APPROVAL = "sponsorship"
+#: set only by approve(), decline(), apply() and withdraw(), never by a save
+DECISION_FIELDS = ("status", "amount", "sponsor_invoice", "credit_note", "recorded_by", "approved_by", "approved_on", "decision_note")
+#: what the sponsor pays; fixed once it is approved
+TERMS = ("sponsor", "student", "academic_year", "cover_type", "cover_value")
 #: fee lines a sponsor never pays
 NOT_SPONSORED = ("Late Registration Fee",)
 #: a sponsor number in free text, e.g. "SPN-00001"
@@ -81,7 +90,35 @@ def ensure_customer(doc, method=None):
 # --- sponsorships --------------------------------------------------------------------------------------
 
 
+def needs_approval() -> bool:
+	from educore.institution import rules
+
+	return rules.on("sponsorships_need_approval")
+
+
+def _guard(doc):
+	"""A save (the screens, or Frappe's REST API) only records a sponsorship or changes one still waiting; approving
+	it, and moving the fees, is approve(), which checks the approval matrix"""
+	if doc.is_new():
+		approved = doc.flags.educore_approved or not needs_approval()
+		doc.status = RECORDED if approved else WAITING
+		for field in ("amount", "sponsor_invoice", "credit_note", "approved_by", "approved_on", "decision_note"):
+			doc.set(field, None)
+		if approved:
+			doc.approved_by, doc.approved_on = frappe.session.user, nowdate()
+		if frappe.session.user != "Administrator" or not doc.recorded_by:
+			doc.recorded_by = frappe.session.user
+		return
+	if doc.flags.educore_decision:
+		return
+	if any(doc.has_value_changed(f) for f in DECISION_FIELDS):
+		frappe.throw(_("A sponsorship is approved by the holder of the Sponsorships approval"), frappe.PermissionError)
+	if doc.status != WAITING and any(doc.has_value_changed(f) for f in TERMS):
+		frappe.throw(_("This sponsorship is {0}; it can no longer be changed").format(doc.status.lower()), frappe.PermissionError)
+
+
 def validate_sponsorship(doc, method=None):
+	_guard(doc)
 	if frappe.db.get_value("Sponsor", doc.sponsor, "disabled"):
 		frappe.throw(_("{0} is no longer sponsoring").format(doc.sponsor_name or doc.sponsor))
 	if doc.cover_type == PERCENT and not 0 < flt(doc.cover_value) <= 100:
@@ -95,8 +132,6 @@ def validate_sponsorship(doc, method=None):
 		{"sponsor": doc.sponsor, "student": doc.student, "academic_year": doc.academic_year, "status": ("!=", WITHDRAWN), "name": ("!=", doc.name or "")},
 	):
 		frappe.throw(_("{0} already sponsors {1} in {2}").format(doc.sponsor_name or doc.sponsor, doc.student_name or doc.student, doc.academic_year))
-	if not doc.recorded_by:
-		doc.recorded_by = frappe.session.user
 
 
 def year_invoice(student: str, academic_year: str) -> str | None:
@@ -128,7 +163,7 @@ def sponsored_estimate(student: str, academic_year: str, year_fees: float) -> fl
 	total = 0.0
 	for s in frappe.get_all(
 		"Sponsorship",
-		filters={"student": student, "academic_year": academic_year, "status": ("!=", WITHDRAWN)},
+		filters={"student": student, "academic_year": academic_year, "status": ("in", (RECORDED, INVOICED))},
 		fields=["cover_type", "cover_value", "amount", "status"],
 		order_by="creation asc",
 	):
@@ -226,6 +261,42 @@ def _apply(name: str) -> str | None:
 
 	doc.db_set({"status": INVOICED, "amount": amount, "sponsor_invoice": bill.name, "credit_note": credit})
 	return bill.name
+
+
+def _decide(name: str):
+	from educore.access import approvals
+
+	approvals.require(APPROVAL, _("You may not approve sponsorships"))
+	doc = frappe.get_doc("Sponsorship", name)
+	if doc.status != WAITING:
+		frappe.throw(_("This sponsorship is {0} already").format(doc.status.lower()))
+	if doc.recorded_by == frappe.session.user:
+		frappe.throw(_("Someone else approves a sponsorship you recorded"), frappe.PermissionError)
+	return doc
+
+
+def approve(name: str, note: str | None = None) -> str | None:
+	"""Approve the sponsorship; the fees move to the sponsor now if the year is invoiced, else when it is"""
+	doc = _decide(name)
+	doc.db_set({"status": RECORDED, "approved_by": frappe.session.user, "approved_on": nowdate(), "decision_note": (note or "").strip() or None})
+	return apply(name)
+
+
+def decline(name: str, note: str):
+	"""Not approved: nothing moves, and it is kept as withdrawn with the reason"""
+	if not (note or "").strip():
+		frappe.throw(_("Say why the sponsorship is declined"))
+	doc = _decide(name)
+	doc.db_set({"status": WITHDRAWN, "approved_by": frappe.session.user, "approved_on": nowdate(), "decision_note": _("Declined: {0}").format(note.strip())})
+
+
+def to_approve() -> list[str]:
+	"""Sponsorships waiting that the signed-in user may approve (not their own)"""
+	from educore.access import approvals
+
+	if not approvals.can(APPROVAL):
+		return []
+	return frappe.get_all("Sponsorship", filters={"status": WAITING, "recorded_by": ("!=", frappe.session.user)}, pluck="name")
 
 
 def withdraw(name: str):

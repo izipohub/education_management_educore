@@ -616,6 +616,7 @@ def _approval_work(mine: list[str]) -> list:
 		],
 		"payroll": lambda: [_item(_("Payroll to approve"), payroll_api.overview()["to_decide"], "/payroll")],
 		"bursary_award": _bursary_award_work,
+		"sponsorship": _sponsorship_work,
 		"staff_claim": _claims_work,
 		"cash_up": lambda: [_item(_("Cash-ups to sign off"), _counter().to_sign(), "/counter", {"tab": "cash-ups"})],
 		"fee_correction": lambda: [_item(_("Fee corrections to approve"), _corrections().to_decide(), "/fee-corrections")],
@@ -765,6 +766,12 @@ def _claims_verify_work() -> list:
 	from educore.staff import claims
 
 	return [_item(_("Claims to verify"), len(claims.queue()["verify"]), "/claims", {"tab": "verify"})]
+
+
+def _sponsorship_work() -> list:
+	from educore.finance import sponsors
+
+	return [_item(_("Sponsorships to approve"), len(sponsors.to_approve()), "/sponsors")]
 
 
 def _bursary_award_work() -> list:

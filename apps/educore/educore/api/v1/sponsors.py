@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from educore.access import approvals
 from educore.finance import sponsor_portal
 from educore.finance import sponsors as sponsorship
 from educore.institution import rules
@@ -97,12 +98,13 @@ def sponsor(name: str, academic_year: str | None = None) -> dict:
 	years = _years()
 	academic_year = academic_year or _current_year(years)
 	students = []
+	can_approve = approvals.can(sponsorship.APPROVAL)
 	for s in frappe.get_all(
 		"Sponsorship",
 		filters={"sponsor": name, "academic_year": academic_year},
 		fields=[
 			"name", "student", "student_name", "cover_type", "cover_value", "amount", "status", "sponsor_reference", "sponsor_invoice",
-			"sponsor_confirmed_on", "end_requested_on", "end_reason",
+			"sponsor_confirmed_on", "end_requested_on", "end_reason", "recorded_by", "approved_by", "decision_note",
 		],
 		order_by="student_name asc",
 	):
@@ -121,7 +123,8 @@ def sponsor(name: str, academic_year: str | None = None) -> dict:
 				"campus": enrolment.campus,
 				"owing": owing,
 				# recorded: waiting for the student's registration for the year to be approved and invoiced
-				"can_withdraw": s.status != sponsorship.WITHDRAWN and (s.status == sponsorship.RECORDED or owing >= flt(s.amount)),
+				"can_withdraw": s.status != sponsorship.WITHDRAWN and (s.status in (sponsorship.WAITING, sponsorship.RECORDED) or owing >= flt(s.amount)),
+				"can_approve": s.status == sponsorship.WAITING and can_approve and s.recorded_by != frappe.session.user,
 			}
 		)
 	payments = (
@@ -152,6 +155,7 @@ def sponsor(name: str, academic_year: str | None = None) -> dict:
 			"owing_year": flt(sum(s["owing"] for s in active), 2),
 			"owing": _owing(doc.customer),
 			"waiting": len([s for s in active if s["status"] == sponsorship.RECORDED]),
+			"to_approve": len([s for s in active if s["status"] == sponsorship.WAITING]),
 		},
 		"types": list(SPONSOR_TYPES),
 		"cover_types": list(COVER_TYPES),
@@ -185,7 +189,8 @@ def add_student(
 	cover_value: float | str | None = None,
 	sponsor_reference: str | None = None,
 ) -> dict:
-	"""The sponsor pays this student's fees for the year; their share moves to the sponsor once invoiced"""
+	"""The sponsor pays this student's fees for the year; their share moves to the sponsor once it is approved (see
+	educore.finance.sponsors) and the year is invoiced"""
 	_require()
 	if cover_type not in COVER_TYPES:
 		frappe.throw(_("Choose what the sponsor covers"))
@@ -205,6 +210,24 @@ def add_student(
 	doc.insert(ignore_permissions=True)
 	sponsorship.apply(doc.name)
 	return sponsor(sponsor_id, academic_year)
+
+
+@frappe.whitelist(methods=["POST"])
+def approve(name: str, note: str | None = None) -> dict:
+	"""Approve a sponsorship someone else recorded (the approval matrix's Sponsorships): the fees move to the sponsor"""
+	_require()
+	sponsorship.approve(name, note)
+	sponsor_id, year = frappe.db.get_value("Sponsorship", name, ["sponsor", "academic_year"])
+	return sponsor(sponsor_id, year)
+
+
+@frappe.whitelist(methods=["POST"])
+def decline(name: str, note: str) -> dict:
+	"""Decline a sponsorship waiting for approval, with the reason: nothing moves"""
+	_require()
+	sponsorship.decline(name, note)
+	sponsor_id, year = frappe.db.get_value("Sponsorship", name, ["sponsor", "academic_year"])
+	return sponsor(sponsor_id, year)
 
 
 @frappe.whitelist(methods=["POST"])

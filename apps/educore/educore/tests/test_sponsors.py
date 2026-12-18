@@ -11,6 +11,7 @@ from educore.registration import rules
 from educore.tests.test_student_payments import _deposit
 
 FINANCIAL_AID = "financial-aid-officer@educore.localhost"
+BURSAR = "bursar@educore.localhost"
 NDAPEWA = "student1.whk@educore.localhost"  # Windhoek, registered for 2026, not yet for 2027
 
 
@@ -30,6 +31,16 @@ class TestSponsors(IntegrationTestCase):
 	def _sponsor(self, name="Test Students Fund", kind="Government fund"):
 		return api.save_sponsor({"sponsor_name": name, "sponsor_type": kind, "payment_days": 60})["name"]
 
+	def _add(self, sponsor, year, cover, value=None, **kw):
+		"""Financial Aid records it and the Bursar approves it, as the approval matrix's default says"""
+		api.add_student(sponsor, self.student, year, cover, value, **kw)
+		name = frappe.db.get_value("Sponsorship", {"sponsor": sponsor, "student": self.student, "academic_year": year, "status": sponsors.WAITING})
+		frappe.set_user(BURSAR)
+		try:
+			return api.approve(name)
+		finally:
+			frappe.set_user(FINANCIAL_AID)
+
 	def _fees(self):
 		return flt(frappe.db.get_value("Sales Invoice", self.invoice, "grand_total"))
 
@@ -40,7 +51,7 @@ class TestSponsors(IntegrationTestCase):
 		owing = self._owing()
 		advance = rules.paid_in_advance(self.student)
 		sponsor = self._sponsor()
-		page = api.add_student(sponsor, self.student, "2026", sponsors.FULL, sponsor_reference="NSFAF-2026-0412")
+		page = self._add(sponsor, "2026", sponsors.FULL, sponsor_reference="NSFAF-2026-0412")
 		row = page["students"][0]
 		self.assertEqual(row["status"], sponsors.INVOICED)
 		self.assertEqual(row["amount"], self._fees())
@@ -64,8 +75,8 @@ class TestSponsors(IntegrationTestCase):
 
 	def test_sponsors_together_never_pay_more_than_the_fees(self):
 		fund, employer = self._sponsor(), self._sponsor("Test Employer Holdings", "Employer")
-		api.add_student(fund, self.student, "2026", sponsors.PERCENT, 60)
-		page = api.add_student(employer, self.student, "2026", sponsors.FULL)
+		self._add(fund, "2026", sponsors.PERCENT, 60)
+		page = self._add(employer, "2026", sponsors.FULL)
 		self.assertEqual(page["students"][0]["amount"], flt(self._fees() * 0.4, 2))
 		self.assertRaises(frappe.ValidationError, api.add_student, fund, self.student, "2026", sponsors.AMOUNT, 100)
 
@@ -74,15 +85,15 @@ class TestSponsors(IntegrationTestCase):
 		deposit = rules.deposit_required(offering, "2027", self.student)
 		self.assertGreater(deposit, 0)
 		sponsor = self._sponsor()
-		page = api.add_student(sponsor, self.student, "2027", sponsors.PERCENT, 50)
+		page = self._add(sponsor, "2027", sponsors.PERCENT, 50)
 		self.assertEqual(page["students"][0]["status"], sponsors.RECORDED)  # nothing to invoice yet
 		self.assertEqual(rules.deposit_required(offering, "2027", self.student), flt(deposit / 2, 2))
-		api.add_student(self._sponsor("Test Health Bursary", "Bursary"), self.student, "2027", sponsors.FULL)
+		self._add(self._sponsor("Test Health Bursary", "Bursary"), "2027", sponsors.FULL)
 		self.assertEqual(rules.deposit_required(offering, "2027", self.student), 0)
 
 	def test_a_sponsor_payment_is_matched_by_its_number_not_the_students(self):
 		sponsor = self._sponsor()
-		bill = api.add_student(sponsor, self.student, "2026", sponsors.FULL)["students"][0]["sponsor_invoice"]
+		bill = self._add(sponsor, "2026", sponsors.FULL)["students"][0]["sponsor_invoice"]
 		owing = self._owing()
 		frappe.set_user("Administrator")
 		_deposit(5000, f"NSFAF PAYMENT {sponsor} STUDENTS {self.student}")
@@ -100,11 +111,47 @@ class TestSponsors(IntegrationTestCase):
 	def test_withdrawing_gives_the_fees_back_to_the_student(self):
 		owing = self._owing()
 		sponsor = self._sponsor()
-		row = api.add_student(sponsor, self.student, "2026", sponsors.PERCENT, 25)["students"][0]
+		row = self._add(sponsor, "2026", sponsors.PERCENT, 25)["students"][0]
 		page = api.withdraw(row["name"])
 		self.assertEqual(page["students"][0]["status"], sponsors.WITHDRAWN)
 		self.assertEqual(self._owing(), owing)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", row["sponsor_invoice"], "docstatus"), 2)
+
+	def test_nothing_moves_until_someone_else_approves(self):
+		owing = self._owing()
+		sponsor = self._sponsor()
+		row = api.add_student(sponsor, self.student, "2026", sponsors.FULL)["students"][0]
+		self.assertEqual(row["status"], sponsors.WAITING)
+		self.assertFalse(row["sponsor_invoice"])
+		self.assertEqual(self._owing(), owing)
+		# the person who recorded it cannot approve it, and a save cannot approve it either
+		self.assertRaises(frappe.PermissionError, api.approve, row["name"])
+		doc = frappe.get_doc("Sponsorship", row["name"])
+		doc.status = sponsors.RECORDED
+		self.assertRaises(frappe.PermissionError, doc.save, ignore_permissions=True)
+		self.assertEqual(self._owing(), owing)
+		# the Bursar approves: the fees move
+		frappe.set_user(BURSAR)
+		page = api.approve(row["name"])
+		self.assertEqual(page["students"][0]["status"], sponsors.INVOICED)
+		self.assertEqual(frappe.db.get_value("Sponsorship", row["name"], "approved_by"), BURSAR)
+
+	def test_a_declined_sponsorship_moves_nothing(self):
+		owing = self._owing()
+		row = api.add_student(self._sponsor(), self.student, "2026", sponsors.FULL)["students"][0]
+		frappe.set_user(BURSAR)
+		self.assertRaises(frappe.ValidationError, api.decline, row["name"], "")
+		page = api.decline(row["name"], "No award letter")
+		self.assertEqual(page["students"][0]["status"], sponsors.WITHDRAWN)
+		self.assertIn("No award letter", page["students"][0]["decision_note"])
+		self.assertEqual(self._owing(), owing)
+
+	def test_a_university_can_skip_the_approval(self):
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Institution Settings", "sponsorships_need_approval", 0)
+		frappe.set_user(FINANCIAL_AID)
+		row = api.add_student(self._sponsor(), self.student, "2026", sponsors.FULL)["students"][0]
+		self.assertEqual(row["status"], sponsors.INVOICED)
 
 	def test_sponsors_are_finance_and_financial_aid_only(self):
 		frappe.set_user("registrar@educore.localhost")
