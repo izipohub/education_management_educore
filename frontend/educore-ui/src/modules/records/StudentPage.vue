@@ -19,7 +19,8 @@ import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
 import CorrectParticularsModal from "./CorrectParticularsModal.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type RecordHold, type RecordPart, type StudentRecord, correctionDocumentUrl, getStudent, inviteGuardian, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
+import RecognitionPanel from "@/modules/examinations/RecognitionPanel.vue";
+import { type RecordHold, type RecordPart, type StudentRecord, correctionDocumentUrl, getStudent, inviteGuardian, resultLabel, liftRecordHold, placeRecordHold, replaceCard, setAccommodations, setStudentPhoto } from "./api";
 import Checkbox from "primevue/checkbox";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import StatTile from "@/core/ui/StatTile.vue";
@@ -173,6 +174,9 @@ const sees = (part: RecordPart) => record.value?.sees.includes(part) ?? false;
 type Tab = "summary" | "academic" | "financial" | "requests" | "personal";
 const tab = ref<Tab>((route.query.tab as Tab) || "summary");
 watch(tab, (t) => void router.replace({ query: { ...route.query, tab: t === "summary" ? undefined : t } }));
+async function reload() {
+  record.value = await getStudent(props.name).catch(() => record.value);
+}
 const tabs = computed(() =>
   [
     { label: "Summary", value: "summary" as Tab },
@@ -399,7 +403,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
         </EcPanel>
 
         <template v-if="sees('results')">
-          <EcPanel v-for="y in resultYears" :key="y.year" :title="`Academic results, ${y.year}`" :note="y.note" flush>
+          <EcPanel v-for="y in resultYears" :key="y.year" :title="y.year ? `Academic results, ${y.year}` : 'Recognised modules'" :note="y.note" flush>
             <table class="ec-table">
               <thead>
                 <tr><th>Code</th><th>Course</th><th class="num">Credits</th><th class="num">Final mark</th><th>Grade</th><th>Result</th></tr>
@@ -411,13 +415,14 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
                   <td class="num">{{ r.credits }}</td>
                   <td class="num">{{ r.final_mark ?? "—" }}</td>
                   <td>{{ r.grade ?? "" }}</td>
-                  <td :class="{ fail: r.result !== 'Pass' }">{{ r.result }}</td>
+                  <td :class="{ fail: r.result !== 'Pass' }">{{ resultLabel(r) }}</td>
                 </tr>
               </tbody>
             </table>
           </EcPanel>
           <EcPanel v-if="!resultYears.length" title="Academic results"><p class="none ec-muted">No results published</p></EcPanel>
         </template>
+        <RecognitionPanel :student="record.name" @changed="reload" />
 
         <EcPanel v-if="sees('attendance')" title="Class attendance" :note="record.attendance?.[0]?.academic_year" flush>
           <table v-if="record.attendance?.length" class="ec-table">
@@ -465,6 +470,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
 
         <EcPanel v-if="record.completion" title="Programme completion">
           <p class="none">{{ record.completion.programme }}, {{ formatDate(record.completion.on) }}<template v-if="record.completion.reference"> · {{ record.completion.reference }}</template></p>
+          <p v-if="record.completion.summary" class="none">{{ record.completion.summary }}</p>
         </EcPanel>
 
         <EcPanel v-if="record.standing_note" title="Academic standing">

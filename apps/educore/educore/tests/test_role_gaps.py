@@ -14,6 +14,7 @@ from educore.api.v1 import examinations
 from educore.api.v1 import external_examiners as examiners
 from educore.api.v1 import student as student_api
 from educore.api.v1 import student_records, teaching
+from educore.tests.utils import no_ca_deadline
 
 D = "@educore.localhost"
 STUDENT_KMP = "student1.kmp" + D  # Anna Beukes, taught by LECTURER
@@ -38,6 +39,7 @@ class TestRoleGaps(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("role_gaps")
+		no_ca_deadline(self)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")

@@ -60,6 +60,8 @@ scheduler_events = {
 		"educore.staff.access.close_leavers",
 		"educore.facilities.residences.lift_paid_damage_holds",
 		"educore.finance.corrections.review_arrangements",
+		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
+		"educore.academics.ca_deadline.close_due_ca",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)

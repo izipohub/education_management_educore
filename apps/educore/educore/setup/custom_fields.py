@@ -209,6 +209,44 @@ CUSTOM_FIELDS = {
 			"insert_after": "educore_nqf_level",
 			"description": "Courses to pass before this one, in any programme that teaches it.",
 		},
+		# the module's own assessment scheme, where it differs from the university's (set by the faculty)
+		{
+			"fieldname": "educore_assessment_section",
+			"label": "Assessment Scheme",
+			"fieldtype": "Section Break",
+			"insert_after": "educore_prerequisites",
+			"collapsible": 1,
+		},
+		{
+			"fieldname": "educore_own_scheme",
+			"label": "Own Assessment Scheme",
+			"fieldtype": "Check",
+			"insert_after": "educore_assessment_section",
+			"description": "Off: the university's CA weight, admission CA and sub-minimum (Examination Settings).",
+		},
+		{
+			"fieldname": "educore_ca_weight",
+			"label": "CA Weight (%)",
+			"fieldtype": "Percent",
+			"insert_after": "educore_own_scheme",
+			"depends_on": "educore_own_scheme",
+			"description": "100: assessed by CA only (no examination). 0: by examination only.",
+		},
+		{
+			"fieldname": "educore_exam_admission_ca",
+			"label": "CA for Examination Admission (%)",
+			"fieldtype": "Percent",
+			"insert_after": "educore_ca_weight",
+			"depends_on": "educore_own_scheme",
+		},
+		{
+			"fieldname": "educore_exam_subminimum",
+			"label": "Examination Sub-minimum (%)",
+			"fieldtype": "Percent",
+			"insert_after": "educore_exam_admission_ca",
+			"depends_on": "educore_own_scheme",
+			"description": "The examination mark needed to pass, whatever the CA. 0: none.",
+		},
 	],
 	# Admissions: an applicant applies for an offering (programme + campus + mode), not just a programme
 	"Student Applicant": [
@@ -1104,6 +1142,9 @@ CUSTOM_FIELDS["Student"].extend(
 		{"fieldname": "educore_completed_on", "label": "Completed On", "fieldtype": "Date", "read_only": 1, "insert_after": "educore_completion_section"},
 		{"fieldname": "educore_completed_programme", "label": "Programme Completed", "fieldtype": "Link", "options": "Program", "read_only": 1, "insert_after": "educore_completed_on"},
 		{"fieldname": "educore_completion_reference", "label": "Approved By", "fieldtype": "Data", "read_only": 1, "insert_after": "educore_completed_programme", "description": "The Senate or board meeting that approved the award."},
+		{"fieldname": "educore_completion_review", "label": "Completion Under Review", "fieldtype": "Small Text", "read_only": 1, "insert_after": "educore_completion_reference", "description": "A result changed after completion and the programme's requirements are no longer met: the Registrar keeps or withdraws the completion."},
+		{"fieldname": "educore_award_class", "label": "Classification of the Award", "fieldtype": "Data", "read_only": 1, "insert_after": "educore_completion_review", "description": "The class of the award when completion was confirmed, under the rules then (Examination Settings)."},
+		{"fieldname": "educore_award_value", "label": "Classification Measure", "fieldtype": "Data", "read_only": 1, "insert_after": "educore_award_class", "description": "The class with the average mark or GPA it rests on."},
 	]
 )
 # the accommodations Student Affairs approved for a student (extra examination time, a reader, a seat near the

@@ -451,6 +451,16 @@ def academic_record_pdf(student: str) -> bytes:
 	)
 
 
+def _award_line(doc, program, completed) -> str | None:
+	"""The classification: as kept at completion, else as it stands so far (educore.academics.classification)"""
+	from educore.academics import classification
+
+	if completed:
+		return doc.get("educore_award_value") or doc.get("educore_award_class")
+	line = classification.describe(classification.work_out(doc.name, program)) if program else ""
+	return _("{0}, so far").format(line) if line else None
+
+
 def academic_record_html(student: str) -> str:
 	"""The academic record page (no permission check: callers check)"""
 	from educore.academics import results as exam_results
@@ -472,12 +482,22 @@ def academic_record_html(student: str) -> str:
 	completed = doc.get("educore_completed_on")
 
 	rows = frappe.db.sql(
-		"""select ms.academic_year, ms.course, e.final_mark, e.grade, e.result, e.first_result
+		"""select ms.academic_year, ms.course, e.final_mark, e.grade, e.result, e.first_result, e.published_sitting
 		from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
 		where ms.status = 'Published' and e.student = %s order by ms.academic_year, ms.course""",
 		student,
 		as_dict=True,
 	)
+	# results recognised without a class mark sheet (educore.academics.recognition): earlier results in their year,
+	# exemptions and credit transfers after the years
+	from educore.academics import recognition
+
+	recognised = recognition.approved(student)
+	rows += [
+		frappe._dict(academic_year=r.academic_year, course=r.course, final_mark=r.final_mark, grade=r.grade, result=r.result, first_result=None, published_sitting=None)
+		for r in recognised
+		if r.kind == recognition.EARLIER
+	]
 	years, passed_total = "", 0
 	for year in sorted({r.academic_year for r in rows}):
 		lines, attempted, passed = "", 0, 0
@@ -491,7 +511,8 @@ def academic_record_html(student: str) -> str:
 			if r.result == "Pass":
 				passed += credits
 			shown_final = f"{flt(r.final_mark):g}" if r.result not in ("Not admitted", "Absent") and r.final_mark is not None else ""
-			note = " (supplementary)" if r.first_result else ""
+			# the examination the result came from, where it was not the main one
+			note = {"Special": " (special examination)", "Supplementary": " (supplementary)"}.get(r.published_sitting or "", " (supplementary)" if r.first_result else "")
 			lines += (
 				f"<tr><td>{_e(code or r.course)}</td><td>{_e(r.course)}</td><td class='num'>{_e(nqf)}</td><td class='num'>{credits}</td>"
 				f"<td class='num'>{_e(shown_final)}</td><td>{_e(r.grade)}</td><td>{_e(r.result)}{_e(note)}</td></tr>"
@@ -504,7 +525,27 @@ def academic_record_html(student: str) -> str:
 			f"<tbody>{lines}</tbody>"
 			f"<tfoot><tr><td colspan='3'>Credits passed in {_e(year)}</td><td class='num'>{passed}</td><td colspan='3'>of {attempted} taken</td></tr></tfoot></table>"
 		)
-	if not rows:
+	credit_rows = [r for r in recognised if r.kind in recognition.RECOGNISED]
+	if credit_rows:
+		lines, credited = "", 0
+		for r in credit_rows:
+			code = frappe.db.get_value("Course", r.course, "educore_course_code")
+			credits = registration_rules.credits(r.course, student)
+			credited += credits
+			how = _("Exempted") if r.kind == recognition.EXEMPTION else _("Credit transfer: {0}").format(r.from_institution)
+			lines += (
+				f"<tr><td>{_e(code or r.course)}</td><td>{_e(r.course)}</td><td class='num'>{_e(registration_rules.nqf_level(r.course, student))}</td>"
+				f"<td class='num'>{credits}</td><td>{_e(how)}</td><td>{_e(r.board_reference)}</td></tr>"
+			)
+		passed_total += credited
+		years += (
+			"<div class='section'>Recognised modules</div>"
+			"<table class='list'><thead><tr><th>Code</th><th>Course</th><th class='num'>NQF</th><th class='num'>Credits</th>"
+			"<th>Recognised as</th><th>Approved by</th></tr></thead>"
+			f"<tbody>{lines}</tbody>"
+			f"<tfoot><tr><td colspan='3'>Credits by recognition</td><td class='num'>{credited}</td><td colspan='2'></td></tr></tfoot></table>"
+		)
+	if not rows and not credit_rows:
 		years = "<p>No results have been published yet.</p>"
 
 	identity_label, identity = (
@@ -532,6 +573,7 @@ def academic_record_html(student: str) -> str:
 		("Campus", latest.get("campus")),
 		("Credits passed", f"{passed_total} of {required}" if required else passed_total),
 		("Completed", date(completed) if completed else "Not yet"),
+		("Classification", _award_line(doc, latest.get("program"), completed)),
 	])
 	bands = ", ".join(f"{g} {t:g} and above" for g, t in exam_results.grade_bands())
 	rules = exam_results.settings()
@@ -544,7 +586,7 @@ def academic_record_html(student: str) -> str:
 		+ years
 		+ f"<p style='margin-top:12px;color:#6b6f7a;font-size:8.5pt'>Grades: {_e(bands)}. Pass mark {flt(rules.pass_mark):g}. "
 		"A supplementary pass is recorded at the university's set mark. Only results approved by an examination board "
-		"and published appear on this record.</p>"
+		"and published appear on this record; recognised modules are listed with the meeting that approved them.</p>"
 		"<table class='sign'><tr>"
 		"<td><div class='line'>Registrar<br><span style='color:#6b6f7a'>Office of the Registrar</span></div></td>"
 		"<td><div class='stamp'>Official stamp</div></td>"
@@ -608,6 +650,8 @@ def award_certificate(student: str):
 	doc.check_permission("read")
 	if not doc.get("educore_completed_on"):
 		frappe.throw(_("{0} has not completed a programme").format(doc.student_name))
+	if doc.get("educore_completion_review"):
+		frappe.throw(_("{0}'s completion is under review: {1}").format(doc.student_name, doc.educore_completion_review))
 	# the original certificate is handed over once the student is financially cleared (educore.finance.clearance)
 	from educore.finance.clearance import require_for_graduation
 
@@ -626,6 +670,8 @@ def award_certificate(student: str):
 		"<p class='lead'>having fulfilled the requirements prescribed by the university, was awarded the</p>"
 		f"<div class='qual'>{_e(program)}</div>"
 		f"<div class='nqf'>{_e(qualification) + ' · ' if qualification else ''}{'NQF level ' + _e(nqf) if nqf else ''}</div>"
+		+ (f"<div class='nqf'>{_e(doc.educore_award_class)}</div>" if doc.get("educore_award_class") else "")
+		+
 		f"<p class='lead'>on {_e(completed)}{', by resolution of the ' + _e(doc.educore_completion_reference) if doc.get('educore_completion_reference') else ''}.</p>"
 		"<table class='sign'><tr>"
 		"<td><div class='line'>Vice-Chancellor</div></td>"
@@ -660,7 +706,10 @@ def ceremony_list(reference: str | None = None, year: str | None = None):
 	students = frappe.get_list(
 		"Student",
 		filters=filters,
-		fields=["name", "student_name", "educore_completed_programme as program", "educore_completed_on as completed_on", "educore_completion_reference as reference"],
+		fields=[
+			"name", "student_name", "educore_completed_programme as program", "educore_completed_on as completed_on", "educore_completion_reference as reference",
+			"educore_award_class as award_class",
+		],
 		order_by="student_name asc",
 		limit=0,
 	)
@@ -675,12 +724,12 @@ def ceremony_list(reference: str | None = None, year: str | None = None):
 		for program in sorted(groups[faculty], key=lambda p: (-(flt(groups[faculty][p][0]["nqf"])), p)):
 			rows = groups[faculty][program]
 			lines = "".join(
-				f"<tr><td class='num'>{i}</td><td>{_e(r.student_name)}</td><td>{_e(r.name)}</td><td>{formatdate(r.completed_on, 'dd-MM-yyyy')}</td></tr>"
+				f"<tr><td class='num'>{i}</td><td>{_e(r.student_name)}</td><td>{_e(r.name)}</td><td>{_e(r.award_class or '')}</td><td>{formatdate(r.completed_on, 'dd-MM-yyyy')}</td></tr>"
 				for i, r in enumerate(rows, 1)
 			)
 			sections += (
-				f"<table class='list'><thead><tr><th colspan='4'>{_e(program)} ({len(rows)})</th></tr>"
-				"<tr><th class='num' style='width:28px'>#</th><th>Name</th><th>Student number</th><th>Completed</th></tr></thead>"
+				f"<table class='list'><thead><tr><th colspan='5'>{_e(program)} ({len(rows)})</th></tr>"
+				"<tr><th class='num' style='width:28px'>#</th><th>Name</th><th>Student number</th><th>Class</th><th>Completed</th></tr></thead>"
 				f"<tbody>{lines}</tbody></table>"
 			)
 	if not students:

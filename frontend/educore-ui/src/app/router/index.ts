@@ -449,7 +449,7 @@ export const router = createRouter({
           path: "approvals",
           name: "approvals",
           component: () => import("@/modules/examinations/ApprovalsView.vue"),
-          meta: { title: "Approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation"] },
+          meta: { title: "Approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation", "result_amendment", "recognition"] },
         },
         {
           path: "assessment-types",

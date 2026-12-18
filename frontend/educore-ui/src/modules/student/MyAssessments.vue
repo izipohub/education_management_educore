@@ -28,6 +28,8 @@ onMounted(async () => {
 const planned = computed(() => modules.value.filter((m) => m.assessments.length));
 const unplanned = computed(() => modules.value.filter((m) => !m.assessments.length));
 const note = (m: MyModuleAssessments) => {
+  if (m.admission === "Not admitted") return `Not admitted to the examination${m.admission_reason ? `: ${m.admission_reason}` : ""}`;
+  if (m.admission === "Admitted") return m.scores_shown && m.ca !== null ? `CA ${m.ca} · admitted to the examination` : "Admitted to the examination";
   if (!m.scores_shown) return "Scores once the results are published";
   if (m.ca !== null) return `CA ${m.ca} · provisional until the results are published`;
   return `${m.marked} of ${m.assessments.length} marked`;

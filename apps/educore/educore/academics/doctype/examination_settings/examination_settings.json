@@ -97,13 +97,116 @@
    "label": "Credits Failed for Probation",
    "default": "50",
    "description": "A student who fails this share of the year's credits or more is on probation."
+  },
+  {
+   "fieldname": "exam_subminimum",
+   "fieldtype": "Percent",
+   "label": "Examination Sub-minimum",
+   "default": "0",
+   "description": "The examination mark a student needs to pass, whatever their CA. 0: none."
+  },
+  {
+   "fieldname": "rounding",
+   "fieldtype": "Select",
+   "label": "Rounding of Final Marks",
+   "options": "Half up\nHalf to even\nOne decimal",
+   "default": "Half up",
+   "description": "Half up: 44.5 is 45. Half to even: 44.5 is 44, 45.5 is 46. One decimal: kept to one decimal."
+  },
+  {
+   "fieldname": "attendance_bars_exam",
+   "fieldtype": "Check",
+   "label": "Attendance Below the Minimum Bars the Examination",
+   "default": "0",
+   "description": "Off: students below the minimum attendance are only flagged."
+  },
+  {
+   "fieldname": "supplementary_after_special",
+   "fieldtype": "Check",
+   "label": "Supplementary After a Special Examination",
+   "default": "1",
+   "description": "A special examination result in the supplementary band earns a supplementary examination."
+  },
+  {
+   "fieldname": "remark_days",
+   "fieldtype": "Int",
+   "label": "Days to Ask for a Re-mark or Appeal",
+   "default": "10",
+   "description": "After results are published. 0: no limit. Corrections of errors have no limit."
+  },
+  {
+   "fieldname": "ca_close_days",
+   "fieldtype": "Int",
+   "label": "Days Before the Examination the CA Closes",
+   "default": "3",
+   "description": "The CA of a class closes by itself this many days before its examination paper, if every CA mark is in; until then its lecturers are reminded each day. Examination marks wait for the CA to close once the paper's day has come. 0: the lecturer closes it."
+  },
+  {
+   "fieldname": "supp_moderation",
+   "fieldtype": "Check",
+   "label": "Second Sittings Are Moderated",
+   "default": "1",
+   "description": "Supplementary and special examination marks go to the department for moderation, and to the external examiner, before the examination board approves them. Off: they go straight to the board."
+  },
+  {
+   "fieldname": "recognition_cap",
+   "fieldtype": "Percent",
+   "label": "Most of a Programme by Recognition",
+   "default": "50",
+   "description": "The share of a programme's credits a student may hold by exemption or credit transfer. 0: no limit."
+  },
+  {
+   "fieldname": "award_section",
+   "fieldtype": "Section Break",
+   "label": "Classification of Awards"
+  },
+  {
+   "fieldname": "award_measure",
+   "fieldtype": "Select",
+   "label": "Classification By",
+   "options": "Average mark\nGPA",
+   "default": "Average mark",
+   "description": "The credit-weighted average final mark, or the grade point average from the grade points below."
+  },
+  {
+   "fieldname": "award_years",
+   "fieldtype": "Select",
+   "label": "Years That Count",
+   "options": "All years\nFinal year",
+   "default": "All years",
+   "description": "Every module of the programme, or only the modules of its final year of study."
+  },
+  {
+   "fieldname": "award_counts_fails",
+   "fieldtype": "Check",
+   "label": "Failed Attempts Count",
+   "default": "0",
+   "description": "On: every published attempt counts, failed ones included. Off: only the module's passing result."
+  },
+  {
+   "fieldname": "award_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "award_bands",
+   "fieldtype": "Table",
+   "label": "Classes",
+   "options": "Award Class Band",
+   "description": "Each class and the lowest average mark or GPA that earns it. None: awards are not classified."
+  },
+  {
+   "fieldname": "grade_points",
+   "fieldtype": "Table",
+   "label": "Grade Points",
+   "options": "Grade Point Value",
+   "description": "The points each grade earns towards the GPA."
   }
  ],
  "actions": [],
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-17 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -116,15 +219,30 @@
   "marks_section",
   "ca_weight",
   "exam_admission_ca",
+  "exam_subminimum",
+  "rounding",
   "min_attendance",
+  "attendance_bars_exam",
   "students_see_scores",
   "marks_column",
   "pass_mark",
   "supplementary_from",
   "supplementary_cap",
+  "supplementary_after_special",
+  "remark_days",
+  "ca_close_days",
+  "supp_moderation",
+  "recognition_cap",
   "grades_section",
   "grading_scale",
   "grades_column",
-  "probation_share"
+  "probation_share",
+  "award_section",
+  "award_measure",
+  "award_years",
+  "award_counts_fails",
+  "award_column",
+  "award_bands",
+  "grade_points"
  ]
 }

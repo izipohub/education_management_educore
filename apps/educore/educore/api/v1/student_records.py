@@ -262,6 +262,9 @@ def student(name: str) -> dict:
 			"on": str(doc.educore_completed_on),
 			"programme": doc.get("educore_completed_programme"),
 			"reference": doc.get("educore_completion_reference"),
+			# the class of the award, kept when completion was confirmed (educore.academics.classification)
+			"classification": doc.get("educore_award_class"),
+			"summary": doc.get("educore_award_value"),
 		}
 		if doc.get("educore_completed_on")
 		else None,

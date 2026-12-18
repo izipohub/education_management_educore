@@ -1,0 +1,299 @@
+{
+ "actions": [],
+ "autoname": "format:RA-{YYYY}-{#####}",
+ "creation": "2026-12-17 12:00:00.000000",
+ "description": "A change to a published result: a correction of an error, a re-mark or an appeal, recommended by the department and approved by the examination board (educore.academics.amendments). The marks before and after are kept.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student_group",
+  "mark_sheet",
+  "course",
+  "academic_year",
+  "campus",
+  "column_1",
+  "student",
+  "student_name",
+  "kind",
+  "sitting",
+  "status",
+  "service_request",
+  "reason",
+  "marks_section",
+  "old_ca_mark",
+  "old_exam_mark",
+  "old_final_mark",
+  "old_result",
+  "marks_column",
+  "new_ca_mark",
+  "new_exam_mark",
+  "new_final_mark",
+  "new_result",
+  "trail_section",
+  "requested_by",
+  "requested_on",
+  "recommended_by",
+  "recommended_on",
+  "recommendation",
+  "trail_column",
+  "decided_by",
+  "decided_on",
+  "board_reference",
+  "decision_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "student_group",
+   "fieldtype": "Link",
+   "label": "Class",
+   "read_only": 1,
+   "options": "Student Group",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "mark_sheet",
+   "fieldtype": "Link",
+   "label": "Mark Sheet",
+   "read_only": 1,
+   "options": "Mark Sheet"
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "read_only": 1,
+   "options": "Course",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "read_only": 1,
+   "options": "Academic Year"
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "read_only": 1,
+   "options": "Campus"
+  },
+  {
+   "fieldname": "column_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "read_only": 1,
+   "options": "Student",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "read_only": 1,
+   "options": "Correction\nRe-mark\nAppeal",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sitting",
+   "fieldtype": "Select",
+   "label": "Examination",
+   "read_only": 1,
+   "options": "Main\nSpecial\nSupplementary",
+   "description": "Whose marks change: the main examination (with the CA), the special or the supplementary examination."
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "read_only": 1,
+   "options": "Requested\nRecommended\nApproved\nRejected",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "service_request",
+   "fieldtype": "Link",
+   "label": "Results Query",
+   "read_only": 1,
+   "options": "Service Request",
+   "description": "The student's results query, where it started from one."
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "marks_section",
+   "fieldtype": "Section Break",
+   "label": "Marks"
+  },
+  {
+   "fieldname": "old_ca_mark",
+   "fieldtype": "Data",
+   "label": "CA Before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "old_exam_mark",
+   "fieldtype": "Data",
+   "label": "Examination Mark Before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "old_final_mark",
+   "fieldtype": "Float",
+   "label": "Final Mark Before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "old_result",
+   "fieldtype": "Data",
+   "label": "Result Before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "marks_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "new_ca_mark",
+   "fieldtype": "Data",
+   "label": "CA After",
+   "read_only": 1
+  },
+  {
+   "fieldname": "new_exam_mark",
+   "fieldtype": "Data",
+   "label": "Examination Mark After",
+   "read_only": 1
+  },
+  {
+   "fieldname": "new_final_mark",
+   "fieldtype": "Float",
+   "label": "Final Mark After",
+   "read_only": 1
+  },
+  {
+   "fieldname": "new_result",
+   "fieldtype": "Data",
+   "label": "Result After",
+   "read_only": 1
+  },
+  {
+   "fieldname": "trail_section",
+   "fieldtype": "Section Break",
+   "label": "Decision"
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested By",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Requested On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recommended_by",
+   "fieldtype": "Link",
+   "label": "Recommended By",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "recommended_on",
+   "fieldtype": "Datetime",
+   "label": "Recommended On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recommendation",
+   "fieldtype": "Small Text",
+   "label": "Recommendation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "trail_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided By",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "board_reference",
+   "fieldtype": "Data",
+   "label": "Examination Board Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision Note",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Result Amendment",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "student_name",
+ "track_changes": 1
+}

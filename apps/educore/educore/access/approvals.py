@@ -66,8 +66,16 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Examinations", "Results", "Publish approved and supplementary results to students",
 		("Examinations Officer",),
 	),
+	"result_amendment": (
+		"Examinations", "Result amendments", "Approve a correction, re-mark or appeal of a published result on the examination board's decision",
+		("Registrar",),
+	),
 	"exam_timetable": (
 		"Examinations", "Examination timetable", "Publish an examination session's timetable",
+		("Registrar",),
+	),
+	"recognition": (
+		"Examinations", "Exemptions and credit transfers", "Approve an exemption from a module, or credit transferred from another institution",
 		("Registrar",),
 	),
 	"graduation": (

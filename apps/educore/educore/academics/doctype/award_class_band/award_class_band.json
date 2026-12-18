@@ -1,0 +1,41 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "A class of award and the lowest average mark or GPA that earns it (Examination Settings).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "class_name",
+  "lowest"
+ ],
+ "fields": [
+  {
+   "fieldname": "class_name",
+   "fieldtype": "Data",
+   "label": "Class",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "lowest",
+   "fieldtype": "Float",
+   "label": "From",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The lowest average mark or GPA for this class."
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Award Class Band",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

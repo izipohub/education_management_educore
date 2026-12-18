@@ -41,16 +41,21 @@ def validate_session(doc, method=None):
 
 
 def sitters(paper_or_group: str, session_kind: str) -> set[str]:
-	"""Who writes the paper: the class, or at the supplementary sitting those writing a second examination"""
-	group = paper_or_group
-	if session_kind == MAIN:
-		return set(frappe.get_all("Student Group Student", filters={"parent": group, "active": 1}, pluck="student"))
+	"""Who writes the paper: the class (once the CA is closed, those admitted to the examination), or at the
+	supplementary sitting those writing a second examination still to be published"""
 	from educore.academics import results
 
+	group = paper_or_group
 	sheet = frappe.db.get_value("Mark Sheet", {"student_group": group}, "name")
+	if session_kind == MAIN:
+		students = set(frappe.get_all("Student Group Student", filters={"parent": group, "active": 1}, pluck="student"))
+		if sheet and frappe.db.get_value("Mark Sheet", sheet, "ca_closed"):
+			barred = set(frappe.get_all("Mark Sheet Entry", filters={"parent": sheet, "admission": results.NOT_ADMITTED}, pluck="student"))
+			students -= barred
+		return students
 	if not sheet:
 		return set()
-	return {e.student for e in frappe.get_doc("Mark Sheet", sheet).entries if results.second_sitting(e)}
+	return {e.student for e in frappe.get_doc("Mark Sheet", sheet).entries if results.current_sitting(e)}
 
 
 def _rooms(doc) -> list[str]:

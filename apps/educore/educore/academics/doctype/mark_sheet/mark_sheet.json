@@ -198,7 +198,7 @@
    "fieldname": "supp_status",
    "fieldtype": "Select",
    "label": "Supplementary",
-   "options": "\nOpen\nSubmitted\nPublished",
+   "options": "\nOpen\nSubmitted\nModerated\nPublished",
    "read_only": 1
   },
   {
@@ -217,6 +217,51 @@
    "fieldname": "supp_published_on",
    "fieldtype": "Datetime",
    "label": "Supplementary Published On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_moderated_by",
+   "fieldtype": "Link",
+   "label": "Supplementary Moderated By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_moderated_on",
+   "fieldtype": "Datetime",
+   "label": "Supplementary Moderated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_return_note",
+   "fieldtype": "Small Text",
+   "label": "Supplementary Returned With",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_examiner_verdict",
+   "fieldtype": "Select",
+   "label": "External Examiner on the Supplementary",
+   "options": "\nEndorsed\nConcerns raised",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_examiner_report",
+   "fieldtype": "Small Text",
+   "label": "External Examiner's Report on the Supplementary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_examiner_by",
+   "fieldtype": "Link",
+   "label": "Supplementary Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supp_examiner_on",
+   "fieldtype": "Datetime",
+   "label": "Supplementary Reviewed On",
    "read_only": 1
   },
   {
@@ -270,13 +315,63 @@
    "fieldtype": "Table",
    "label": "Scores",
    "options": "Mark Sheet Score"
+  },
+  {
+   "fieldname": "ca_closed",
+   "fieldtype": "Check",
+   "label": "CA Closed",
+   "read_only": 1,
+   "default": "0",
+   "description": "Closed before the examination: admission is decided and the CA stays as it is."
+  },
+  {
+   "fieldname": "ca_closed_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "CA Closed By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ca_closed_on",
+   "fieldtype": "Datetime",
+   "label": "CA Closed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "own_scheme",
+   "fieldtype": "Check",
+   "label": "Module's Own Scheme",
+   "read_only": 1,
+   "default": "0",
+   "description": "The module's own CA weight, admission CA and sub-minimum (Course), kept from when the marks left the lecturer."
+  },
+  {
+   "fieldname": "ca_weight",
+   "fieldtype": "Percent",
+   "label": "CA Weight",
+   "read_only": 1,
+   "depends_on": "own_scheme"
+  },
+  {
+   "fieldname": "exam_admission_ca",
+   "fieldtype": "Percent",
+   "label": "Admission CA",
+   "read_only": 1,
+   "depends_on": "own_scheme"
+  },
+  {
+   "fieldname": "exam_subminimum",
+   "fieldtype": "Percent",
+   "label": "Examination Sub-minimum",
+   "read_only": 1,
+   "depends_on": "own_scheme"
   }
  ],
  "actions": [],
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -293,6 +388,13 @@
   "column_1",
   "status",
   "return_note",
+  "ca_closed",
+  "ca_closed_by",
+  "ca_closed_on",
+  "own_scheme",
+  "ca_weight",
+  "exam_admission_ca",
+  "exam_subminimum",
   "entries_section",
   "entries",
   "trail_section",
@@ -316,6 +418,13 @@
   "supp_submitted_on",
   "supp_board_reference",
   "supp_published_on",
+  "supp_moderated_by",
+  "supp_moderated_on",
+  "supp_return_note",
+  "supp_examiner_verdict",
+  "supp_examiner_report",
+  "supp_examiner_by",
+  "supp_examiner_on",
   "gradebook_section",
   "plan_section",
   "plan_status",

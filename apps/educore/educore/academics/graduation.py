@@ -5,6 +5,13 @@ on the curriculum reach the programme's total (Program.educore_credits; without 
 decide). The Registrar confirms completion once the Senate (or the board it delegates to) has approved the award:
 the Student's completion fields are set, and the academic record becomes final. A standing set by hand (On hold,
 Excluded) holds the confirmation back.
+
+The classification of the award (educore.academics.classification) is shown as it stands while the student
+studies, and kept on the Student at completion.
+
+A result changed after completion (educore.academics.amendments) can leave the requirements unmet, or change the
+class of the award. The completion is then put under review: the award certificate waits, and the holder of the "graduation" approval keeps it (the
+change does not affect the award) or withdraws it, with the Senate meeting that decided.
 """
 
 import frappe
@@ -47,7 +54,8 @@ def progress(student: str) -> dict:
 		"Student",
 		student,
 		["name", "student_name", "campus", "educore_academic_standing as standing", "educore_completed_on as completed_on",
-		 "educore_completed_programme as completed_programme", "educore_completion_reference as reference"],
+		 "educore_completed_programme as completed_programme", "educore_completion_reference as reference",
+		 "educore_completion_review as review", "educore_award_class as award_class", "educore_award_value as award_value"],
 		as_dict=True,
 	)
 	enrolment = latest_programme(student) or {}
@@ -64,6 +72,15 @@ def progress(student: str) -> dict:
 	needed = frappe.get_cached_value("Program", program, "educore_credits") or 0
 	out.update(assess(rules.curriculum(program, student), rules.results_by_course(student), needed))
 	out["status"] = COMPLETED if doc.completed_on else ELIGIBLE if out.pop("meets") else NOT_YET
+	# the classification: kept at completion, else as it stands
+	from educore.academics import classification
+
+	if doc.completed_on:
+		out["award"] = {"classification": out.pop("award_class"), "summary": out.pop("award_value")}
+	else:
+		out.pop("award_class"), out.pop("award_value")
+		live = classification.work_out(student, program)
+		out["award"] = {"classification": (live or {}).get("classification"), "summary": classification.describe(live) or None}
 	# financial clearance, which graduation needs where the university requires it (educore.finance.clearance)
 	if out["status"] == ELIGIBLE:
 		from educore.finance import clearance
@@ -90,9 +107,78 @@ def confirm(student: str, reference: str, completed_on: str):
 		student,
 		{"educore_completed_on": completed_on, "educore_completed_programme": state["program"], "educore_completion_reference": reference},
 	)
+	from educore.academics import classification
+
+	classification.keep(student)
 	from educore.academics import notify
 
 	notify.send(
 		student, "programme_completed", frappe.get_doc("Student", student),
 		programme=state["program"], reference=reference, completed_on=notify.date(completed_on),
 	)
+
+
+def revisit(student: str, why: str) -> bool:
+	"""After a result changed: a completed student who no longer meets the programme's requirements has the
+	completion put under review, and those who confirm completions are told. True when it was."""
+	state = progress(student)
+	if state["status"] != COMPLETED:
+		return False
+	needed = frappe.get_cached_value("Program", state["program"], "educore_credits") or 0
+	now = assess(rules.curriculum(state["program"], student), rules.results_by_course(student), needed)
+	from educore.academics import classification
+
+	kept = state["award"]["classification"]
+	live = (classification.work_out(student, state["program"]) or {}).get("classification")
+	if now["meets"] and (not kept or live == kept):
+		return False
+	if now["meets"]:
+		review = _("{0}. The award would now be {1}, not {2}").format(why, live or _("unclassified"), kept)
+	else:
+		missing = ", ".join(now["outstanding"]) or _("{0} of {1} credits").format(now["credits_passed"], needed)
+		review = _("{0}. Not met now: {1}").format(why, missing)
+	frappe.db.set_value("Student", student, "educore_completion_review", review)
+	frappe.get_doc("Student", student).add_comment("Info", _("Completion under review: {0}").format(review))
+	from educore import notifications
+	from educore.access import approvals
+
+	for user in approvals.users_holding("graduation"):
+		notifications.post(
+			user,
+			_("Completion to review: {0}").format(state["student_name"]),
+			_("{0} completed the {1}, but {2}").format(state["student_name"], state["program"], review),
+			"/graduation",
+			frappe.get_doc("Student", student),
+		)
+	return True
+
+
+def settle_review(student: str, keep: bool, reference: str):
+	"""The completion under review kept, or withdrawn, as the Senate decided"""
+	state = progress(student)
+	if not state.get("review"):
+		frappe.throw(_("{0}'s completion is not under review").format(state["student_name"]))
+	reference = (reference or "").strip()
+	if not reference:
+		frappe.throw(_("Name the Senate meeting that decided"))
+	doc = frappe.get_doc("Student", student)
+	if keep:
+		frappe.db.set_value("Student", student, "educore_completion_review", None)
+		# the completion stands; its class follows the changed results
+		from educore.academics import classification
+
+		award = classification.keep(student)
+		doc.add_comment("Info", _("Completion kept after review ({0}). Classification: {1}").format(reference, classification.describe(award) or _("not classified")))
+		return
+	frappe.db.set_value(
+		"Student",
+		student,
+		{
+			"educore_completed_on": None, "educore_completed_programme": None, "educore_completion_reference": None, "educore_completion_review": None,
+			"educore_award_class": None, "educore_award_value": None,
+		},
+	)
+	doc.add_comment("Info", _("Completion of the {0} withdrawn ({1}): {2}").format(state["program"], reference, state["review"]))
+	from educore.academics import notify
+
+	notify.send(student, "programme_completion_withdrawn", doc, programme=state["program"], reference=reference)

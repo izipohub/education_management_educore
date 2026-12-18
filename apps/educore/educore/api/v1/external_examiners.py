@@ -10,6 +10,8 @@ Code, external expertise). In EduCore:
   student's record.
 - While the marks wait for the examination board (Moderated), the examiner records a verdict, endorsed or concerns
   raised, with a report. They change no mark. The board sees the verdict on the sheet (educore.api.v1.examinations).
+- The second sitting (supplementary and special examinations) is reviewed the same way, with its own verdict, once
+  the department has moderated its marks (Examination Settings, supp_moderation).
 
 Who the examiner is comes only from the session; no function takes an examiner as a parameter.
 """
@@ -182,6 +184,45 @@ def verdict_of(doc) -> dict | None:
 	}
 
 
+def supp_verdict_of(doc) -> dict | None:
+	"""The examiner's verdict on the second sitting's moderated marks"""
+	if not doc or not doc.get("supp_examiner_verdict"):
+		return None
+	return {
+		"verdict": doc.supp_examiner_verdict,
+		"report": doc.supp_examiner_report,
+		"by": frappe.db.get_value("User", doc.supp_examiner_by, "full_name") if doc.supp_examiner_by else None,
+		"on": str(doc.supp_examiner_on) if doc.supp_examiner_on else None,
+	}
+
+
+#: the second sitting's marks: the examiner sees them once moderated, and may report until the board publishes them
+SUPP_VISIBLE = ("Moderated", "Published")
+
+
+def _second_sitting(doc) -> dict | None:
+	"""The second sitting's marks, student numbers only"""
+	if doc.supp_status not in SUPP_VISIBLE:
+		return None
+	rows = []
+	for e in doc.entries:
+		sitting = results.second_sitting(e)
+		if not sitting:
+			continue
+		published = not results.current_sitting(e)
+		rows.append(
+			{
+				"student": e.student,
+				"sitting": sitting,
+				"first_final_mark": e.first_final_mark if e.get("first_result") else None,
+				"exam_mark": results.sitting_mark(e, sitting),
+				"final_mark": e.final_mark if published else None,
+				"result": e.result if published else None,
+			}
+		)
+	return {"status": doc.supp_status, "entries": rows, "examiner": supp_verdict_of(doc), "can_report": doc.supp_status == "Moderated"}
+
+
 @frappe.whitelist(methods=["GET"])
 def my_sheets() -> dict:
 	"""The classes of the modules this examiner is appointed to, with where their marks stand"""
@@ -191,7 +232,7 @@ def my_sheets() -> dict:
 		if a.campus:
 			filters["campus"] = a.campus
 		for g in frappe.get_all("Student Group", filters=filters, fields=["name", "course", "campus", "academic_year"], order_by="name asc"):
-			sheet = frappe.db.get_value("Mark Sheet", {"student_group": g.name}, ["name", "status", "examiner_verdict"], as_dict=True)
+			sheet = frappe.db.get_value("Mark Sheet", {"student_group": g.name}, ["name", "status", "examiner_verdict", "supp_status", "supp_examiner_verdict"], as_dict=True)
 			visible = bool(sheet and sheet.status in VISIBLE)
 			rows.append({
 				"group": g.name,
@@ -204,7 +245,8 @@ def my_sheets() -> dict:
 				"status": sheet.status if visible else "Not ready",
 				"ready": visible,
 				"verdict": sheet.examiner_verdict if visible else None,
-				"to_review": visible and sheet.status in REPORTABLE and not sheet.examiner_verdict,
+				"to_review": visible
+				and ((sheet.status in REPORTABLE and not sheet.examiner_verdict) or (sheet.supp_status == "Moderated" and not sheet.supp_examiner_verdict)),
 			})
 	return {"rows": rows}
 
@@ -240,6 +282,7 @@ def sheet(group: str) -> dict:
 		"moderated_on": str(doc.moderated_on) if doc.moderated_on else None,
 		"examiner": verdict_of(doc),
 		"can_report": doc.status in REPORTABLE,
+		"second_sitting": _second_sitting(doc),
 	}
 
 
@@ -256,4 +299,20 @@ def report(group: str, verdict: str, report: str | None = None) -> dict:
 		frappe.throw(_("Say what the concerns are, for the examination board"))
 	doc.db_set({"examiner_verdict": verdict, "examiner_report": report, "examiner_by": frappe.session.user, "examiner_on": now_datetime()})
 	doc.add_comment("Workflow", _("External examiner: {0}").format(_(verdict)) + (f": {report}" if report else ""))
+	return sheet(group)
+
+
+@frappe.whitelist(methods=["POST"])
+def report_supplementary(group: str, verdict: str, report: str | None = None) -> dict:
+	"""The examiner's verdict on the second sitting's moderated marks, for the board"""
+	doc = _visible_sheet(group)
+	if doc.supp_status != "Moderated":
+		frappe.throw(_("No second-sitting marks are waiting for your review"))
+	if verdict not in VERDICTS:
+		frappe.throw(_("Choose Endorsed or Concerns raised"))
+	report = (report or "").strip() or None
+	if verdict == "Concerns raised" and not report:
+		frappe.throw(_("Say what the concerns are, for the examination board"))
+	doc.db_set({"supp_examiner_verdict": verdict, "supp_examiner_report": report, "supp_examiner_by": frappe.session.user, "supp_examiner_on": now_datetime()})
+	doc.add_comment("Workflow", _("External examiner on the second sitting: {0}").format(_(verdict)) + (f": {report}" if report else ""))
 	return sheet(group)

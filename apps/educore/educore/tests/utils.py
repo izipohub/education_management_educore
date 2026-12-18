@@ -24,3 +24,17 @@ def school_route() -> str | None:
 		None,
 	)
 
+
+
+def no_ca_deadline(case):
+	"""Mark entry as it was before the CA closed by the examination date: these tests enter CA and examination
+	marks together, whatever the demo's examination timetable says (Examination Settings, ca_close_days)"""
+	before = frappe.db.get_single_value("Examination Settings", "ca_close_days")
+
+	def restore():
+		frappe.db.set_single_value("Examination Settings", "ca_close_days", before)
+		frappe.clear_document_cache("Examination Settings", "Examination Settings")
+
+	frappe.db.set_single_value("Examination Settings", "ca_close_days", 0)
+	frappe.clear_document_cache("Examination Settings", "Examination Settings")
+	case.addCleanup(restore)
