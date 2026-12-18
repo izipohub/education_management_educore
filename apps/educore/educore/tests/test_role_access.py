@@ -27,7 +27,8 @@ CALLS = {
 	"graduation": lambda: graduation.candidates(),
 	"staff": lambda: academic_staff.staff(),
 	"curriculum": lambda: curriculum.programmes(),
-	"records": lambda: student_records.student(student_records.students()["rows"][0]["name"]),
+	# the screen, then the first record it lists (the Accommodation Officer lists only residence applicants)
+	"records": lambda: [student_records.student(r["name"]) for r in student_records.students()["rows"][:1]],
 	"payments": lambda: student_payments.payments(),
 }
 
