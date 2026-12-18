@@ -13,6 +13,11 @@ supplementary or special examination in it (educore.academics.results). A paper 
 - the papers in a room at the same time have more students than it has seats (papers may share a hall);
 - an invigilator would be in two rooms at once;
 - it falls outside the session's days, or in a room on another campus.
+
+Once the session is published, a paper that moves (date, hours, rooms) is told to the students who sit it and to its
+invigilators, an invigilator added or taken off is told so, and the change is noted on the paper. Inside the days the
+university sets before the paper (Institution Settings exam_change_approval_days), only the holder of the
+"exam_timetable" approval, who publishes the timetable, may move it.
 """
 
 import frappe
@@ -245,3 +250,94 @@ def duties_of(user: str) -> list[dict]:
 	if not names or not sessions:
 		return []
 	return [_written(p) for p in papers({"name": ("in", names), "session": ("in", sessions)})]
+
+
+# --- moves after publishing -------------------------------------------------------------------------------
+
+
+def paper_snapshot(doc) -> dict | None:
+	"""What students and invigilators rely on about a paper, as it stands (None: not saved yet)"""
+	if not doc or doc.is_new():
+		return None
+	return {
+		"exam_date": str(getdate(doc.exam_date)),
+		"start_time": _t(doc.start_time),
+		"end_time": _t(doc.end_time),
+		"rooms": sorted(r.room for r in doc.rooms),
+		"invigilators": sorted(r.user for r in doc.invigilators),
+	}
+
+
+def _when(s: dict) -> str:
+	from educore.academics import notify
+
+	rooms = ", ".join(room_name(r) for r in s["rooms"])
+	return _("{0}, {1}–{2} in {3}").format(notify.date(s["exam_date"]), s["start_time"], s["end_time"], rooms)
+
+
+def _moved(before: dict | None, after: dict) -> bool:
+	return not before or any(before[k] != after[k] for k in ("exam_date", "start_time", "end_time", "rooms"))
+
+
+def check_late_change(before: dict | None, doc):
+	"""Inside the days the university sets before a published paper, only the holder of the exam_timetable approval
+	moves it"""
+	from educore.access import approvals
+	from educore.institution import rules as institution
+
+	if frappe.db.get_value("Examination Session", doc.session, "status") != PUBLISHED:
+		return
+	days = cint(institution.number("exam_change_approval_days"))
+	after = paper_snapshot(doc) or {
+		"exam_date": str(getdate(doc.exam_date)), "start_time": _t(doc.start_time), "end_time": _t(doc.end_time),
+		"rooms": sorted(r.room for r in doc.rooms), "invigilators": [],
+	}
+	if days <= 0 or not _moved(before, after) or approvals.can("exam_timetable"):
+		return
+	dates = [getdate(after["exam_date"])] + ([getdate(before["exam_date"])] if before else [])
+	soonest = min(d for d in dates)
+	if soonest <= getdate(add_days(getdate(), days)):
+		frappe.throw(
+			_("The paper is within {0} days. Ask the person who publishes the examination timetable to move it.").format(days),
+			frappe.PermissionError,
+		)
+
+
+def tell_moved(before: dict | None, doc):
+	"""After a published paper changes: its sitters and invigilators hear of a move; an invigilator added or taken
+	off hears that; the change is noted on the paper"""
+	from educore import notifications
+	from educore.academics import notify
+
+	session = frappe.db.get_value("Examination Session", doc.session, ["name", "status", "kind"], as_dict=True)
+	if not session or session.status != PUBLISHED:
+		return
+	after = paper_snapshot(doc)
+	code = frappe.db.get_value("Course", doc.course, "educore_course_code") or doc.course
+	moved = _moved(before, after)
+	if moved:
+		was = _when(before) if before else _("not on the timetable")
+		now = _when(after)
+		doc.add_comment("Info", _("Moved after publishing by {0}: was {1}; now {2}").format(frappe.utils.get_fullname(), was, now))
+		for student in sorted(sitters(doc.student_group, session.kind)):
+			notify.send(student, "exam_paper_moved", doc, code=code, session=session.name, was=was, now=now)
+	old = set(before["invigilators"]) if before else set()
+	new = set(after["invigilators"])
+	for user in sorted(new if moved else new - old):
+		if user == frappe.session.user:
+			continue
+		lines = [_("You invigilate {0} in {1}: {2}.").format(code, session.name, _when(after))]
+		if moved and user in old and before:
+			lines.insert(0, _("The {0} paper you invigilate has moved. It was {1}.").format(code, _when(before)))
+		notifications.email(user, _("Invigilation: {0}").format(code), lines, "my-modules", doc, _("Examinations Office"))
+	for user in sorted(old - new):
+		if user == frappe.session.user:
+			continue
+		notifications.email(
+			user,
+			_("Invigilation: {0}").format(code),
+			[_("You no longer invigilate {0} in {1} ({2}).").format(code, session.name, _when(before))],
+			"my-modules",
+			doc,
+			_("Examinations Office"),
+		)

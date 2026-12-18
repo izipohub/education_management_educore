@@ -48,6 +48,8 @@ export interface ExamTimetablePage {
   kinds: SessionKind[];
   can_edit: boolean;
   can_publish: boolean;
+  /** may move a published paper (the Examinations Officer, or the person who publishes the timetable) */
+  can_move?: boolean;
 }
 
 export interface PaperInput {

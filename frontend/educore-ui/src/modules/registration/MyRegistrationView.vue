@@ -129,6 +129,17 @@ const headerLine = computed(() => {
           <p class="sub">Pay by EFT with your student number as the reference. Payments can take a few working days to show.</p>
         </article>
 
+        <article v-if="state.clashes?.length && editable" class="card blockers">
+          <h2>Courses at the same time</h2>
+          <ul>
+            <li v-for="c in state.clashes" :key="c">{{ c }}</li>
+          </ul>
+          <p class="sub">
+            <template v-if="state.clashes_refused">Change your courses before you submit; the timetable does not allow both.</template>
+            <template v-else>You can still submit. Your faculty officer can help you choose which class to attend.</template>
+          </p>
+        </article>
+
         <article v-if="period.state === 'late' && editable" class="card late">
           A late registration fee of {{ formatMoney(period.late_fee) }} is added to your fees.
         </article>

@@ -92,6 +92,7 @@ const statusOptions = [
               <span :class="i.action === 'Add' ? 'add' : 'drop'">{{ i.action }}</span> {{ i.course_name }} <span class="ec-muted">{{ i.credits }} cr</span>
             </div>
             <div v-if="c.reason" class="ec-muted">{{ c.reason }}</div>
+            <div v-if="c.timetable_clashes?.length" class="ec-muted">At the same time: {{ c.timetable_clashes.join("; ") }}</div>
             <div v-if="c.review_note" class="ec-muted">Declined: {{ c.review_note }}</div>
           </td>
           <td class="ec-nowrap">{{ formatDate(c.submitted_on) }}</td>

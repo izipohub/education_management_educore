@@ -77,9 +77,20 @@ def _state(student: str) -> dict:
 			},
 			"blockers": rules.blockers(student, offering, period),
 			"registration": _serialise(registration) if registration else None,
+			# the chosen courses that meet at the same time, and whether that stops the registration
+			"clashes": rules.timetable_clashes(_campus(registration, offering), period.academic_year, [r.course for r in registration.courses])
+			if registration
+			else [],
+			"clashes_refused": rules.clash_rule() == rules.CLASH_REFUSE,
 		}
 	)
 	return result
+
+
+def _campus(registration, offering: str | None = None) -> str | None:
+	"""The campus the student studies on this year: the registration's, else the programme offering's"""
+	offering = offering or registration.get("educore_programme_offering")
+	return registration.get("campus") or (frappe.db.get_value("Programme Offering", offering, "campus") if offering else None)
 
 
 def _with_states(student: str, program: str, year: int) -> list[dict]:
@@ -172,6 +183,7 @@ def submit() -> dict:
 	if problems:
 		frappe.throw(_("You cannot register yet:") + "<br>" + "<br>".join(f"• {p}" for p in problems))
 	rules.check_courses(doc.program, doc.educore_year_of_study, [row.course for row in doc.courses], doc.student)
+	rules.check_timetable(_campus(doc), doc.academic_year, [row.course for row in doc.courses])
 	doc.educore_registration_status = rules.SUBMITTED
 	doc.educore_submitted_on = now_datetime()
 	doc.educore_late = 1 if rules.period_state(period) == "late" else 0

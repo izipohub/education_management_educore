@@ -108,3 +108,34 @@ class TestExamTimetable(IntegrationTestCase):
 		a, _b, _student = self.shared
 		frappe.set_user("lecturer.comp.whk@educore.localhost")
 		self.assertRaises(frappe.PermissionError, api.save_paper, {"session": SESSION, "student_group": a})
+
+	def test_a_published_paper_that_moves_is_told_and_late_moves_are_the_publishers(self):
+		a, _b, _student = self.shared
+		lecturer = "lecturer.comp.whk@educore.localhost"
+		officer = "examinations-officer.whk@educore.localhost"
+		frappe.db.set_single_value("Institution Settings", "exam_change_approval_days", 7)
+		paper = self._paper(a, invigilators=[lecturer]).insert(ignore_permissions=True)
+		frappe.db.set_value("Examination Session", SESSION, "status", et.PUBLISHED)
+		before = frappe.db.count("EduCore Notification", {"user": lecturer, "subject": ("like", "Invigilation:%")})
+
+		# well before the paper the Examinations Officer moves it; the invigilator hears of it, the move is noted
+		frappe.set_user(officer)
+		api.save_paper({"name": paper.name, "exam_date": "2027-01-07", "start_time": "13:00", "end_time": "16:00"})
+		frappe.set_user("Administrator")
+		self.assertEqual(str(frappe.db.get_value("Examination Paper", paper.name, "exam_date")), "2027-01-07")
+		self.assertTrue(frappe.db.exists("Comment", {"reference_name": paper.name, "content": ("like", "%Moved after publishing%")}))
+		self.assertGreater(frappe.db.count("EduCore Notification", {"user": lecturer, "subject": ("like", "Invigilation:%")}), before)
+		# an invigilator taken off is told so
+		frappe.set_user(officer)
+		api.save_paper({"name": paper.name, "invigilators": []})
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": lecturer, "message": ("like", "%no longer invigilate%")}))
+
+		# inside the last days only the publisher moves it
+		frappe.db.set_single_value("Institution Settings", "exam_change_approval_days", 30)
+		frappe.set_user(officer)
+		self.assertRaises(frappe.PermissionError, api.save_paper, {"name": paper.name, "start_time": "14:00", "end_time": "17:00"})
+		frappe.set_user("registrar@educore.localhost")
+		api.save_paper({"name": paper.name, "start_time": "14:00", "end_time": "17:00"})
+		frappe.set_user("Administrator")
+		self.assertEqual(str(frappe.db.get_value("Examination Paper", paper.name, "start_time"))[:5], "14:00")

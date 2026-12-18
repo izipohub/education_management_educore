@@ -46,6 +46,10 @@ export interface RegistrationState {
   fees?: { year: number; outstanding: number; deposit_required: number; paid_in_advance: number; sponsored: number };
   /** what stops registering, in plain words; empty: nothing */
   blockers?: string[];
+  /** the saved courses that meet at the same time on the student's campus */
+  clashes?: string[];
+  /** the university refuses courses that clash */
+  clashes_refused?: boolean;
   registration?: MyRegistration | null;
 }
 

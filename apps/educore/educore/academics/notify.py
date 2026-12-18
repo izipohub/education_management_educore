@@ -13,7 +13,7 @@ from frappe.utils import escape_html, formatdate
 from educore.admissions.notify import _deliver, university
 
 #: events a student may choose not to get by email (the rest are decisions about them: always emailed)
-OPTIONAL = ("service_request_message", "exam_timetable_published")
+OPTIONAL = ("service_request_message", "exam_timetable_published", "class_moved")
 
 #: event: (subject, paragraphs, page in the app, office signing); {placeholders} are filled from the caller
 TEMPLATES = {
@@ -198,6 +198,22 @@ TEMPLATES = {
 		],
 		"my-studies",
 		"Examinations Office",
+	),
+	"exam_paper_moved": (
+		"Examination moved: {code}",
+		[
+			"Dear {first_name},",
+			"Your {code} paper in {session} has moved. It was {was}; it is now {now}.",
+			"Your rooms and times are on My studies.",
+		],
+		"my-studies",
+		"Examinations Office",
+	),
+	"class_moved": (
+		"Timetable change: {code}",
+		["Dear {first_name},", "{change}", "Your week is on My studies."],
+		"my-studies/timetable",
+		"Timetable Office",
 	),
 	"fee_waiver_approved": (
 		"Fee waiver approved",

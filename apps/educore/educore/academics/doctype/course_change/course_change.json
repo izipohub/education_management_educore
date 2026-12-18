@@ -1,6 +1,6 @@
 {
  "creation": "2026-11-25 10:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -113,6 +113,13 @@
    "label": "Reason"
   },
   {
+   "fieldname": "timetable_clashes",
+   "fieldtype": "Small Text",
+   "label": "Timetable clashes",
+   "read_only": 1,
+   "description": "The courses after the change that meet at the same time, when the student asked"
+  },
+  {
    "fieldname": "review_note",
    "fieldtype": "Small Text",
    "label": "Faculty Note"
@@ -167,6 +174,7 @@
   "section_courses",
   "items",
   "reason",
+  "timetable_clashes",
   "review_note"
  ]
 }

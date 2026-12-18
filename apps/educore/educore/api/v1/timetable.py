@@ -116,10 +116,13 @@ def save_slot(slot: dict | str) -> dict:
 	campus = frappe.db.get_value("Student Group", data.get("student_group"), "campus")
 	_in_scope(campus)
 	doc = frappe.get_doc("Timetable Slot", data["name"]) if data.get("name") else frappe.new_doc("Timetable Slot")
+	before = timetable.snapshot(doc)
 	for field in ("student_group", "semester", "day", "start_time", "end_time", "room", "kind"):
 		if field in data:
 			doc.set(field, data[field])
 	doc.save(ignore_permissions=True)
+	# once the semester has started, the class's students and lecturers hear of it
+	timetable.tell_moved(before, timetable.snapshot(doc), doc)
 	return {"page": page(doc.campus, doc.academic_year, doc.semester), "warnings": timetable.warnings(doc)}
 
 
@@ -128,7 +131,9 @@ def delete_slot(name: str) -> dict:
 	_require(EDIT_ROLES)
 	doc = frappe.get_doc("Timetable Slot", name)
 	_in_scope(doc.campus)
+	before = timetable.snapshot(doc)
 	frappe.delete_doc("Timetable Slot", name, ignore_permissions=True)
+	timetable.tell_moved(before, None)
 	return page(doc.campus, doc.academic_year, doc.semester)
 
 

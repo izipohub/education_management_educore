@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -352,6 +352,39 @@
    "fieldtype": "Currency",
    "label": "Fines the library system reports place a hold from (0: any fine)",
    "default": "0"
+  },
+  {
+   "fieldname": "timetable_section",
+   "fieldtype": "Section Break",
+   "label": "Timetables"
+  },
+  {
+   "fieldname": "registration_clash_rule",
+   "fieldtype": "Select",
+   "label": "When a student's courses meet at the same time",
+   "options": "Warn the student\nRefuse the courses\nDo not check",
+   "default": "Warn the student",
+   "description": "Checked against the timetable of the student's campus when they register or change courses"
+  },
+  {
+   "fieldname": "timetable_cohort_clashes",
+   "fieldtype": "Check",
+   "label": "Keep a programme's core modules of the same year apart",
+   "default": "1",
+   "description": "A class time is refused when it overlaps another required module of the same programme and year of study on the campus, before anyone has registered"
+  },
+  {
+   "fieldname": "timetable_tell_changes",
+   "fieldtype": "Check",
+   "label": "Tell students and lecturers when a class moves during the semester",
+   "default": "1"
+  },
+  {
+   "fieldname": "exam_change_approval_days",
+   "fieldtype": "Int",
+   "label": "Days before a published paper when only the publisher may move it",
+   "default": "7",
+   "description": "Inside this many days, the person who publishes the examination timetable makes the change (0: the Examinations Officer always may)"
   }
  ],
  "track_changes": 1,
@@ -450,6 +483,11 @@
   "library_section",
   "library_holds_on",
   "library_hold_blocks_cancellation",
-  "library_fine_hold_from"
+  "library_fine_hold_from",
+  "timetable_section",
+  "registration_clash_rule",
+  "timetable_cohort_clashes",
+  "timetable_tell_changes",
+  "exam_change_approval_days"
  ]
 }

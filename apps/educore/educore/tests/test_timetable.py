@@ -135,3 +135,96 @@ class TestTimetable(IntegrationTestCase):
 					self.assertEqual(timetable.current_semester(), (upcoming.academic_year, upcoming.term_name))
 		finally:
 			frappe.db.rollback(save_point="between_semesters")
+
+	# --- clashes between courses, the cohort's core modules, moves during the semester ----------------------
+
+	def _apart(self, count: int = 2, pairs=None) -> list[str]:
+		"""Classes on the campus with no student or lecturer in common, each with a different course"""
+		chosen: list[str] = []
+		for group in pairs or self._other_groups():
+			course = frappe.db.get_value("Student Group", group, "course")
+			if any(frappe.db.get_value("Student Group", g, "course") == course for g in chosen):
+				continue
+			if any(timetable.students(g) & timetable.students(group) or set(timetable.lecturers(g)) & set(timetable.lecturers(group)) for g in chosen):
+				continue
+			chosen.append(group)
+			if len(chosen) == count:
+				return chosen
+		return chosen
+
+	def _saturday_rooms(self) -> list[str]:
+		busy = set(frappe.get_all("Timetable Slot", filters={"campus": "Windhoek Campus", "day": "Saturday"}, pluck="room"))
+		return [r for r in frappe.get_all("Room", filters={"campus": "Windhoek Campus", "educore_disabled": 0}, pluck="name") if r not in busy]
+
+	def test_chosen_courses_that_meet_at_once_are_shown_or_refused(self):
+		from educore.registration import rules
+
+		frappe.db.set_single_value("Institution Settings", "timetable_cohort_clashes", 0)
+		groups, rooms = self._apart(), self._saturday_rooms()
+		if len(groups) < 2 or len(rooms) < 2:
+			self.skipTest("no two classes apart, or no free rooms")
+		for group, room in zip(groups, rooms):
+			_slot(student_group=group, semester=self.slot.semester, day="Saturday", start_time="13:00", end_time="14:00", room=room).insert()
+		courses = [frappe.db.get_value("Student Group", g, "course") for g in groups]
+		found = timetable.between_courses(courses, "Windhoek Campus", "2026")
+		self.assertTrue(any("Saturday, 13:00–14:00" in f for f in found), found)
+
+		frappe.db.set_single_value("Institution Settings", "registration_clash_rule", rules.CLASH_WARN)
+		self.assertEqual(rules.check_timetable("Windhoek Campus", "2026", courses), found)
+		frappe.db.set_single_value("Institution Settings", "registration_clash_rule", rules.CLASH_REFUSE)
+		self.assertRaises(frappe.ValidationError, rules.check_timetable, "Windhoek Campus", "2026", courses)
+		frappe.db.set_single_value("Institution Settings", "registration_clash_rule", rules.CLASH_IGNORE)
+		self.assertEqual(rules.check_timetable("Windhoek Campus", "2026", courses), [])
+		self.assertEqual(timetable.between_courses(courses[:1], "Windhoek Campus", "2026"), [])
+
+	def test_a_cohorts_core_modules_are_kept_apart_before_anyone_registers(self):
+		rows = frappe.db.sql(
+			"""select a.course, b.course from `tabProgram Course` a
+			join `tabProgram Course` b on b.parent = a.parent and b.parenttype = 'Program' and b.course > a.course
+				and b.required = 1 and ifnull(b.educore_year, 1) = ifnull(a.educore_year, 1)
+			where a.parenttype = 'Program' and a.required = 1"""
+		)
+		rooms = self._saturday_rooms()
+		pair = None
+		for first, second in rows:
+			groups = [
+				frappe.db.get_value("Student Group", {"course": c, "campus": "Windhoek Campus", "academic_year": "2026", "group_based_on": "Course"})
+				for c in (first, second)
+			]
+			if all(groups) and len(self._apart(2, groups)) == 2:
+				pair = groups
+				break
+		if not pair or len(rooms) < 2:
+			self.skipTest("no two core modules of a year with classes apart")
+		frappe.db.set_single_value("Institution Settings", "timetable_cohort_clashes", 1)
+		_slot(student_group=pair[0], semester=self.slot.semester, day="Saturday", start_time="15:00", end_time="16:00", room=rooms[0]).insert()
+		second = _slot(student_group=pair[1], semester=self.slot.semester, day="Saturday", start_time="15:00", end_time="16:00", room=rooms[1])
+		with self.assertRaises(frappe.ValidationError) as caught:
+			second.insert()
+		self.assertIn("core modules", str(caught.exception))
+		frappe.db.set_single_value("Institution Settings", "timetable_cohort_clashes", 0)
+		second.insert()
+
+	def test_a_class_that_moves_during_the_semester_is_told(self):
+		from unittest.mock import patch
+
+		s = self.slot
+		rooms = self._saturday_rooms()
+		if not rooms:
+			self.skipTest("no free room on Saturday")
+		before = timetable.snapshot(frappe.get_doc("Timetable Slot", s.name))
+		self.assertIsNone(timetable.change_note(before, dict(before)))
+		frappe.db.set_single_value("Institution Settings", "timetable_tell_changes", 1)
+		frappe.set_user(OFFICER_WHK)
+		with patch("educore.academics.timetable.semester_running", return_value=True):
+			api.save_slot({"name": s.name, "day": "Saturday", "start_time": "17:00", "end_time": "18:00", "room": rooms[0]})
+		frappe.set_user("Administrator")
+		self.assertTrue(
+			frappe.db.exists("Comment", {"reference_doctype": "Student Group", "reference_name": s.student_group, "content": ("like", "%moves to Saturday%")})
+		)
+		# outside the semester, or with the setting off, nothing is said
+		frappe.set_user(OFFICER_WHK)
+		with patch("educore.academics.timetable.semester_running", return_value=False):
+			api.save_slot({"name": s.name, "start_time": "18:00", "end_time": "19:00"})
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.exists("Comment", {"reference_name": s.student_group, "content": ("like", "%18:00–19:00%")}))

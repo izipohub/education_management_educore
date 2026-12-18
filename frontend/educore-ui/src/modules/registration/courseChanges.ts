@@ -16,6 +16,8 @@ export interface CourseChange {
   reviewed_on: string | null;
   reason: string | null;
   review_note: string | null;
+  /** the courses after the change that meet at the same time, when the student asked */
+  timetable_clashes?: string[];
   items: { action: "Add" | "Drop"; course: string; course_name: string; credits: number }[];
 }
 
@@ -51,6 +53,7 @@ export interface ChangeQueue {
 
 export const myChanges = () => get<MyChanges>(`${API}.mine`);
 export const requestChange = (add: string[], drop: string[], reason: string) => post<MyChanges>(`${API}.request`, { add, drop, reason });
+export const changeClashes = (add: string[], drop: string[]) => get<{ clashes: string[]; refused: boolean }>(`${API}.clashes`, { add: JSON.stringify(add), drop: JSON.stringify(drop) });
 export const changeQueue = (status: ChangeStatus) => get<ChangeQueue>(`${API}.queue`, { status });
 export const approveChange = (name: string) => post<ChangeQueue>(`${API}.approve`, { name });
 export const declineChange = (name: string, note: string) => post<ChangeQueue>(`${API}.decline`, { name, note });

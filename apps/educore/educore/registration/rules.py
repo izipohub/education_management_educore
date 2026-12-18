@@ -396,3 +396,35 @@ def check_courses(program: str, year: int, chosen: list[str], student: str | Non
 		frappe.throw(_("{0} credits chosen; at most {1} a year").format(total, limit))
 	if not chosen:
 		frappe.throw(_("Choose the year's courses"))
+
+
+#: Institution Settings registration_clash_rule: what a timetable clash among the chosen courses does
+CLASH_WARN, CLASH_REFUSE, CLASH_IGNORE = "Warn the student", "Refuse the courses", "Do not check"
+
+
+def clash_rule() -> str:
+	from educore.institution import rules as institution
+
+	rule = institution.text("registration_clash_rule")
+	return rule if rule in (CLASH_WARN, CLASH_REFUSE, CLASH_IGNORE) else CLASH_WARN
+
+
+def timetable_clashes(campus: str | None, academic_year: str | None, courses: list[str]) -> list[str]:
+	"""The chosen courses that meet at the same time on the student's campus (educore.academics.timetable), unless
+	the university does not check"""
+	from educore.academics import timetable
+
+	if clash_rule() == CLASH_IGNORE:
+		return []
+	return timetable.between_courses(courses, campus, academic_year)
+
+
+def check_timetable(campus: str | None, academic_year: str | None, courses: list[str]) -> list[str]:
+	"""Refused when the university refuses clashes; else the clashes to show the student (empty: none)"""
+	found = timetable_clashes(campus, academic_year, courses)
+	if found and clash_rule() == CLASH_REFUSE:
+		frappe.throw(
+			_("These courses meet at the same time:") + "<br>" + "<br>".join(f"• {c}" for c in found),
+			title=_("Timetable clash"),
+		)
+	return found

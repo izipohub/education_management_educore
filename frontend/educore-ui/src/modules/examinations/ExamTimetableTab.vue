@@ -74,6 +74,8 @@ async function act(work: () => Promise<ExamTimetablePage>, done: string): Promis
 
 const sessionOptions = computed(() => (page.value?.sessions ?? []).map((s) => ({ value: s.name, label: s.name })));
 const current = computed(() => page.value?.session ?? null);
+// the Examinations Officer moves papers; once the session is published the person who publishes it may too
+const canMove = computed(() => Boolean(page.value?.can_edit || (page.value?.can_move && current.value?.status === "Published")));
 
 // the papers by day
 const days = computed(() => {
@@ -190,7 +192,7 @@ const publish = () => act(() => publishSession(current.value!.name, campus.value
           </thead>
           <tbody v-for="d in days" :key="d.date">
             <tr class="day-row"><th colspan="5">{{ weekday(d.date) }} {{ formatDate(d.date) }}</th></tr>
-            <tr v-for="p in d.papers" :key="p.name" :class="{ clickable: page.can_edit }" @click="page.can_edit && edit(p)">
+            <tr v-for="p in d.papers" :key="p.name" :class="{ clickable: canMove }" @click="canMove && edit(p)">
               <td class="ec-nowrap">{{ p.start_time }}–{{ p.end_time }}</td>
               <td>
                 {{ p.course_name }}
@@ -228,7 +230,7 @@ const publish = () => act(() => publishSession(current.value!.name, campus.value
       </EcField>
     </div>
     <template #footer>
-      <EcButton v-if="editing?.name" label="Remove" variant="ghost" :loading="busy" class="left" @click="removePaper" />
+      <EcButton v-if="editing?.name && current?.status !== 'Published'" label="Remove" variant="ghost" :loading="busy" class="left" @click="removePaper" />
       <EcButton label="Cancel" variant="ghost" @click="editing = null" />
       <EcButton label="Save" variant="primary" :loading="busy" :disabled="!paperReady" @click="keepPaper" />
     </template>

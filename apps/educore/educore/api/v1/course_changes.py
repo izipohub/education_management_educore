@@ -47,6 +47,7 @@ def _serialise(doc) -> dict:
 		"reviewed_on": str(doc.reviewed_on) if doc.reviewed_on else None,
 		"reason": doc.reason,
 		"review_note": doc.review_note,
+		"timetable_clashes": [c for c in (doc.get("timetable_clashes") or "").split("\n") if c],
 		"items": [
 			{"action": i.action, "course": i.course, "course_name": i.course_name, "credits": rules.credits(i.course, doc.student, doc.program)} for i in doc.items
 		],
@@ -58,8 +59,9 @@ def _after(registration, adds: list[str], drops: list[str]) -> list[str]:
 	return [c for c in current if c not in drops] + [c for c in adds if c not in current]
 
 
-def _check(registration, adds: list[str], drops: list[str]):
-	"""The courses after the change, under the registration rules"""
+def _check(registration, adds: list[str], drops: list[str]) -> list[str]:
+	"""The courses after the change, under the registration rules; the timetable clashes among them, which refuse
+	the change when the university refuses clashes (educore.registration.rules.check_timetable)"""
 	current = {row.course for row in registration.courses}
 	if not adds and not drops:
 		frappe.throw(_("Choose a course to add or drop"))
@@ -74,6 +76,13 @@ def _check(registration, adds: list[str], drops: list[str]):
 	if not after:
 		frappe.throw(_("At least one course must stay registered; to stop studying, contact the Registry"))
 	rules.check_courses(registration.program, year, after, registration.student)
+	return rules.check_timetable(_campus(registration), registration.academic_year, after)
+
+
+def _campus(registration) -> str | None:
+	from educore.api.v1.registration import _campus as campus
+
+	return campus(registration)
 
 
 # --- the student ---------------------------------------------------------------------------------------
@@ -113,6 +122,24 @@ def mine() -> dict:
 	return out
 
 
+@frappe.whitelist(methods=["GET"])
+def clashes(add: list | str | None = None, drop: list | str | None = None) -> dict:
+	"""Before the student asks: the courses after the change that would meet at the same time on their campus, and
+	whether the university refuses that"""
+	student = _student()
+	adds = frappe.parse_json(add) if isinstance(add, str) else (add or [])
+	drops = frappe.parse_json(drop) if isinstance(drop, str) else (drop or [])
+	period = rules.current_period()
+	registration = _approved_registration(student, period.academic_year) if period else None
+	if not registration:
+		return {"clashes": [], "refused": False}
+	after = _after(registration, adds, drops)
+	return {
+		"clashes": rules.timetable_clashes(_campus(registration), registration.academic_year, after),
+		"refused": rules.clash_rule() == rules.CLASH_REFUSE,
+	}
+
+
 @frappe.whitelist(methods=["POST"])
 def request(add: list | str | None = None, drop: list | str | None = None, reason: str | None = None) -> dict:
 	"""Ask the faculty to add or drop courses"""
@@ -127,7 +154,7 @@ def request(add: list | str | None = None, drop: list | str | None = None, reaso
 		frappe.throw(_("Course changes are for students whose registration is approved"))
 	if frappe.db.exists("Course Change", {"student": student, "academic_year": period.academic_year, "status": SUBMITTED}):
 		frappe.throw(_("Your earlier request is still with the faculty"))
-	_check(registration, adds, drops)
+	clashes = _check(registration, adds, drops)
 	names = {c["course"]: c["course_name"] for c in rules.curriculum(registration.program, student)}
 	doc = frappe.get_doc(
 		{
@@ -140,6 +167,7 @@ def request(add: list | str | None = None, drop: list | str | None = None, reaso
 			"status": SUBMITTED,
 			"submitted_on": now_datetime(),
 			"reason": (reason or "").strip() or None,
+			"timetable_clashes": "\n".join(clashes) or None,
 			"items": [{"action": ADD, "course": c, "course_name": names.get(c, c)} for c in adds]
 			+ [{"action": DROP, "course": c, "course_name": names.get(c, c)} for c in drops],
 		}

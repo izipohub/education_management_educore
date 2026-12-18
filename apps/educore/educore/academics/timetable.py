@@ -6,13 +6,19 @@ full-year course has times in both semesters. Rooms are Education's Room, with E
 (lecture room, laboratory, computer laboratory, hall), kept by the Timetable Officer and the Facilities Manager.
 
 A time is refused when it puts anyone in two places at once in that semester: the room booked by another class, a
-lecturer of the class teaching another class, or a student registered for both classes. A room with fewer seats than
-the class has students is a warning, not a refusal (a class may meet in parts).
+lecturer of the class teaching another class, a student registered for both classes, or (Institution Settings) two
+required modules of the same programme and year of study on the campus, so a new year's timetable keeps a cohort's core
+modules apart before anyone has registered. A room with fewer seats than the class has students is a warning, not a
+refusal (a class may meet in parts).
+
+A student registering or changing courses is shown the chosen courses that meet at the same time on their campus
+(between_courses); the university decides whether that warns or refuses (educore.registration.rules). Once the semester
+has started, a class that moves, is added or is taken off the timetable is told to its students and lecturers.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_time
+from frappe.utils import cint, get_time, nowdate
 
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 SEMESTERS = ("Semester 1", "Semester 2")
@@ -29,7 +35,7 @@ def _t(value) -> str:
 def _overlapping(doc) -> list:
 	"""Other slots on the same day and semester of the year whose hours overlap this one's"""
 	return frappe.db.sql(
-		"""select ts.name, ts.student_group, ts.room, ts.start_time, ts.end_time
+		"""select ts.name, ts.student_group, ts.course, ts.campus, ts.room, ts.start_time, ts.end_time
 		from `tabTimetable Slot` ts
 		where ts.academic_year = %(year)s and ts.semester = %(semester)s and ts.day = %(day)s and ts.name != %(name)s
 		and ts.start_time < %(end)s and ts.end_time > %(start)s""",
@@ -57,14 +63,39 @@ def room_name(room: str | None) -> str:
 	return (frappe.db.get_value("Room", room, "room_name") if room else None) or room or ""
 
 
+def code(course: str | None) -> str:
+	return (frappe.get_cached_value("Course", course, "educore_course_code") if course else None) or course or ""
+
+
+def cohort_courses(course: str) -> dict[str, str]:
+	"""The other required modules taken in the same year of study as this one, where it is required too: course:
+	the programme they share (the programmes' current curricula)"""
+	rows = frappe.db.sql(
+		"""select b.course, a.parent as program
+		from `tabProgram Course` a
+		join `tabProgram Course` b on b.parent = a.parent and b.parenttype = 'Program' and b.course != a.course
+			and b.required = 1 and ifnull(b.educore_year, 1) = ifnull(a.educore_year, 1)
+		where a.parenttype = 'Program' and a.course = %s and a.required = 1""",
+		course,
+		as_dict=True,
+	)
+	out: dict[str, str] = {}
+	for r in rows:
+		out.setdefault(r.course, r.program)
+	return out
+
+
 def clashes(doc) -> list[str]:
 	"""Who would be in two places at once, in plain words (empty: none)"""
+	from educore.institution import rules as institution
+
 	found = []
 	others = _overlapping(doc)
 	if not others:
 		return found
 	mine_lecturers = set(lecturers(doc.student_group))
 	mine_students = students(doc.student_group)
+	cohort = cohort_courses(doc.course) if doc.course and institution.on("timetable_cohort_clashes") else {}
 	for other in others:
 		hours = f"{_t(other.start_time)}–{_t(other.end_time)}"
 		if other.room == doc.room:
@@ -83,6 +114,46 @@ def clashes(doc) -> list[str]:
 				if len(shared) > 1
 				else _("A student is also in {0} on {1}, {2}").format(other.student_group, doc.day, hours)
 			)
+		if other.campus == doc.campus and other.course in cohort:
+			found.append(
+				_("{0} meets on {1}, {2}, and both are core modules of the same year of {3}").format(
+					code(other.course), doc.day, hours, cohort[other.course]
+				)
+			)
+	return list(dict.fromkeys(found))
+
+
+def between_courses(courses: list[str], campus: str | None, academic_year: str | None) -> list[str]:
+	"""The chosen courses that meet at the same time on the campus in the year, in plain words (empty: none, or no
+	timetable yet)"""
+	if not courses or not campus or not academic_year:
+		return []
+	groups = {
+		g.name: g.course
+		for g in frappe.get_all(
+			"Student Group",
+			filters={"group_based_on": "Course", "course": ("in", courses), "campus": campus, "academic_year": academic_year, "disabled": 0},
+			fields=["name", "course"],
+		)
+	}
+	if len(set(groups.values())) < 2:
+		return []
+	rows = frappe.get_all(
+		"Timetable Slot",
+		filters={"student_group": ("in", list(groups))},
+		fields=["student_group", "semester", "day", "start_time", "end_time"],
+		limit=0,
+	)
+	found = []
+	for i, a in enumerate(rows):
+		for b in rows[i + 1 :]:
+			if groups[a.student_group] == groups[b.student_group] or a.semester != b.semester or a.day != b.day:
+				continue
+			if get_time(a.start_time) < get_time(b.end_time) and get_time(b.start_time) < get_time(a.end_time):
+				first, second = sorted((code(groups[a.student_group]), code(groups[b.student_group])))
+				start = max(get_time(a.start_time), get_time(b.start_time)).strftime("%H:%M")
+				end = min(get_time(a.end_time), get_time(b.end_time)).strftime("%H:%M")
+				found.append(_("{0} and {1} both meet on {2}, {3}–{4} ({5})").format(first, second, a.day, start, end, a.semester))
 	return list(dict.fromkeys(found))
 
 
@@ -180,3 +251,76 @@ def week_of_groups(groups: list[str], academic_year: str | None, semester: str) 
 	if not groups:
 		return []
 	return slots({"student_group": ("in", groups), "semester": semester, **({"academic_year": academic_year} if academic_year else {})})
+
+
+# --- moves during the semester ----------------------------------------------------------------------------
+
+
+def semester_running(academic_year: str | None, semester: str | None) -> bool:
+	"""Today is inside the semester (its Academic Term)"""
+	today = nowdate()
+	return bool(
+		academic_year
+		and frappe.db.exists(
+			"Academic Term",
+			{"academic_year": academic_year, "term_name": semester, "term_start_date": ("<=", today), "term_end_date": (">=", today)},
+		)
+	)
+
+
+def snapshot(doc) -> dict | None:
+	"""What students and lecturers rely on about a weekly time, as it stands (None: not saved yet)"""
+	if not doc or doc.is_new():
+		return None
+	source = doc
+	return {
+		"student_group": source.student_group,
+		"course": source.course,
+		"academic_year": source.academic_year,
+		"semester": source.semester,
+		"day": source.day,
+		"start_time": _t(source.start_time),
+		"end_time": _t(source.end_time),
+		"room": source.room,
+		"kind": source.kind,
+	}
+
+
+def _when(s: dict) -> str:
+	return _("{0} {1}–{2} in {3}").format(s["day"], _t(s["start_time"]), _t(s["end_time"]), room_name(s["room"]))
+
+
+def change_note(before: dict | None, after: dict | None) -> str | None:
+	"""The change in one sentence (None: nothing students or lecturers rely on changed)"""
+	slot = after or before
+	if not slot:
+		return None
+	what = f"{code(slot['course'])} {(slot.get('kind') or _('class')).lower()}"
+	if before and after:
+		keys = ("semester", "day", "start_time", "end_time", "room")
+		if all(str(before[k]) == str(after[k]) for k in keys):
+			return None
+		return _("The {0} on {1} moves to {2}.").format(what, _when(before), _when(after))
+	if after:
+		return _("A new {0} is added on {1}.").format(what, _when(after))
+	return _("The {0} on {1} no longer takes place.").format(what, _when(before))
+
+
+def tell_moved(before: dict | None, after: dict | None, record=None):
+	"""Once the semester has started: the class's students and lecturers hear that a weekly time moved, was added or
+	was taken off (Institution Settings timetable_tell_changes); the change is noted on the class"""
+	from educore import notifications
+	from educore.academics import notify
+	from educore.institution import rules as institution
+
+	slot = after or before
+	note = change_note(before, after)
+	if not note or not institution.on("timetable_tell_changes") or not semester_running(slot["academic_year"], slot["semester"]):
+		return
+	group = frappe.get_doc("Student Group", slot["student_group"])
+	group.add_comment("Info", note)
+	for student in sorted(students(slot["student_group"])):
+		notify.send(student, "class_moved", record or group, code=code(slot["course"]), change=note)
+	notifications.to_lecturers(
+		slot["student_group"], _("Timetable change: {0}").format(code(slot["course"])), [note], record or group, page="attendance"
+	)

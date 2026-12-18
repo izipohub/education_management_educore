@@ -119,6 +119,8 @@ def page(academic_year: str | None = None, session: str | None = None, campus: s
 		"kinds": (et.MAIN, et.SECOND),
 		"can_edit": _has(EDIT_ROLES),
 		"can_publish": approvals.can("exam_timetable"),
+		# the publisher moves a published paper too (inside the last days before it, only they may)
+		"can_move": _has(EDIT_ROLES) or approvals.can("exam_timetable"),
 	}
 
 
@@ -137,13 +139,17 @@ def save_session(session: dict | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_paper(paper: dict | str) -> dict:
-	"""A class's paper, new or moved; refused on a clash"""
-	_require(EDIT_ROLES)
+	"""A class's paper, new or moved; refused on a clash. Once the session is published, a move is told to the
+	students and invigilators, and inside the days the university sets before the paper only the publisher moves it"""
 	data = frappe.parse_json(paper)
 	doc = frappe.get_doc("Examination Paper", data["name"]) if data.get("name") else frappe.new_doc("Examination Paper")
 	if doc.is_new():
 		doc.session, doc.student_group = data.get("session"), data.get("student_group")
+	published = frappe.db.get_value("Examination Session", doc.session, "status") == et.PUBLISHED
+	if not (_has(EDIT_ROLES) or (published and approvals.can("exam_timetable"))):
+		_require(EDIT_ROLES)
 	_in_scope(frappe.db.get_value("Student Group", doc.student_group, "campus"))
+	before = et.paper_snapshot(doc)
 	for field in ("exam_date", "start_time", "end_time"):
 		if field in data:
 			doc.set(field, data[field])
@@ -151,7 +157,9 @@ def save_paper(paper: dict | str) -> dict:
 		doc.set("rooms", [{"room": r} for r in data["rooms"] or []])
 	if "invigilators" in data:
 		doc.set("invigilators", [{"user": u, "full_name": frappe.utils.get_fullname(u)} for u in data["invigilators"] or []])
+	et.check_late_change(before, doc)
 	doc.save(ignore_permissions=True)
+	et.tell_moved(before, doc)
 	return page(None, doc.session, doc.campus)
 
 
