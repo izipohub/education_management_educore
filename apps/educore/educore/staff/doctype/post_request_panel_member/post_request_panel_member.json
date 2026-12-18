@@ -1,0 +1,48 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Post Request Panel Member",
+ "istable": 1,
+ "editable_grid": 1,
+ "description": "A member of the panel that scores the shortlisted applicants for a requested post",
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Member",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "full_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "chair",
+   "fieldtype": "Check",
+   "label": "Chairs the panel",
+   "in_list_view": 1
+  }
+ ],
+ "field_order": [
+  "user",
+  "full_name",
+  "chair"
+ ],
+ "permissions": []
+}

@@ -18,6 +18,8 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  giveSponsorLogin,
+  takeSponsorLogin,
   type CoverType,
   type Sponsor,
   type SponsorDetails,
@@ -82,6 +84,21 @@ const outstanding = computed(() => {
   const waiting = sponsor.value?.totals.waiting ?? 0;
   return waiting ? [`${waiting} ${waiting === 1 ? "student" : "students"} to be invoiced once the registration is approved`] : [];
 });
+
+async function login(give: boolean) {
+  const s = sponsor.value!;
+  busy.value = true;
+  try {
+    if (give) await giveSponsorLogin(s.name);
+    else await takeSponsorLogin(s.name);
+    toast.add({ severity: "success", summary: give ? `Login given to ${s.email}` : "Login taken away", detail: give ? "They get an email to set their password." : undefined, life: 4000 });
+    await load();
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not changed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    busy.value = false;
+  }
+}
 
 async function act(run: () => Promise<Sponsor>, done: string) {
   busy.value = true;
@@ -231,6 +248,8 @@ async function withdraw() {
               <td>
                 {{ s.cover }}
                 <div v-if="s.sponsor_reference" class="ec-muted ec-nowrap">{{ s.sponsor_reference }}</div>
+                <div v-if="s.sponsor_confirmed_on" class="ec-muted ec-nowrap">Confirmed by the sponsor {{ formatDate(s.sponsor_confirmed_on) }}</div>
+                <div v-if="s.end_requested_on && s.status !== 'Withdrawn'" class="ask-end">The sponsor asks to end this: {{ s.end_reason }}</div>
               </td>
               <td class="num ec-nowrap">{{ s.amount ? formatMoney(s.amount) : "" }}</td>
               <td class="num ec-nowrap">{{ s.status === "Invoiced" ? formatMoney(s.owing) : "" }}</td>
@@ -292,6 +311,16 @@ async function withdraw() {
           <div v-if="sponsor.email"><dt>Email</dt><dd>{{ sponsor.email }}</dd></div>
           <div v-if="sponsor.phone"><dt>Telephone</dt><dd>{{ sponsor.phone }}</dd></div>
           <div v-if="sponsor.address"><dt>Postal address</dt><dd class="address">{{ sponsor.address }}</dd></div>
+          <div v-if="sponsor.logins_on">
+            <dt>Sponsor login</dt>
+            <dd>
+              {{ sponsor.portal_user ? `${sponsor.portal_user} signs in to see its students, invoices and statement` : "No login yet" }}
+              <span v-if="sponsor.can_give_login" class="login-act">
+                <EcButton v-if="!sponsor.portal_user && sponsor.email && !sponsor.disabled" label="Give a login" variant="ghost" size="sm" :loading="busy" @click="login(true)" />
+                <EcButton v-if="sponsor.portal_user" label="Take the login away" variant="quiet-danger" size="sm" :loading="busy" @click="login(false)" />
+              </span>
+            </dd>
+          </div>
         </dl>
         <template v-if="!editing" #footer>
           <EcButton label="Edit" variant="ghost" size="sm" @click="edit" />
@@ -402,5 +431,13 @@ async function withdraw() {
 
 .pdf:hover {
   border-color: color-mix(in srgb, var(--ec-accent) 40%, var(--ec-border));
+}
+.ask-end {
+  color: var(--ec-danger, #b42318);
+  font-size: 0.8125rem;
+}
+.login-act {
+  display: block;
+  margin-top: 0.25rem;
 }
 </style>

@@ -42,6 +42,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Curriculum", "Curriculum versions", "Approve a curriculum version for the Senate",
 		("Dean",),
 	),
+	"catalogue": (
+		"Curriculum", "New courses and programmes", "Approve a faculty's proposed course or programme for the catalogue",
+		("Dean",),
+	),
 	"curriculum_senate": (
 		"Curriculum", "Senate approval", "Record the Senate's approval of a curriculum version",
 		("Registrar",),
@@ -86,9 +90,37 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Student affairs", "Disciplinary appeals", "Record the appeal body's decision on an appeal",
 		("Registrar",),
 	),
+	"academic_misconduct": (
+		"Examinations", "Academic misconduct", "Decide a case of suspected cheating or plagiarism in the faculty, and its academic sanction",
+		("Dean",),
+	),
+	"post_request": (
+		"Human resources", "Post requests (Dean)", "Support or decline a head of department's request for a new post in the faculty",
+		("Dean",),
+	),
+	"post_request_hr": (
+		"Human resources", "Post requests (HR)", "Approve or decline a new post the Dean supports, and open its vacancy",
+		("HR Manager",),
+	),
 	"fee_waiver": (
 		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",
 		("Bursar",),
+	),
+	"bursary_award": (
+		"Finance", "Bursary awards", "Award a bursary to a student Financial Aid recommends, or decline it",
+		("Bursar",),
+	),
+	"staff_claim": (
+		"Finance", "Staff claims", "Approve a verified claim for part-time teaching, marking, invigilation or external examining",
+		("Bursar", "Finance Officer"),
+	),
+	"cash_up": (
+		"Finance", "Cash-ups", "Sign off a cashier's daily cash-up and its difference, or return it",
+		("Finance Officer",),
+	),
+	"fee_correction": (
+		"Finance", "Fee corrections", "Approve reversing a payment, an adjustment to a student's fees or a payment arrangement the fees office asks for",
+		("Finance Officer",),
 	),
 	"payroll": (
 		"Finance", "Payroll", "Approve a month's payroll before payslips are released and staff are paid",
@@ -100,6 +132,18 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 	),
 	"asset_disposal": (
 		"Finance", "Asset disposals", "Approve writing off, selling or donating an asset",
+		("Bursar",),
+	),
+	"access_academic": (
+		"Staff access", "Academic positions", "Confirm giving or removing an academic, teaching or student-services position",
+		("Registrar",),
+	),
+	"access_other": (
+		"Staff access", "Executive, HR, operations and ICT positions", "Confirm giving or removing any other staff position",
+		("Executive Management",),
+	),
+	"access_finance": (
+		"Finance", "Finance positions", "Confirm giving or removing a finance position",
 		("Bursar",),
 	),
 	"facility_booking": (
@@ -186,6 +230,11 @@ def users_holding(key: str) -> list[str]:
 		return []
 	users = frappe.get_all("Has Role", filters={"role": ("in", roles), "parenttype": "User"}, pluck="parent", distinct=True)
 	return [u for u in users if u not in ("Administrator", "Guest") and frappe.db.get_value("User", u, "enabled")]
+
+
+def unheld() -> list[str]:
+	"""Approvals no enabled login holds: only the built-in Administrator could give them (a leaver held the last one)"""
+	return [key for key in APPROVALS if not users_holding(key)]
 
 
 def require(key: str, message: str | None = None):

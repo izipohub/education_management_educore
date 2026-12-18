@@ -22,6 +22,8 @@ import StudiesRequestCard from "./StudiesRequestCard.vue";
 import DisciplineCard from "./DisciplineCard.vue";
 import ServiceRequestsCard from "./ServiceRequestsCard.vue";
 import TranscriptCard from "./TranscriptCard.vue";
+import BursaryCard from "@/modules/bursaries/BursaryCard.vue";
+import ResidenceCard from "@/modules/residences/ResidenceCard.vue";
 import MyWeek from "@/modules/teaching/MyWeek.vue";
 import MyExams from "@/modules/examinations/MyExams.vue";
 import MyAssessments from "./MyAssessments.vue";
@@ -170,6 +172,8 @@ const feeStatus = computed(() => {
 
       <template v-else-if="view === 'requests'">
         <ServiceRequestsCard />
+        <ResidenceCard />
+        <BursaryCard />
         <TranscriptCard />
         <StudiesRequestCard />
       </template>

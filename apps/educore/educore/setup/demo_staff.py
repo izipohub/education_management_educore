@@ -24,6 +24,7 @@ DEPARTMENTS = {
 	"Registrar": "Registry", "Registry Officer": "Registry", "Admissions Officer": "Registry",
 	"Examinations Officer": "Examinations", "Timetable Officer": "Examinations",
 	"Quality Assurance Officer": "Academic Affairs", "Student Affairs Officer": "Academic Affairs", "Accommodation Officer": "Academic Affairs",
+	"Librarian": "Academic Affairs",
 	"Bursar": "Finance", "Finance Officer": "Finance", "Student Fees Officer": "Finance", "Cashier": "Finance",
 	"Financial Aid Officer": "Finance", "Internal Auditor": "Finance and Administration",
 	"HR Manager": "Human Resources", "HR Officer": "Human Resources", "Payroll Officer": "Human Resources",
@@ -39,6 +40,7 @@ REPORTS_TO = {
 	"Quality Assurance Officer": "pro-vice-chancellor", "Procurement Manager": "bursar",
 	"Registry Officer": "registrar", "Admissions Officer": "registrar", "Examinations Officer": "registrar",
 	"Timetable Officer": "registrar", "Student Affairs Officer": "registrar", "Accommodation Officer": "registrar",
+	"Librarian": "registrar",
 	"Finance Officer": "bursar", "Student Fees Officer": "bursar", "Cashier": "bursar", "Financial Aid Officer": "bursar",
 	"HR Officer": "hr-manager", "Payroll Officer": "hr-manager", "Procurement Officer": "procurement-manager",
 	"Stores Officer": "procurement-manager", "Head of Department": "dean", "Faculty Officer": "dean", "Lecturer": "head-of-department",
@@ -50,7 +52,7 @@ SALARIES = {
 	"ICT Administrator": 45_000, "Lecturer": 38_500, "Quality Assurance Officer": 36_000, "Facilities Manager": 34_000,
 	"Examinations Officer": 30_000, "Faculty Officer": 27_500, "Finance Officer": 30_000, "Payroll Officer": 29_000,
 	"HR Officer": 26_000, "Registry Officer": 24_000, "Admissions Officer": 24_000, "Timetable Officer": 24_000,
-	"Student Affairs Officer": 24_000, "Accommodation Officer": 22_000, "Student Fees Officer": 22_000,
+	"Student Affairs Officer": 24_000, "Accommodation Officer": 22_000, "Librarian": 26_000, "Student Fees Officer": 22_000,
 	"Financial Aid Officer": 22_000, "Procurement Officer": 23_000, "Stores Officer": 18_000, "Cashier": 15_500,
 }
 BANKS = ("Bank Windhoek", "First National Bank Namibia", "Standard Bank Namibia", "Nedbank Namibia")

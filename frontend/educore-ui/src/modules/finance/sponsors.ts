@@ -40,6 +40,11 @@ export interface SponsoredStudent {
   sponsor_reference: string | null;
   sponsor_invoice: string | null;
   can_withdraw: boolean;
+  /** the sponsor confirmed the student on its own page */
+  sponsor_confirmed_on: string | null;
+  /** the sponsor asked to end it: Financial Aid withdraws it */
+  end_requested_on: string | null;
+  end_reason: string | null;
 }
 
 export interface Sponsor extends SponsorDetails {
@@ -54,6 +59,11 @@ export interface Sponsor extends SponsorDetails {
   totals: { students: number; invoiced: number; owing_year: number; owing: number; waiting: number };
   types: string[];
   cover_types: CoverType[];
+  /** the sponsor's own login (educore.finance.sponsor_portal) */
+  portal_user: string | null;
+  /** the university gives sponsors logins (Institution Settings) */
+  logins_on: boolean;
+  can_give_login: boolean;
 }
 
 const API = "educore.api.v1.sponsors";
@@ -66,3 +76,5 @@ export const addSponsoredStudent = (args: { sponsor_id: string; student: string;
 export const withdrawSponsorship = (name: string) => post<Sponsor>(`${API}.withdraw`, { name });
 export const findSponsorStudents = (search: string) =>
   get<{ name: string; student_name: string; campus: string | null }[]>(`${API}.find_students`, { search });
+export const giveSponsorLogin = (name: string) => post<{ user: string; already: boolean }>(`${API}.give_login`, { name });
+export const takeSponsorLogin = (name: string) => post<{ user: null }>(`${API}.take_login`, { name });

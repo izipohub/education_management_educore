@@ -42,6 +42,7 @@ ROLES = {
 	# student services
 	"Student Affairs Officer": 1,
 	"Accommodation Officer": 1,
+	"Librarian": 1,
 	# finance
 	"Bursar": 1,
 	"Finance Officer": 1,
@@ -87,6 +88,7 @@ POSITIONS = {
 	"Student services": {
 		"Student Affairs Officer": (*STAFF, "Student Affairs Officer"),
 		"Accommodation Officer": (*STAFF, "Accommodation Officer"),
+		"Librarian": (*STAFF, "Librarian"),
 	},
 	"Finance": {
 		"Bursar": (*DESK, "Bursar", "Accounts Manager", "Prepared Report User"),

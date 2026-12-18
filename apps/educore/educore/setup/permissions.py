@@ -30,6 +30,8 @@ READ_ACCESS = (
 	("Program Enrollment", "Student Affairs Officer"),
 	("Program Enrollment", "Financial Aid Officer"),
 	("Program Enrollment", "Accommodation Officer"),
+	("Student", "Librarian"),
+	("Program Enrollment", "Librarian"),
 )
 
 #: (DocType, role): upstream grants write, a university does not. Education lets Instructor (every

@@ -26,8 +26,10 @@ RECORD_ROLES = (
 	"Examinations Officer",
 	"Student Affairs Officer",
 	"Financial Aid Officer",
-	# contact details and support needs of students in residence
+	# contact details and support needs of residence applicants and residents (only those: _residence_only)
 	"Accommodation Officer",
+	# who the student is and their holds, to place and lift the library's (educore.finance.library)
+	"Librarian",
 	)
 
 
@@ -71,6 +73,11 @@ def parts_seen(user: str | None = None) -> set[str]:
 	return {part for part, holders in PARTS.items() if roles & set(holders)}
 
 
+def _residence_only() -> bool:
+	"""The Accommodation Officer, and no other records role: reads only applicants and residents"""
+	return set(frappe.get_roles()) & set(RECORD_ROLES) == {"Accommodation Officer"}
+
+
 def _require_records_role():
 	if not set(frappe.get_roles()) & set(RECORD_ROLES):
 		frappe.throw(_("Student records are for the registry and faculty offices"), frappe.PermissionError)
@@ -105,6 +112,10 @@ def students(
 	"""The students this user may see, newest first, with their programme, year and what they owe"""
 	_require_records_role()
 	filters = {"enabled": 1 if status == "Active" else 0}
+	if _residence_only():
+		from educore.facilities.residences import students_in_residence_records
+
+		filters["name"] = ("in", students_in_residence_records() or [""])
 	if campus:
 		filters["campus"] = campus
 	if standing:
@@ -141,6 +152,11 @@ def student(name: str) -> dict:
 	_require_records_role()
 	doc = frappe.get_doc("Student", name)
 	doc.check_permission("read")  # campus and faculty scope
+	if _residence_only():
+		from educore.facilities.residences import students_in_residence_records
+
+		if name not in students_in_residence_records():
+			frappe.throw(_("The Accommodation Officer reads the records of residence applicants and residents"), frappe.PermissionError)
 
 	enrolments = []
 	for pe in frappe.get_all(
@@ -207,8 +223,9 @@ def student(name: str) -> dict:
 	minor = is_minor(doc.date_of_birth)
 	guardians = []
 	for row in doc.guardians:
-		g = frappe.db.get_value("Guardian", row.guardian, ["mobile_number", "email_address", "work_address"], as_dict=True) or {}
+		g = frappe.db.get_value("Guardian", row.guardian, ["mobile_number", "email_address", "work_address", "user"], as_dict=True) or {}
 		guardians.append({
+			"guardian": row.guardian, "has_login": bool(g.get("user")),
 			"name": row.guardian_name, "relation": row.relation, "phone": g.get("mobile_number"), "email": g.get("email_address"), "address": g.get("work_address"),
 			# whether the guardian may see the student's records: under 18, or the student shares them (educore.academics.student_access)
 			"sees_records": minor or bool(row.get("educore_shares_records")),
@@ -261,6 +278,8 @@ def student(name: str) -> dict:
 			"city": doc.city,
 		},
 		"particulars": particulars,
+		# the Registry corrects name, date of birth, gender and identity numbers with a document (educore.academics.particulars)
+		"corrections": _corrections(doc.name) if "particulars" in sees else None,
 		"guardians": guardians,
 		# Student Affairs sets the accommodations lecturers and invigilators provide (set_accommodations)
 		"may_set_accommodations": bool(set(frappe.get_roles()) & set(ACCOMMODATION_ROLES)),
@@ -280,7 +299,10 @@ def student(name: str) -> dict:
 		"hold_office": _hold_office(),
 		# what happened to their studies and when (educore.academics.history); disciplinary events only for those
 		# who see discipline
-		"history": [e for e in history.of_student(name) if e.get("about") != "discipline" or cases is not None],
+		"history": [
+			e for e in history.of_student(name)
+			if (e.get("about") != "discipline" or cases is not None) and (e.get("about") != "particulars" or "particulars" in sees)
+		],
 		"enrolments": enrolments,
 		"results": results,
 		"attendance": attendance,
@@ -443,7 +465,7 @@ def _hold_office() -> str | None:
 	from educore.finance import clearance
 
 	office = clearance.office_of()
-	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS) else None
+	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS, clearance.ACCOMMODATION, clearance.LIBRARY) else None
 
 
 def _may_hold(student: str) -> str:
@@ -451,7 +473,7 @@ def _may_hold(student: str) -> str:
 	frappe.get_doc("Student", student).check_permission("read")  # campus and faculty scope
 	office = _hold_office()
 	if not office:
-		frappe.throw(_("Holds on a student record are placed by the Registry and Student Affairs"), frappe.PermissionError)
+		frappe.throw(_("Holds on a student record are placed by the Registry, Student Affairs, Accommodation and the Library"), frappe.PermissionError)
 	return office
 
 
@@ -542,3 +564,53 @@ def set_accommodations(student_id: str, accommodations: str | None = None) -> di
 	frappe.db.set_value("Student", doc.name, "educore_accommodations", text)
 	doc.add_comment("Info", _("Approved accommodations changed by {0}").format(frappe.session.user))
 	return {"accommodations": text}
+
+
+# --- correcting particulars (the Registry) ----------------------------------------------------------------
+
+
+def _corrections(student: str) -> dict:
+	from educore.academics import particulars
+
+	return {
+		"can_correct": particulars.can_correct() and frappe.has_permission("Student", "write", student),
+		"current": particulars.current(student) if particulars.can_correct() else None,
+		"genders": frappe.get_all("Gender", pluck="name", order_by="name asc") if particulars.can_correct() else [],
+		"history": particulars.history(student),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def correct_particulars(student_id: str, changes: str | dict, reason: str) -> dict:
+	"""The Registry corrects name, date of birth, gender or identity number, with the document attached (form field "file")"""
+	from educore.academics import particulars
+
+	changes = frappe.parse_json(changes) if isinstance(changes, str) else changes
+	upload = frappe.request.files.get("file") if frappe.request and frappe.request.files else None
+	particulars.correct(student_id, changes or {}, reason, (upload.stream.read(), upload.filename) if upload else None)
+	return student(student_id)
+
+
+@frappe.whitelist(methods=["GET"])
+def correction_document(name: str):
+	"""The document a correction rests on, for the Registry and the auditor"""
+	from educore.academics import particulars
+
+	doc = frappe.get_doc(particulars.DOCTYPE, name)
+	doc.check_permission("read")
+	if not set(frappe.get_roles()) & {"Auditor"}:
+		frappe.get_doc("Student", doc.student).check_permission("read")  # campus scope
+	if not doc.document:
+		frappe.throw(_("No document"), frappe.DoesNotExistError)
+	file = frappe.get_doc("File", {"file_url": doc.document})
+	frappe.local.response.filename = file.file_name
+	frappe.local.response.filecontent = file.get_content()
+	frappe.local.response.type = "download"
+
+
+@frappe.whitelist(methods=["POST"])
+def invite_guardian(student_id: str, guardian: str) -> dict:
+	"""The registry invites a guardian who may see the student's records to sign in (educore.academics.guardian_portal)"""
+	from educore.academics import guardian_portal
+
+	return guardian_portal.invite(student_id, guardian)

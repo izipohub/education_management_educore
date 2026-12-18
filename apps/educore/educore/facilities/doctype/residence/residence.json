@@ -1,0 +1,107 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Facilities",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Residence",
+ "autoname": "format:RES-{#####}",
+ "track_changes": 1,
+ "title_field": "residence_name",
+ "description": "A residence: its rooms and beds are allocated by the Accommodation Officer (educore.facilities.residences)",
+ "fields": [
+  {
+   "fieldname": "residence_name",
+   "fieldtype": "Data",
+   "label": "Residence",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Campus"
+  },
+  {
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "label": "Who Lives Here",
+   "options": "Mixed\nFemale\nMale",
+   "default": "Mixed",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_main",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "warden",
+   "fieldtype": "Link",
+   "label": "Warden",
+   "options": "User"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Closed",
+   "default": "0"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "field_order": [
+  "residence_name",
+  "campus",
+  "gender",
+  "column_main",
+  "warden",
+  "disabled",
+  "description"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accommodation Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

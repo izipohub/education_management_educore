@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -20,6 +20,338 @@
    "fieldtype": "Int",
    "label": "Months Before A Policy Review To Show It",
    "default": "3"
+  },
+  {
+   "fieldname": "staff_access_section",
+   "fieldtype": "Section Break",
+   "label": "Staff access"
+  },
+  {
+   "default": "1",
+   "description": "Heads of department, deans and campus directors may ask for academic positions for their own staff; HR always may",
+   "fieldname": "heads_request_access",
+   "fieldtype": "Check",
+   "label": "Heads Of Unit Request Access"
+  },
+  {
+   "default": "0",
+   "description": "A leaver's login closes this many days after their relieving date (0: on the day)",
+   "fieldname": "leaver_login_grace_days",
+   "fieldtype": "Int",
+   "label": "Days After Relieving Before The Login Closes",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "portals_section",
+   "fieldtype": "Section Break",
+   "label": "Guardians and sponsors"
+  },
+  {
+   "default": "1",
+   "description": "A guardian who may see a student's records (the student is under 18, or shares them) can be invited to sign in",
+   "fieldname": "guardian_logins",
+   "fieldtype": "Check",
+   "label": "Guardians Sign In"
+  },
+  {
+   "default": "1",
+   "description": "Guardians see their ward's fee statement as well as results, timetable and attendance",
+   "fieldname": "guardians_see_fees",
+   "fieldtype": "Check",
+   "label": "Guardians See Fees"
+  },
+  {
+   "default": "1",
+   "description": "The Financial Aid Officer can give a sponsor a login to see its students, invoices and statement",
+   "fieldname": "sponsor_logins",
+   "fieldtype": "Check",
+   "label": "Sponsors Sign In"
+  },
+  {
+   "default": "1",
+   "description": "Sponsors see the published results of the students they pay for, and download each one's progress report",
+   "fieldname": "sponsors_see_results",
+   "fieldtype": "Check",
+   "label": "Sponsors See Results"
+  },
+  {
+   "fieldname": "residences_section",
+   "fieldtype": "Section Break",
+   "label": "Residences"
+  },
+  {
+   "default": "1",
+   "description": "First-year students are placed before returning students",
+   "fieldname": "residence_first_years_first",
+   "fieldtype": "Check",
+   "label": "First Years First"
+  },
+  {
+   "default": "1",
+   "description": "A student who declared a disability is placed first, in an accessible room where there is one",
+   "fieldname": "residence_disability_first",
+   "fieldtype": "Check",
+   "label": "Students With A Disability First"
+  },
+  {
+   "default": "100",
+   "description": "A student whose home is at least this far away is placed before those living closer (0: distance does not count)",
+   "fieldname": "residence_distance_km",
+   "fieldtype": "Int",
+   "label": "Distance That Gives Priority (km)",
+   "non_negative": 1
+  },
+  {
+   "default": "On allocation",
+   "description": "When the residence fee is charged to the student's fee account",
+   "fieldname": "residence_fee_when",
+   "fieldtype": "Select",
+   "label": "Charge The Residence Fee",
+   "options": "On allocation\nOn check-in"
+  },
+  {
+   "default": "1",
+   "description": "An unpaid damage charge places an Accommodation hold until it is paid",
+   "fieldname": "residence_damage_hold",
+   "fieldtype": "Check",
+   "label": "Hold For Unpaid Damage"
+  },
+  {
+   "fieldname": "bursaries_section",
+   "fieldtype": "Section Break",
+   "label": "Bursaries"
+  },
+  {
+   "fieldname": "bursary_document_required",
+   "fieldtype": "Check",
+   "label": "Students attach a supporting document to a bursary application",
+   "default": "1"
+  },
+  {
+   "fieldname": "bursary_one_per_year",
+   "fieldtype": "Check",
+   "label": "A student holds at most one bursary a year",
+   "default": "1"
+  },
+  {
+   "fieldname": "claims_section",
+   "fieldtype": "Section Break",
+   "label": "Staff claims"
+  },
+  {
+   "fieldname": "claim_rate_teaching",
+   "fieldtype": "Currency",
+   "label": "Part-time teaching, per hour",
+   "options": "NAD",
+   "default": "350"
+  },
+  {
+   "fieldname": "claim_rate_invigilation",
+   "fieldtype": "Currency",
+   "label": "Invigilation, per hour",
+   "options": "NAD",
+   "default": "150"
+  },
+  {
+   "fieldname": "claim_rate_marking",
+   "fieldtype": "Currency",
+   "label": "Marking, per script",
+   "options": "NAD",
+   "default": "25"
+  },
+  {
+   "fieldname": "claim_max_teaching_hours",
+   "fieldtype": "Int",
+   "label": "Most part-time teaching hours claimed in a month (0 for no limit)",
+   "default": "0"
+  },
+  {
+   "fieldname": "claim_teaching_own_classes",
+   "fieldtype": "Check",
+   "label": "Part-time teaching is claimed only for classes the lecturer is allocated to",
+   "default": "1"
+  },
+  {
+   "fieldname": "fees_office_section",
+   "fieldtype": "Section Break",
+   "label": "Fees office"
+  },
+  {
+   "fieldname": "counter_card",
+   "fieldtype": "Check",
+   "label": "The fees counter takes card payments",
+   "default": "1"
+  },
+  {
+   "fieldname": "counter_cheque",
+   "fieldtype": "Check",
+   "label": "The fees counter takes cheques",
+   "default": "0"
+  },
+  {
+   "fieldname": "cash_up_note_over",
+   "fieldtype": "Currency",
+   "label": "A cash-up difference above this needs the cashier's explanation",
+   "options": "NAD",
+   "default": "0"
+  },
+  {
+   "fieldname": "arrangements_allowed",
+   "fieldtype": "Check",
+   "label": "The fees office may agree payment arrangements with students",
+   "default": "1"
+  },
+  {
+   "fieldname": "arrangement_max_months",
+   "fieldtype": "Int",
+   "label": "Longest payment arrangement, in months",
+   "default": "6"
+  },
+  {
+   "fieldname": "arrangement_clears",
+   "fieldtype": "Check",
+   "label": "A student keeping to a payment arrangement may register and is cleared for the debt it covers",
+   "default": "1"
+  },
+  {
+   "fieldname": "academic_integrity_section",
+   "fieldtype": "Section Break",
+   "label": "Examination rooms and academic misconduct"
+  },
+  {
+   "fieldname": "register_due_days",
+   "fieldtype": "Int",
+   "label": "Days after a paper to file its sitting register",
+   "default": "2"
+  },
+  {
+   "fieldname": "register_marks_absent",
+   "fieldtype": "Check",
+   "label": "A student absent on a filed sitting register is marked absent on the class's mark sheet",
+   "default": "1"
+  },
+  {
+   "fieldname": "incidents_open_cases",
+   "fieldtype": "Check",
+   "label": "Suspected misconduct on a filed sitting register opens an academic misconduct case",
+   "default": "1"
+  },
+  {
+   "fieldname": "misconduct_tell_student",
+   "fieldtype": "Check",
+   "label": "The student is told when an academic misconduct case is opened against them",
+   "default": "1"
+  },
+  {
+   "fieldname": "misconduct_fail_module",
+   "fieldtype": "Check",
+   "label": "The faculty may fail the module as an academic misconduct sanction",
+   "default": "1"
+  },
+  {
+   "fieldname": "misconduct_withhold",
+   "fieldtype": "Check",
+   "label": "The faculty may withhold the result as an academic misconduct sanction",
+   "default": "1"
+  },
+  {
+   "fieldname": "announcements_section",
+   "fieldtype": "Section Break",
+   "label": "Announcements"
+  },
+  {
+   "fieldname": "announcements_by_text",
+   "fieldtype": "Check",
+   "label": "Announcements may also go by text message (each text is charged)",
+   "default": "0"
+  },
+  {
+   "fieldname": "announcements_to_guardians",
+   "fieldtype": "Check",
+   "label": "Announcements may be shown to guardians too",
+   "default": "1"
+  },
+  {
+   "fieldname": "announcements_lecturers",
+   "fieldtype": "Check",
+   "label": "Lecturers may send announcements to their own classes",
+   "default": "1"
+  },
+  {
+   "fieldname": "announcement_days",
+   "fieldtype": "Int",
+   "label": "Days an announcement is shown, unless the sender sets a date",
+   "default": "30"
+  },
+  {
+   "fieldname": "recruitment_section",
+   "fieldtype": "Section Break",
+   "label": "Post requests and shortlisting"
+  },
+  {
+   "fieldname": "post_requests_on",
+   "fieldtype": "Check",
+   "label": "Heads of department may request new posts",
+   "default": "1"
+  },
+  {
+   "fieldname": "post_request_hr_step",
+   "fieldtype": "Check",
+   "label": "HR approves a post request after the Dean supports it",
+   "default": "1"
+  },
+  {
+   "fieldname": "post_request_needs_shortfall",
+   "fieldtype": "Check",
+   "label": "A post is requested only when the department's workload shows a shortfall",
+   "default": "0"
+  },
+  {
+   "fieldname": "post_request_open_vacancy",
+   "fieldtype": "Check",
+   "label": "An approved post request opens a vacancy for HR to publish",
+   "default": "1"
+  },
+  {
+   "fieldname": "panel_criteria",
+   "fieldtype": "Small Text",
+   "label": "What the panel scores, one per line",
+   "default": "Qualifications\nTeaching experience\nResearch and publications\nFit with the department"
+  },
+  {
+   "fieldname": "panel_scale",
+   "fieldtype": "Int",
+   "label": "Each criterion is scored out of",
+   "default": "5"
+  },
+  {
+   "fieldname": "panel_scores_hidden",
+   "fieldtype": "Check",
+   "label": "A panel member sees the other members' scores only after giving their own",
+   "default": "1"
+  },
+  {
+   "fieldname": "library_section",
+   "fieldtype": "Section Break",
+   "label": "Library"
+  },
+  {
+   "fieldname": "library_holds_on",
+   "fieldtype": "Check",
+   "label": "The library places holds for unreturned books and unpaid fines",
+   "default": "1"
+  },
+  {
+   "fieldname": "library_hold_blocks_cancellation",
+   "fieldtype": "Check",
+   "label": "A library hold stops a cancellation of studies until it is lifted",
+   "default": "1"
+  },
+  {
+   "fieldname": "library_fine_hold_from",
+   "fieldtype": "Currency",
+   "label": "Fines the library system reports place a hold from (0: any fine)",
+   "default": "0"
   }
  ],
  "track_changes": 1,
@@ -62,5 +394,62 @@
    "print": 1
   }
  ],
- "issingle": 1
+ "issingle": 1,
+ "field_order": [
+  "policy_review_notice_months",
+  "staff_access_section",
+  "heads_request_access",
+  "leaver_login_grace_days",
+  "portals_section",
+  "guardian_logins",
+  "guardians_see_fees",
+  "sponsor_logins",
+  "sponsors_see_results",
+  "residences_section",
+  "residence_first_years_first",
+  "residence_disability_first",
+  "residence_distance_km",
+  "residence_fee_when",
+  "residence_damage_hold",
+  "bursaries_section",
+  "bursary_document_required",
+  "bursary_one_per_year",
+  "claims_section",
+  "claim_rate_teaching",
+  "claim_rate_invigilation",
+  "claim_rate_marking",
+  "claim_max_teaching_hours",
+  "claim_teaching_own_classes",
+  "fees_office_section",
+  "counter_card",
+  "counter_cheque",
+  "cash_up_note_over",
+  "arrangements_allowed",
+  "arrangement_max_months",
+  "arrangement_clears",
+  "academic_integrity_section",
+  "register_due_days",
+  "register_marks_absent",
+  "incidents_open_cases",
+  "misconduct_tell_student",
+  "misconduct_fail_module",
+  "misconduct_withhold",
+  "announcements_section",
+  "announcements_by_text",
+  "announcements_to_guardians",
+  "announcements_lecturers",
+  "announcement_days",
+  "recruitment_section",
+  "post_requests_on",
+  "post_request_hr_step",
+  "post_request_needs_shortfall",
+  "post_request_open_vacancy",
+  "panel_criteria",
+  "panel_scale",
+  "panel_scores_hidden",
+  "library_section",
+  "library_holds_on",
+  "library_hold_blocks_cancellation",
+  "library_fine_hold_from"
+ ]
 }

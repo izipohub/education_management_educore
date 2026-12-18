@@ -55,7 +55,7 @@ class TestRolesAndPositions(IntegrationTestCase):
 
 		if not frappe.db.exists("User", "registry-officer.osh@educore.localhost"):
 			self.skipTest("run educore.access.test_users.create first")
-		self.assertEqual(len(test_users.plan()), 77)
+		self.assertEqual(len(test_users.plan()), 80)
 		cases = {
 			("registry-officer.osh", "Campus"): {"Oshakati Campus"},
 			("registry-officer.whk-osh", "Campus"): {"Oshakati Campus", "Windhoek Campus"},

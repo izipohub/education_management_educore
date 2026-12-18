@@ -20,6 +20,8 @@ export interface Approval {
 export interface ApprovalMatrix {
   approvals: Approval[];
   positions: { role: string; label: string }[];
+  /** approvals no enabled login holds any more (a leaver held the last one) */
+  unheld?: string[];
 }
 
 const API = "educore.api.v1.approvals";

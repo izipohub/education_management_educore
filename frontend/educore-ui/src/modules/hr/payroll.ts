@@ -48,6 +48,7 @@ export interface PayLine {
   housing_allowance: number;
   transport_allowance: number;
   other_allowance: number;
+  claims?: number;
   gross: number;
   pension_employee: number;
   ssc_employee: number;
