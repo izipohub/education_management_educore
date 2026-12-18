@@ -70,6 +70,71 @@ class TestStudentRecords(IntegrationTestCase):
 		self.assertEqual(frappe.local.response.get("http_status_code"), 404)
 
 
+	def _status(self):
+		return frappe.local.response.pop("http_status_code", None) or 200
+
+	def test_each_document_has_its_own_code_and_can_be_revoked(self):
+		from educore.academics import issued_documents as register
+
+		frappe.set_user("Administrator")
+		student = frappe.db.get_value("Student", {"user": "student1.whk@educore.localhost"}, "name")
+		enrollment = frappe.db.get_value("Program Enrollment", {"student": student, "docstatus": 1}, "name")
+		_as("student1.whk")
+		documents.proof_of_registration(enrollment)
+		frappe.set_user("Administrator")
+		entry = frappe.get_all(register.DOCTYPE, filters={"student": student, "reference": enrollment}, pluck="name", order_by="creation desc", limit=1)[0]
+		frappe.set_user("Guest")
+		self._status()
+		documents.verify(doc=entry, code=documents._code(entry))
+		self.assertEqual(self._status(), 200)
+		# the student's own code does not confirm a document, and one document's code does not confirm another
+		documents.verify(doc=entry, code=documents._code(student))
+		self.assertEqual(self._status(), 404)
+
+		_as("registry-officer.whk")
+		self.assertIn(entry, [d["name"] for d in documents.issued(student)["documents"]])
+		self.assertRaises(frappe.PermissionError, documents.revoke_document, entry, "Issued in error")
+		_as("registrar")
+		self.assertRaises(frappe.ValidationError, documents.revoke_document, entry, "")
+		documents.revoke_document(entry, "Issued in error")
+		frappe.set_user("Guest")
+		documents.verify(doc=entry, code=documents._code(entry))
+		self.assertEqual(self._status(), 410)
+
+	def test_a_new_certificate_replaces_the_old_one(self):
+		from educore.academics import issued_documents as register
+
+		frappe.set_user("Administrator")
+		student = frappe.db.get_value("Student", {"user": "student1.whk@educore.localhost"}, "name")
+		first = register.issue(register.CERTIFICATE, student, "TEST/1", "Test award")
+		second = register.issue(register.CERTIFICATE, student, "TEST/1", "Test award")
+		self.assertEqual(frappe.db.get_value(register.DOCTYPE, first, ["status", "replaced_by"]), (register.REPLACED, second))
+		self.assertEqual(frappe.db.get_value(register.DOCTYPE, second, "status"), register.VALID)
+		frappe.set_user("Guest")
+		self._status()
+		documents.verify(doc=first, code=documents._code(first))
+		self.assertEqual(self._status(), 410)
+
+	def test_a_lost_card_no_longer_confirms(self):
+		from educore.academics import cards
+
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("lost_card")
+		self.addCleanup(frappe.db.rollback, save_point="lost_card")
+		student = frappe.db.get_value("Student", {"user": "student1.osh@educore.localhost"}, "name")
+		frappe.db.set_value("Student", student, "image", "/files/no-such-photo.jpg")
+		_as("registrar")
+		card = cards.issue(student).name
+		frappe.set_user("Guest")
+		self._status()
+		documents.verify(card=card, code=documents._code(card))
+		self.assertEqual(self._status(), 200)
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Student Card", card, "status", "Lost")
+		frappe.set_user("Guest")
+		documents.verify(card=card, code=documents._code(card))
+		self.assertEqual(self._status(), 410)
+
 	def test_each_role_receives_only_the_parts_it_may_see(self):
 		martha = frappe.db.get_value("Student", {"user": "student1.osh@educore.localhost"})
 		_as("registrar")

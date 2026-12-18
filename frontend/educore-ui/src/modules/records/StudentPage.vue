@@ -15,6 +15,7 @@ import CameraCapture from "@/core/ui/CameraCapture.vue";
 import { resumeStudies } from "./studiesRequests";
 import { formatDate, formatMoney } from "@/core/format";
 import EcPanel from "@/core/ui/EcPanel.vue";
+import IssuedDocumentsPanel from "./IssuedDocumentsPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import ReportMisconductModal from "./ReportMisconductModal.vue";
 import CorrectParticularsModal from "./CorrectParticularsModal.vue";
@@ -476,6 +477,8 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
         <EcPanel v-if="record.standing_note" title="Academic standing">
           <p class="none">{{ record.standing_note }}</p>
         </EcPanel>
+
+        <IssuedDocumentsPanel v-if="sees('results')" :student="record.name" />
       </template>
 
       <!-- Financial -->
