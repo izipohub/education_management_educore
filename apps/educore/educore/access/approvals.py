@@ -98,6 +98,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Human resources", "Post requests (HR)", "Approve or decline a new post the Dean supports, and open its vacancy",
 		("HR Manager",),
 	),
+	"salary_change": (
+		"Human resources", "Salary changes", "Approve a change to a staff member's salary that someone else asked for",
+		("HR Manager", "Bursar"),
+	),
 	"fee_waiver": (
 		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",
 		("Bursar",),

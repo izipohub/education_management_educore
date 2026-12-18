@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-18 16:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -174,7 +174,7 @@
   {
    "fieldname": "payroll_section",
    "fieldtype": "Section Break",
-   "label": "Payroll corrections",
+   "label": "Payroll",
    "description": "Kept by HR and the Bursar."
   },
   {
@@ -190,6 +190,20 @@
    "label": "Allow extra (off-cycle) payrolls",
    "default": "1",
    "description": "Once a month's payroll is approved, the Payroll Officer can prepare an extra payroll for chosen staff: a late joiner, a leaver's final pay or arrears that cannot wait. It needs the same approval."
+  },
+  {
+   "fieldname": "salary_changes_need_approval",
+   "fieldtype": "Check",
+   "label": "A salary change needs a second person's approval",
+   "default": "1",
+   "description": "A change the Payroll Officer or HR asks for is made only once someone else who holds the salary change approval (Approval matrix) approves it. Nobody can change their own salary either way."
+  },
+  {
+   "fieldname": "payroll_change_flag_percent",
+   "fieldtype": "Int",
+   "label": "Show staff whose net pay moved by more than (%)",
+   "default": "10",
+   "description": "The payroll shows the approver what changed since the month before: new and leaving staff, salary changes, and staff whose net pay moved by more than this. 0 lists only new and leaving staff and salary changes."
   },
   {
    "fieldname": "fees_office_section",
@@ -451,6 +465,8 @@
   "payroll_section",
   "payroll_corrects_paid_months",
   "payroll_off_cycle_runs",
+  "salary_changes_need_approval",
+  "payroll_change_flag_percent",
   "fees_office_section",
   "counter_card",
   "counter_cheque",

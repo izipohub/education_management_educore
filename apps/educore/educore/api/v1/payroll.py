@@ -24,7 +24,7 @@ RUN_FIELDS = (
 
 def _require():
 	roles = set(frappe.get_roles())
-	if not roles & set((*payroll.PREPARE_ROLES, *payroll.CONFIRM_ROLES, *approvals.holders(payroll.APPROVAL))):
+	if not roles & set((*payroll.PREPARE_ROLES, *payroll.CONFIRM_ROLES, *approvals.holders_of(payroll.APPROVAL, payroll.SALARY_APPROVAL))):
 		frappe.throw(_("Payroll is for the Payroll Officer, Finance and the payroll approver"), frappe.PermissionError)
 
 
@@ -75,7 +75,15 @@ def overview() -> dict:
 		"pending_adjustments": frappe.db.count("Payroll Adjustment", {"status": payroll.PENDING}),
 		"corrects_paid_months": payroll.corrects_paid_months(),
 		"can_off_cycle": payroll.can_prepare() and _off_cycle_on(),
+		"salary_changes_to_decide": changes_to_decide(),
 	}
+
+
+def changes_to_decide() -> int:
+	if not approvals.can(payroll.SALARY_APPROVAL):
+		return 0
+	rows = frappe.get_all("Salary Change", filters={"status": payroll.CHANGE_PENDING}, fields=["name", "status", "employee", "requested_by"])
+	return sum(1 for r in rows if payroll.can_decide_change(frappe._dict(r)))
 
 
 def _off_cycle_on() -> bool:
@@ -105,6 +113,7 @@ def run(name: str) -> dict:
 		"can_decide": payroll.can_decide(doc),
 		"own": doc.prepared_by == frappe.session.user,
 		"settings": _settings_summary(),
+		"changes": payroll.changes_since(doc),
 	}
 
 
@@ -202,6 +211,7 @@ def salaries() -> dict:
 	_require()
 	today = nowdate()
 	staff = payroll.staff_for(today)
+	waiting = {c.employee: c for c in _changes(payroll.CHANGE_PENDING)}
 	out = []
 	for e in staff:
 		s = payroll.salary_of(e.name, "9999-12-31")
@@ -212,14 +222,60 @@ def salaries() -> dict:
 				"designation": e.designation,
 				"department": e.department,
 				"bank": bool(e.bank_ac_no),
+				"own": payroll.own_salary(e.name),
 				"salary": {
 					"from_date": str(s.from_date), "basic": s.basic, "housing_allowance": s.housing_allowance,
 					"transport_allowance": s.transport_allowance, "other_allowance": s.other_allowance,
 					"pension_member": s.pension_member, "note": s.note,
 				} if s else None,
+				"waiting": waiting.get(e.name),
 			}
 		)
-	return {"rows": out, "can_edit": payroll.can_prepare()}
+	return {
+		"rows": out,
+		"can_edit": payroll.can_prepare(),
+		"needs_approval": payroll.changes_need_approval(),
+		"changes": _changes(),
+	}
+
+
+CHANGE_FIELDS = (
+	"name", "employee", "employee_name", "from_date", "status", "basic", "housing_allowance", "transport_allowance", "other_allowance",
+	"pension_member", "note", "current_basic", "current_allowances", "requested_by", "requested_on", "decided_by", "decided_on", "decision_note",
+)
+
+
+def _changes(status: str | None = None) -> list[dict]:
+	"""Salary changes waiting for approval, and the last 30 decided (status: only those)"""
+	filters = {"status": status} if status else {}
+	rows = frappe.get_all("Salary Change", filters=filters, fields=list(CHANGE_FIELDS), order_by="creation desc", limit=None if status else 60)
+	pending = [r for r in rows if r.status == payroll.CHANGE_PENDING]
+	rows = pending + [r for r in rows if r.status != payroll.CHANGE_PENDING][:30]
+	return [
+		{
+			**r,
+			"from_date": _str(r.from_date),
+			"requested_on": _str(r.requested_on),
+			"decided_on": _str(r.decided_on),
+			"requested_by_name": get_fullname(r.requested_by) if r.requested_by else None,
+			"decided_by_name": get_fullname(r.decided_by) if r.decided_by else None,
+			"can_decide": payroll.can_decide_change(r),
+			"can_withdraw": r.status == payroll.CHANGE_PENDING and r.requested_by == frappe.session.user,
+		}
+		for r in rows
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+def decide_salary_change(name: str, approve: int | str, note: str | None = None) -> dict:
+	payroll.decide_change(name, str(approve) in ("1", "true", "True"), note)
+	return salaries()
+
+
+@frappe.whitelist(methods=["POST"])
+def withdraw_salary_change(name: str) -> dict:
+	payroll.withdraw_change(name)
+	return salaries()
 
 
 @frappe.whitelist(methods=["GET"])

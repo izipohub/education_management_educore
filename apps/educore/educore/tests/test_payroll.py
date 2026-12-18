@@ -15,6 +15,7 @@ PAYROLL = "payroll-officer" + D
 BURSAR = "bursar" + D
 LECTURER = "lecturer.comp.whk" + D
 HOD = "head-of-department.comp" + D
+HR_MANAGER = "hr-manager" + D
 DECEMBER = "2026-12-01"
 
 
@@ -167,7 +168,10 @@ class TestPayrollCorrections(IntegrationTestCase):
 		values = {f: salary.get(f) for f in ("basic", *payroll.ALLOWANCES)}
 		values["basic"] = flt(salary.basic) + by
 		frappe.set_user(PAYROLL)
-		payroll.set_salary(self.lecturer, from_date, {**values, "pension_member": salary.pension_member})
+		made = payroll.set_salary(self.lecturer, from_date, {**values, "pension_member": salary.pension_member})
+		if made.doctype == "Salary Change":  # a second person approves it (Institution Settings, on by default)
+			frappe.set_user(HR_MANAGER)
+			payroll.decide_change(made.name, True)
 		frappe.set_user("Administrator")
 
 	def test_a_backdated_salary_is_paid_as_arrears_once(self):
@@ -294,3 +298,92 @@ class TestPayrollCorrections(IntegrationTestCase):
 		payroll.cancel_adjustment(adj.name)
 		run = frappe.get_doc("Payroll Run", run.name)
 		self.assertEqual(flt(next(l for l in run.lines if l.employee == self.lecturer).adjustments), 0)
+
+
+class TestSalaryChanges(IntegrationTestCase):
+	"""Nobody changes their own salary, and a salary change is made only once someone other than the person who asked
+	approves it (Institution Settings, on by default); the approver of a payroll sees what changed since last month"""
+
+	def setUp(self):
+		if frappe.db.get_value("Payroll Run", payroll.run_name(NOVEMBER), "status") != payroll.APPROVED:
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("salary_changes_test")
+		self.addCleanup(frappe.clear_document_cache, "Institution Settings", "Institution Settings")
+		if frappe.db.exists("Payroll Run", payroll.run_name(DECEMBER)):
+			frappe.delete_doc("Payroll Run", payroll.run_name(DECEMBER), force=True)
+		self.lecturer = frappe.db.get_value("Employee", {"user_id": LECTURER})
+		self.officer = frappe.db.get_value("Employee", {"user_id": PAYROLL})
+		self.salary = payroll.salary_of(self.lecturer, "2026-11-30")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="salary_changes_test")
+
+	def _values(self, by: float = 5_000, note: str = "Promoted to senior lecturer"):
+		values = {f: self.salary.get(f) for f in ("basic", *payroll.ALLOWANCES)}
+		return {**values, "basic": flt(self.salary.basic) + by, "pension_member": self.salary.pension_member, "note": note}
+
+	def test_a_salary_change_waits_for_a_second_person(self):
+		frappe.set_user(PAYROLL)
+		change = payroll.set_salary(self.lecturer, DECEMBER, self._values())
+		self.assertEqual((change.doctype, change.status), ("Salary Change", payroll.CHANGE_PENDING))
+		self.assertEqual(flt(change.current_basic), flt(self.salary.basic))
+		self.assertEqual(payroll.salary_of(self.lecturer, "2026-12-31").name, self.salary.name)  # not made yet
+		# one change at a time, and the person who asked does not approve it
+		self.assertRaises(frappe.ValidationError, payroll.set_salary, self.lecturer, DECEMBER, self._values(6_000))
+		self.assertRaises(frappe.PermissionError, payroll.decide_change, change.name, True)
+		# nor can they make the salary some other way (Frappe's REST API, the Desk)
+		direct = frappe.get_doc({"doctype": "Staff Salary", "employee": self.lecturer, "from_date": DECEMBER, "basic": 90_000})
+		self.assertRaises(frappe.PermissionError, direct.insert, ignore_permissions=True)
+		rows = {r["employee"]: r for r in api.salaries()["rows"]}
+		self.assertEqual(rows[self.lecturer]["waiting"]["name"], change.name)
+
+		frappe.set_user(HR_MANAGER)
+		self.assertTrue(api.overview()["salary_changes_to_decide"])
+		self.assertRaises(frappe.ValidationError, payroll.decide_change, change.name, False, " ")  # a decline says why
+		payroll.decide_change(change.name, True)
+		made = payroll.salary_of(self.lecturer, "2026-12-31")
+		self.assertEqual(flt(made.basic), flt(self.salary.basic) + 5_000)
+		self.assertEqual(frappe.db.get_value("Salary Change", change.name, ["status", "staff_salary"]), (payroll.CHANGE_APPROVED, made.name))
+
+	def test_a_declined_or_withdrawn_change_makes_no_salary(self):
+		frappe.set_user(PAYROLL)
+		change = payroll.set_salary(self.lecturer, DECEMBER, self._values())
+		frappe.set_user(HR_MANAGER)
+		payroll.decide_change(change.name, False, "The promotion starts in January")
+		self.assertEqual(frappe.db.get_value("Salary Change", change.name, "status"), payroll.CHANGE_DECLINED)
+		frappe.set_user(PAYROLL)
+		again = payroll.set_salary(self.lecturer, "2027-01-01", self._values())
+		payroll.withdraw_change(again.name)
+		self.assertEqual(frappe.db.get_value("Salary Change", again.name, "status"), payroll.CHANGE_WITHDRAWN)
+		self.assertEqual(payroll.salary_of(self.lecturer, "2027-01-31").name, self.salary.name)
+
+	def test_nobody_changes_their_own_salary(self):
+		own = payroll.salary_of(self.officer, "2026-11-30")
+		values = {"basic": flt(own.basic) + 10_000 if own else 90_000, "pension_member": 1}
+		frappe.set_user(PAYROLL)
+		self.assertRaises(frappe.PermissionError, payroll.set_salary, self.officer, DECEMBER, values)
+		self.assertTrue(next(r for r in api.salaries()["rows"] if r["employee"] == self.officer)["own"])
+		# not even with the second person switched off, nor through the Desk
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Institution Settings", "salary_changes_need_approval", 0)
+		frappe.set_user(PAYROLL)
+		self.assertRaises(frappe.PermissionError, payroll.set_salary, self.officer, DECEMBER, values)
+		direct = frappe.get_doc({"doctype": "Staff Salary", "employee": self.officer, "from_date": DECEMBER, **values})
+		self.assertRaises(frappe.PermissionError, direct.insert, ignore_permissions=True)
+		# with it off, a change to someone else's salary is made at once
+		made = payroll.set_salary(self.lecturer, DECEMBER, self._values())
+		self.assertEqual(made.doctype, "Staff Salary")
+
+	def test_the_approver_sees_what_changed_since_last_month(self):
+		frappe.db.set_single_value("Institution Settings", "salary_changes_need_approval", 0)
+		frappe.set_user(PAYROLL)
+		payroll.set_salary(self.lecturer, DECEMBER, self._values(20_000))
+		run = api.prepare(DECEMBER)
+		changes = {(c["employee"], c["kind"]) for c in run["changes"]}
+		self.assertIn((self.lecturer, "salary"), changes)
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Institution Settings", "payroll_change_flag_percent", 0)
+		frappe.set_user(PAYROLL)
+		self.assertFalse(any(c["kind"] == "net" for c in api.run(run["name"])["changes"]))
