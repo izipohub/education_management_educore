@@ -193,3 +193,115 @@ class TestProcurement(IntegrationTestCase):
 		self.assertEqual(doc.not_found, 1)
 		self.assertEqual(frappe.db.get_value("Asset", doc.lines[0].asset, "educore_room"), hall)
 		self.assertIsNone(frappe.db.get_value("Asset", doc.lines[1].asset, "educore_last_verified"))
+
+
+class TestPurchaseControls(IntegrationTestCase):
+	"""Institution Settings > Purchasing: the unit charged approves; orders only from a supplier who quoted, at the
+	lowest quotation or with a reason; split requests count together; requester, buyer and receiver kept apart; and a
+	supplier invoice needs an order and goods received"""
+
+	def setUp(self):
+		if not frappe.db.exists("Item", "PAPER-A4"):
+			self.skipTest("run the procurement demo first (educore.setup.demo_procurement)")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("purchase_controls_test")
+		self.addCleanup(frappe.clear_document_cache, "Institution Settings", "Institution Settings")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="purchase_controls_test")
+		frappe.clear_document_cache(requests.SETTINGS, requests.SETTINGS)
+
+	_send = TestProcurement._send
+	_order = TestProcurement._order
+	_quote = TestProcurement._quote
+
+	def _approved(self, total, purpose="Test purchase", description="Things"):
+		frappe.set_user(OFFICER)
+		data = purchase_requests.send({"department": "Registry - EDU", "campus": "Windhoek Campus", "purpose": purpose, "items": [{"description": description, "qty": 1, "rate": total}]})
+		name = data["mine"][0]["name"]
+		frappe.set_user(DIRECTOR)
+		purchase_requests.decide(name, "approve")
+		frappe.set_user("Administrator")
+		return name
+
+	def test_the_budget_holder_of_the_unit_charged_approves(self):
+		frappe.db.set_value("Department", "Finance - EDU", "educore_budget_holder", REGISTRAR)
+		frappe.db.set_value("Department", "Human Resources - EDU", "educore_budget_holder", None)
+		charged = self._send(OFFICER, 900, unit="Finance - EDU")
+		self.assertEqual(frappe.db.get_value(requests.DOCTYPE, charged["name"], "budget_holder"), REGISTRAR)
+		frappe.set_user(DIRECTOR)  # the requester's own manager does not approve another unit's spending
+		self.assertRaises(frappe.PermissionError, purchase_requests.decide, charged["name"], "approve")
+		# another unit with no budget holder: the Bursar; the requester's own unit: their manager, as before
+		other = self._send(OFFICER, 900, unit="Human Resources - EDU")
+		self.assertEqual(frappe.db.get_value(requests.DOCTYPE, other["name"], "status"), requests.BURSAR)
+		own = self._send(OFFICER, 900)
+		self.assertEqual(frappe.db.get_value(requests.DOCTYPE, own["name"], "budget_holder"), DIRECTOR)
+		# switched off: always the requester's line manager
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Institution Settings", "purchase_unit_holder_approves", 0)
+		again = self._send(OFFICER, 900, unit="Finance - EDU")
+		self.assertEqual(frappe.db.get_value(requests.DOCTYPE, again["name"], "budget_holder"), DIRECTOR)
+
+	def test_orders_go_to_a_supplier_who_quoted_at_the_lowest_or_with_a_reason(self):
+		name = self._approved(9_000)
+		self._quote(name, "Namib Office Supplies", 8_900)
+		self._quote(name, "Windhoek Computer Centre", 9_100)
+		self._quote(name, "Swakop Seating", 9_200)
+		self.assertRaises(frappe.ValidationError, self._order, name, supplier="Kalahari Furniture Works", rate=8_500)  # never quoted
+		self.assertRaises(frappe.ValidationError, self._order, name, supplier="Windhoek Computer Centre", rate=9_100)  # not the lowest
+		po = self._order(name, supplier="Windhoek Computer Centre", rate=9_100, submit=False)
+		po.educore_quote_reason = "Namib Office Supplies cannot deliver before the examinations"
+		po.save(ignore_permissions=True)
+		po.submit()
+		self.assertEqual(frappe.db.get_value("Purchase Order", po.name, "educore_ordered_by"), "Administrator")
+
+	def test_what_was_ordered_counts_against_the_budget(self):
+		name = self._approved(9_000)
+		self._quote(name, "Namib Office Supplies", 9_500)
+		self._quote(name, "Windhoek Computer Centre", 9_600)
+		self._quote(name, "Swakop Seating", 9_700)
+		self._order(name, rate=9_500)  # within the 10% tolerance of the estimate
+		row = frappe._dict(name=name, total=9_000)
+		self.assertEqual(requests.committed_by([row])[name], 9_500)
+
+	def test_requests_split_to_stay_under_a_limit_count_together(self):
+		first = self._approved(4_000, "Toner, first half", "Toner cartridge")
+		second = self._approved(4_000, "Toner, second half", "Toner cartridge")
+		self.assertEqual(requests.split_total(frappe.get_doc(requests.DOCTYPE, second)), 8_000)
+		self._quote(second, "Namib Office Supplies", 3_900)
+		with self.assertRaises(frappe.ValidationError) as caught:
+			self._order(second, rate=3_900)  # one quotation, but with the first request three are needed
+		self.assertIn("same things", str(caught.exception))
+		frappe.db.set_single_value("Institution Settings", "purchase_split_days", 0)
+		self._order(second, rate=3_900)
+		self.assertTrue(first)
+
+	def test_requester_buyer_and_receiver_are_kept_apart(self):
+		name = self._approved(900)
+		self._quote(name, "Namib Office Supplies", 900)
+		po = self._order(name, rate=900, submit=False)
+		frappe.set_user(DIRECTOR)  # approved the request
+		self.assertRaises(frappe.PermissionError, orders.check_order, frappe.get_doc("Purchase Order", po.name))
+		frappe.set_user("Administrator")
+		po.submit()
+		frappe.db.set_value("Purchase Order", po.name, "educore_ordered_by", STORES)
+		from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_receipt
+
+		receipt = make_purchase_receipt(po.name)
+		frappe.set_user(STORES)
+		self.assertRaises(frappe.PermissionError, orders.check_receipt, receipt)
+
+	def test_a_supplier_invoice_needs_an_order_and_goods_received(self):
+		from educore.institution import rules
+
+		orders.apply_buying_rules()
+		self.assertEqual(frappe.db.get_single_value("Buying Settings", "po_required"), "Yes")
+		self.assertEqual(frappe.db.get_single_value("Buying Settings", "pr_required"), "Yes")
+		field = "allow_purchase_invoice_creation_without_purchase_order"
+		self.assertEqual(frappe.db.get_value("Supplier", "Namib Office Supplies", field), 0)
+		rules.save({"purchase_exempt_supplier_groups": "Local"})  # the demo's suppliers' group
+		self.assertEqual(frappe.db.get_value("Supplier", "Namib Office Supplies", field), 1)
+		rules.save({"purchase_order_receipt_required": 0})
+		self.assertEqual(frappe.db.get_single_value("Buying Settings", "po_required"), "No")
+		self.assertEqual(frappe.db.get_value("Supplier", "Namib Office Supplies", field), 0)

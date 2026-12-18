@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 16:30:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -170,6 +170,62 @@
    "fieldtype": "Check",
    "label": "Part-time teaching is claimed only for classes the lecturer is allocated to",
    "default": "1"
+  },
+  {
+   "fieldname": "purchasing_section",
+   "fieldtype": "Section Break",
+   "label": "Purchasing",
+   "description": "Kept by the Bursar and the Procurement Manager."
+  },
+  {
+   "fieldname": "purchase_unit_holder_approves",
+   "fieldtype": "Check",
+   "label": "The budget holder of the unit charged approves a purchase request",
+   "default": "1",
+   "description": "Each department's budget holder (set on the department) approves requests charged to it. A unit with no budget holder: the requester's line manager for their own unit, the Bursar for another unit. Off: always the requester's line manager."
+  },
+  {
+   "fieldname": "purchase_supplier_must_quote",
+   "fieldtype": "Check",
+   "label": "Order only from a supplier who quoted",
+   "default": "1",
+   "description": "Where quotations are needed, the purchase order's supplier must be one of those who quoted for the request, and no item may cost more than they quoted beyond the order tolerance. Above the three-quotation limit the bid committee's resolution decides."
+  },
+  {
+   "fieldname": "purchase_lowest_or_reason",
+   "fieldtype": "Check",
+   "label": "Order from the lowest quotation, or say why",
+   "default": "1",
+   "description": "An order to a supplier whose quotation is not the lowest needs the reason on the order."
+  },
+  {
+   "fieldname": "purchase_split_days",
+   "fieldtype": "Int",
+   "label": "Requests for the same things from one unit within (days) count together",
+   "default": "30",
+   "non_negative": 1,
+   "description": "So a purchase is not split to stay under the one- or three-quotation limit: requests from the same unit for items of the same description within this many days count together for the quotations needed. 0 turns this off."
+  },
+  {
+   "fieldname": "purchase_order_receipt_required",
+   "fieldtype": "Check",
+   "label": "A supplier invoice needs an order and goods received",
+   "default": "1",
+   "description": "A purchase invoice is paid only against a purchase order and a goods received note, at the order's prices (ERPNext's Buying Settings, kept in step with this)."
+  },
+  {
+   "fieldname": "purchase_exempt_supplier_groups",
+   "fieldtype": "Small Text",
+   "label": "Supplier groups paid without an order",
+   "default": "",
+   "description": "One supplier group a line, such as utilities or municipal rates: their invoices need no purchase order or goods received note."
+  },
+  {
+   "fieldname": "purchase_keep_roles_apart",
+   "fieldtype": "Check",
+   "label": "Keep requester, buyer and receiver apart",
+   "default": "1",
+   "description": "Nobody orders what they asked for or approved, and nobody receives goods on an order they placed."
   },
   {
    "fieldname": "fees_office_section",
@@ -420,6 +476,14 @@
   "claim_rate_marking",
   "claim_max_teaching_hours",
   "claim_teaching_own_classes",
+  "purchasing_section",
+  "purchase_unit_holder_approves",
+  "purchase_supplier_must_quote",
+  "purchase_lowest_or_reason",
+  "purchase_split_days",
+  "purchase_order_receipt_required",
+  "purchase_exempt_supplier_groups",
+  "purchase_keep_roles_apart",
   "fees_office_section",
   "counter_card",
   "counter_cheque",

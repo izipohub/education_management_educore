@@ -42,6 +42,9 @@ def after_migrate():
 	payroll.ensure_defaults()
 	staff_attendance.ensure_defaults()
 	purchase_requests.ensure_defaults()
+	from educore.procurement import orders as purchase_orders
+
+	purchase_orders.apply_buying_rules()
 	procurement_assets.ensure_defaults()
 	facilities_maintenance.ensure_defaults()
 	_fee_setup()

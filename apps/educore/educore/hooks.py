@@ -131,7 +131,13 @@ doc_events = {
 		"on_cancel": "educore.procurement.orders.order_changed",
 		"on_update_after_submit": "educore.procurement.orders.order_changed",
 	},
-	"Purchase Receipt": {"on_submit": "educore.procurement.orders.receipt_changed", "on_cancel": "educore.procurement.orders.receipt_changed"},
+	"Purchase Receipt": {
+		"before_submit": "educore.procurement.orders.check_receipt",
+		"on_submit": "educore.procurement.orders.receipt_changed",
+		"on_cancel": "educore.procurement.orders.receipt_changed",
+	},
+	# suppliers of the groups paid without an order (Institution Settings, Purchasing)
+	"Supplier": {"validate": "educore.procurement.orders.supplier_exemption"},
 	"Purchase Invoice": {"on_submit": "educore.procurement.orders.receipt_changed", "on_cancel": "educore.procurement.orders.receipt_changed"},
 	# assets: room on the campus, custody, moves, sales only once approved (educore.procurement.assets)
 	"Asset": {"validate": "educore.procurement.assets.validate_asset"},

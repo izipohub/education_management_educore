@@ -90,6 +90,12 @@ def _requests():
 	# over the Bursar's limit: approved by the Pro-Vice-Chancellor, now with the Bursar
 	purpose = "Laptops for the Examinations office"
 	if not exists(purpose):
+		# the Examinations office's budget holder: the Registrar's own manager, who approves it
+		from educore.staff import leave
+
+		manager = leave.approver(_employee("registrar"))
+		if manager and not frappe.db.get_value("Department", "Examinations - EDU", "educore_budget_holder"):
+			frappe.db.set_value("Department", "Examinations - EDU", "educore_budget_holder", manager)
 		_as("registrar")
 		doc = requests.send(
 			_employee("registrar"),

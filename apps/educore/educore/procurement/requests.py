@@ -1,8 +1,9 @@
 """Purchase requests: any member of staff asks to buy for their unit; Procurement buys in the back office.
 
 - The request names the unit (department or office) whose budget pays, what is needed, roughly what it costs, and
-  why. It goes to the budget holder: the requester's line manager (Employee "reports to"); with none, straight to
-  the Bursar.
+  why. It goes to that unit's budget holder (Department > Budget Holder). A unit with none: the requester's line
+  manager (Employee "reports to") for their own unit, straight to the Bursar for another unit or without a manager.
+  (Institution Settings > Purchasing; off: always the line manager.)
 - The budget holder approves, returns it to be changed, or does not approve it. Over the unit's yearly budget
   (Unit Budget, kept by Finance; a unit without one is over), the budget holder must say why it should go ahead.
 - The holder of the "Purchases" approval (the Bursar by default; educore.access.approvals) then approves every
@@ -13,12 +14,13 @@
   different suppliers, and a total within the tolerance of the approved amount (educore.procurement.orders).
 - The requester follows it: ordered once a purchase order is submitted, received once everything ordered has
   been received.
-- The budget committed is the estimated total of the unit's approved, ordered and received requests that year.
+- The budget committed by each approved, ordered or received request that year is its estimate, or what was
+  ordered when that is more, and once fully invoiced what was invoiced (in the university's currency).
 """
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, get_fullname, getdate, now_datetime
+from frappe.utils import add_days, cint, flt, get_fullname, getdate, now_datetime
 
 from educore.access import approvals
 from educore.staff import leave
@@ -89,7 +91,7 @@ def budget(department: str, year: int | None = None, exclude: str | None = None)
 	filters = {"department": department, "budget_year": year, "status": ("in", COMMITTED)}
 	if exclude:
 		filters["name"] = ("!=", exclude)
-	committed = sum(flt(t) for t in frappe.get_all(DOCTYPE, filters=filters, pluck="total", limit=0))
+	committed = sum(committed_by(frappe.get_all(DOCTYPE, filters=filters, fields=["name", "total"], limit=0)).values())
 	return {
 		"year": year,
 		"set": amount is not None,
@@ -97,6 +99,74 @@ def budget(department: str, year: int | None = None, exclude: str | None = None)
 		"committed": committed,
 		"left": flt(amount) - committed if amount is not None else 0,
 	}
+
+
+def committed_by(rows: list) -> dict:
+	"""What each request (name, total) commits: its estimate, or what was ordered when that is more; once its orders
+	are fully invoiced, what was invoiced. Amounts in the university's currency."""
+	out = {r.name: flt(r.total) for r in rows}
+	if not out:
+		return out
+	pos = frappe.get_all(
+		"Purchase Order",
+		filters={"educore_purchase_request": ("in", list(out)), "docstatus": 1},
+		fields=["educore_purchase_request", "base_grand_total", "per_billed"],
+		limit=0,
+	)
+	by_request: dict[str, list] = {}
+	for p in pos:
+		by_request.setdefault(p.educore_purchase_request, []).append(p)
+	for name, rows_ in by_request.items():
+		ordered = sum(flt(p.base_grand_total) for p in rows_)
+		if all(flt(p.per_billed) >= 100 for p in rows_):
+			out[name] = flt(ordered, 2)
+		else:
+			out[name] = max(out[name], flt(ordered, 2))
+	return out
+
+
+def holder_for(employee: str, department: str) -> str | None:
+	"""Who approves a request charged to this unit first; None: the Bursar (the purchase approval)"""
+	from educore.institution import rules
+
+	manager = leave.approver(employee)
+	if not rules.on("purchase_unit_holder_approves"):
+		return manager
+	holder = frappe.db.get_value("Department", department, "educore_budget_holder")
+	if holder and holder != frappe.session.user and frappe.db.get_value("User", holder, "enabled"):
+		return holder
+	own = frappe.db.get_value("Employee", employee, "department") == department
+	return manager if own else None
+
+
+def split_total(doc) -> float:
+	"""The request's total with other requests of the same unit for items of the same description, sent within the set
+	number of days of it (Institution Settings): together they decide the quotations needed, so a purchase is not
+	split to stay under a limit"""
+	from educore.institution import rules
+
+	days = cint(rules.number("purchase_split_days"))
+	total = flt(doc.total)
+	if not days or not doc.get("sent_on"):
+		return total
+	mine = {(i.description or "").strip().lower() for i in doc.items}
+	others = frappe.get_all(
+		DOCTYPE,
+		filters={
+			"department": doc.department,
+			"name": ("!=", doc.name),
+			"status": ("in", (*OPEN, *COMMITTED)),
+			"sent_on": ("between", (add_days(doc.sent_on, -days), add_days(doc.sent_on, days))),
+		},
+		pluck="name",
+		limit=0,
+	)
+	if not others:
+		return total
+	for row in frappe.get_all("Purchase Request Item", filters={"parent": ("in", others), "parenttype": DOCTYPE}, fields=["description", "amount"], limit=0):
+		if (row.description or "").strip().lower() in mine:
+			total += flt(row.amount)
+	return flt(total, 2)
 
 
 # --- the requester --------------------------------------------------------------------------------------
@@ -165,7 +235,7 @@ def send(employee: str, values: dict, name: str | None = None):
 	doc.budget, doc.budget_left = b["amount"], b["left"]
 	doc.over_budget = 1 if (not b["set"] or doc.total > b["left"]) else 0
 	doc.sent_on = now_datetime()
-	doc.budget_holder = leave.approver(employee)
+	doc.budget_holder = holder_for(employee, department)
 	for field in ("budget_holder_on", "budget_holder_note", "bursar", "bursar_on", "bursar_note"):
 		doc.set(field, None)
 	doc.status = HOLDER if doc.budget_holder else BURSAR
@@ -286,7 +356,7 @@ def orders(name: str) -> list:
 	return frappe.get_all(
 		"Purchase Order",
 		filters={"educore_purchase_request": name, "docstatus": 1},
-		fields=["name", "supplier_name", "grand_total", "status", "per_received", "transaction_date", "schedule_date"],
+		fields=["name", "supplier_name", "grand_total", "base_grand_total", "status", "per_received", "transaction_date", "schedule_date"],
 		order_by="transaction_date asc",
 		limit=0,
 	)

@@ -71,6 +71,14 @@ CUSTOM_FIELDS = {
 			"insert_after": "educore_unit_code",
 			"description": "Campuses this unit works on. A faculty may span several campuses.",
 		},
+		{
+			"fieldname": "educore_budget_holder",
+			"label": "Budget Holder",
+			"fieldtype": "Link",
+			"options": "User",
+			"insert_after": "educore_campuses",
+			"description": "Approves purchase requests charged to this unit's budget (Institution Settings, Purchasing).",
+		},
 	],
 	# Programmes: university-wide; which campus runs them, and how, is a Programme Offering
 	"Program": [
@@ -1045,7 +1053,26 @@ CUSTOM_FIELDS = {
 	# purchasing from an approved purchase request (educore.procurement.requests)
 	"Request for Quotation": [_purchase_request("vendor")],
 	"Supplier Quotation": [_purchase_request("supplier_name")],
-	"Purchase Order": [_purchase_request("supplier_name")],
+	"Purchase Order": [
+		_purchase_request("supplier_name"),
+		{
+			"fieldname": "educore_quote_reason",
+			"label": "Why Not the Lowest Quotation",
+			"fieldtype": "Small Text",
+			"insert_after": "educore_purchase_request",
+			"no_copy": 1,
+			"description": "Needed when the supplier's quotation for the request is not the lowest.",
+		},
+		{
+			"fieldname": "educore_ordered_by",
+			"label": "Ordered By",
+			"fieldtype": "Link",
+			"options": "User",
+			"insert_after": "educore_quote_reason",
+			"read_only": 1,
+			"no_copy": 1,
+		},
+	],
 	# assets: their room, and their custodian's acknowledgement (educore.procurement.assets)
 	"Asset": [
 		{

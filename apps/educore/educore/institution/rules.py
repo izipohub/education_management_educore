@@ -21,12 +21,18 @@ SECTIONS = {
 	"claims_section": ("HR Manager", "Bursar"),
 	"residences_section": ("Accommodation Officer",),
 	"fees_office_section": ("Bursar", "Finance Officer"),
+	"purchasing_section": ("Bursar", "Procurement Manager"),
 	"academic_integrity_section": ("Examinations Officer",),
 	"recruitment_section": ("HR Manager",),
 	"library_section": ("Librarian",),
 	"announcements_section": ("Student Affairs Officer",),
 }
 KEEPERS = ("Registrar",)
+#: rules another part of the system keeps in step: called once after any of them changes
+AFTER_CHANGE = {
+	"purchase_order_receipt_required": "educore.procurement.orders.apply_buying_rules",
+	"purchase_exempt_supplier_groups": "educore.procurement.orders.apply_buying_rules",
+}
 
 
 def _saved(field: str):
@@ -124,6 +130,8 @@ def save(values: dict) -> dict:
 			frappe.throw(_("{0} must be one of the choices").format(df.label))
 		frappe.db.set_single_value(DOCTYPE, field, value)
 		changed.append(field)
+	for method in dict.fromkeys(AFTER_CHANGE[f] for f in changed if f in AFTER_CHANGE):
+		frappe.get_attr(method)()
 	if changed:
 		frappe.get_doc(
 			{
