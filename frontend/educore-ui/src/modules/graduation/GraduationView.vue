@@ -83,6 +83,7 @@ const columns: Column[] = [
   { key: "campus", label: "Campus", wide: true },
   { key: "credits", label: "Credits", align: "right" },
   { key: "outstanding", label: "Still to pass", wide: true },
+  { key: "award", label: "Class", wide: true },
   { key: "status", label: "Status" },
 ];
 const share = (r: Candidate) => (r.credits_needed ? Math.min(100, Math.round((100 * r.credits_passed) / r.credits_needed)) : 100);
@@ -203,6 +204,9 @@ async function settle() {
         <template v-if="row(r).status === 'Completed'">{{ formatDate(row(r).completed_on) }} · {{ row(r).reference }}</template>
         <template v-else-if="row(r).outstanding.length">{{ row(r).outstanding.join(", ") }}</template>
         <span v-else-if="row(r).status === 'Not yet'" class="ec-muted">{{ row(r).credits_needed - row(r).credits_passed }} more credits</span>
+      </template>
+      <template #cell-award="{ row: r }">
+        <span v-if="row(r).award?.summary" :class="{ 'ec-muted': row(r).status !== 'Completed' }">{{ row(r).award?.summary }}</span>
       </template>
       <template #cell-status="{ row: r }">
         <StatusTag kind="completion" :value="row(r).status" />

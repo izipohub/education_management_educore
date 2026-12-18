@@ -14,7 +14,23 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import AmendmentsPanel from "./AmendmentsPanel.vue";
-import { type Entry, type Sheet, approve, approvePlan, getSheet, returnPlan, moderate, publish, grantSpecial, publishSupplementary, reopenCa, returnSheet, workOut } from "./api";
+import {
+  type Entry,
+  type Sheet,
+  approve,
+  approvePlan,
+  getSheet,
+  grantSpecial,
+  moderate,
+  moderateSupplementary,
+  publish,
+  publishSupplementary,
+  reopenCa,
+  returnPlan,
+  returnSheet,
+  returnSupplementary,
+  workOut,
+} from "./api";
 
 /**
  * A class's marks for the department and the examinations office: the results and how the class did, who did
@@ -107,6 +123,32 @@ async function confirmPublishSupp() {
 }
 const suppRows = computed(() => rows.value.filter((e) => e.writes_supplementary));
 
+// the second sitting moderated by the department, as the first (where the university moderates second sittings)
+const suppInput = (e: Entry) => ({ student: e.student, supp_exam_mark: e.supp_exam_mark });
+const suppChanged = computed(() => {
+  const before = new Map((sheet.value?.entries ?? []).map((e) => [e.student, e.supp_exam_mark]));
+  return suppRows.value.some((e) => e.sitting_open && before.get(e.student) !== e.supp_exam_mark);
+});
+const moderatingSupp = ref(false);
+const suppReason = ref("");
+async function confirmModerateSupp() {
+  const entries = suppChanged.value ? suppRows.value.filter((e) => e.sitting_open).map(suppInput) : undefined;
+  if (await run(() => moderateSupplementary(props.group, entries, suppReason.value.trim() || undefined), "Supplementary marks moderated")) moderatingSupp.value = false;
+}
+const returningSupp = ref(false);
+const suppNote = ref("");
+async function confirmReturnSupp() {
+  if (await run(() => returnSupplementary(props.group, suppNote.value.trim()), "Supplementary marks returned")) returningSupp.value = false;
+}
+const suppNoteText = computed(() => {
+  const s = sheet.value;
+  if (!s) return "";
+  if (s.supp_status === "Published") return s.supp_board_reference ?? "Published";
+  if (s.supp_status === "Moderated") return "Moderated, with the examination board";
+  if (s.supp_status === "Submitted") return s.supp_moderation ? "Submitted, with the department" : "Submitted, with the examination board";
+  return "With the lecturer";
+});
+
 // a special examination for an absence with a valid reason (the examinations office)
 const granting = ref<Entry | null>(null);
 const specialReason = ref("");
@@ -143,7 +185,7 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
 <template>
   <RecordPage :back="back" :title="sheet ? `${sheet.code ?? sheet.course} ${sheet.campus?.replace(' Campus', '') ?? ''}` : undefined" :subtitle="subtitle" :error="error">
     <template v-if="sheet" #tags><StatusTag kind="marks" :value="sheet.status" /></template>
-    <template v-if="sheet && (sheet.can_moderate || sheet.can_approve || sheet.can_publish)" #actions>
+    <template v-if="sheet && (sheet.can_moderate || sheet.can_approve || sheet.can_publish || sheet.can_publish_supp || sheet.can_moderate_supp || sheet.can_return_supp)" #actions>
       <template v-if="sheet.can_moderate">
         <EcButton label="Return to lecturer" :disabled="busy" @click="(returning = true), (note = '')" />
         <EcButton label="Moderated" variant="primary" :disabled="busy" @click="(moderating = true), (reason = '')" />
@@ -153,7 +195,19 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
         <EcButton label="Approve" variant="primary" :disabled="busy" @click="(approving = true), (board = '')" />
       </template>
       <EcButton v-else-if="sheet.can_publish" label="Publish results" variant="primary" :loading="busy" @click="run(() => publish([group]), 'Results published')" />
-      <EcButton v-else-if="sheet.can_publish_supp" label="Publish supplementary results" variant="primary" :disabled="busy" @click="(publishingSupp = true), (suppBoard = '')" />
+      <template v-else-if="sheet.can_moderate_supp">
+        <EcButton label="Return supplementary to lecturer" :disabled="busy" @click="(returningSupp = true), (suppNote = '')" />
+        <EcButton label="Supplementary moderated" variant="primary" :disabled="busy" @click="(moderatingSupp = true), (suppReason = '')" />
+      </template>
+      <template v-else-if="sheet.can_publish_supp">
+        <EcButton
+          v-if="sheet.can_return_supp"
+          :label="sheet.supp_status === 'Moderated' ? 'Return supplementary to department' : 'Return supplementary to lecturer'"
+          :disabled="busy"
+          @click="(returningSupp = true), (suppNote = '')"
+        />
+        <EcButton label="Publish supplementary results" variant="primary" :disabled="busy" @click="(publishingSupp = true), (suppBoard = '')" />
+      </template>
     </template>
 
     <p v-if="changes" class="own-work warn">The class list changed after these marks were submitted ({{ changes }}). Return the marks to the lecturer to bring them in step.</p>
@@ -242,14 +296,28 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
       <p v-else class="none ec-muted">The lecturer has not entered marks yet</p>
     </EcPanel>
 
-    <EcPanel v-if="sheet && suppRows.length && sheet.status === 'Published'" title="Supplementary and special examinations" :note="sheet.supp_status === 'Published' ? sheet.supp_board_reference ?? 'Published' : sheet.supp_status === 'Submitted' ? 'Marks submitted' : 'With the lecturer'" flush>
+    <EcPanel v-if="sheet && sheet.supp_status && (sheet.supp_examiner || (sheet.examiners.length && sheet.supp_status === 'Moderated'))" title="External examiner, second sitting">
+      <p v-if="sheet.supp_examiner" class="examiner">
+        <strong>{{ sheet.supp_examiner.verdict }}</strong><template v-if="sheet.supp_examiner.report">: {{ sheet.supp_examiner.report }}</template>
+        <span class="ec-muted"> ({{ sheet.supp_examiner.by }})</span>
+      </p>
+      <p v-else class="examiner ec-muted">{{ sheet.examiners.join(", ") }} {{ sheet.examiners.length === 1 ? "has" : "have" }} not reviewed the second-sitting marks yet.</p>
+    </EcPanel>
+
+    <p v-if="sheet?.supp_return_note && sheet.supp_status !== 'Published'" class="own-work ec-muted">Supplementary marks returned with: {{ sheet.supp_return_note }}</p>
+
+    <EcPanel v-if="sheet && suppRows.length && sheet.status === 'Published'" title="Supplementary and special examinations" :note="suppNoteText" flush>
       <table class="ec-table">
         <thead><tr><th>Student</th><th class="num">First attempt</th><th class="num">Examination</th><th class="num">Final</th><th>Result</th></tr></thead>
         <tbody>
           <tr v-for="e in suppRows" :key="e.student">
             <td>{{ e.student_name }}<div class="ec-muted">{{ e.sitting }}<template v-if="e.special_reason"> · {{ e.special_reason }}</template></div></td>
             <td class="num">{{ e.sitting === "Special" ? "Absent" : (e.first_final_mark ?? e.final_mark) }}</td>
-            <td class="num">{{ e.supp_exam_mark ?? "" }}<div v-if="e.sitting === 'Supplementary' && e.special_exam_mark != null" class="ec-muted">Special {{ e.special_exam_mark }}</div></td>
+            <td class="num">
+              <InputNumber v-if="sheet.can_moderate_supp && e.sitting_open" v-model="e.supp_exam_mark" :min="0" :max="100" :max-fraction-digits="1" size="small" :aria-label="`Second examination, ${e.student_name}`" fluid />
+              <template v-else>{{ e.supp_exam_mark ?? "" }}</template>
+              <div v-if="e.sitting === 'Supplementary' && e.special_exam_mark != null" class="ec-muted">Special {{ e.special_exam_mark }}</div>
+            </td>
             <td class="num">{{ e.first_result && !e.sitting_open ? e.final_mark : "" }}</td>
             <td><StatusTag v-if="e.first_result && !e.sitting_open" kind="result" :value="e.result" /></td>
           </tr>
@@ -282,6 +350,9 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
           <div v-if="sheet.trail.approved_on"><dt>Approved</dt><dd>{{ formatDate(sheet.trail.approved_on) }} · {{ sheet.trail.board_reference }}</dd></div>
           <div v-if="sheet.trail.published_on"><dt>Published</dt><dd>{{ formatDate(sheet.trail.published_on) }}</dd></div>
           <div v-if="!sheet.trail.submitted_on"><dt>Status</dt><dd>With the lecturer</dd></div>
+          <div v-if="sheet.supp_trail?.submitted_on"><dt>Supplementary submitted</dt><dd>{{ formatDate(sheet.supp_trail.submitted_on) }}</dd></div>
+          <div v-if="sheet.supp_trail?.moderated_on"><dt>Supplementary moderated</dt><dd>{{ formatDate(sheet.supp_trail.moderated_on) }} · {{ sheet.supp_trail.moderated_by }}</dd></div>
+          <div v-if="sheet.supp_trail?.published_on"><dt>Supplementary published</dt><dd>{{ formatDate(sheet.supp_trail.published_on) }}</dd></div>
         </dl>
       </EcPanel>
     </template>
@@ -320,6 +391,27 @@ const ownWork = computed(() => Boolean(sheet.value?.teaching && sheet.value.stat
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="reopening = false" />
       <EcButton label="Reopen" variant="primary" :loading="busy" :disabled="!reopenNote.trim()" @click="confirmReopen" />
+    </template>
+  </EcModal>
+
+  <EcModal :open="moderatingSupp" title="Mark the supplementary marks as moderated" description="They go to the external examiner and the examination board" @update:open="(v: boolean) => (moderatingSupp = v)">
+    <EcField v-if="suppChanged" label="Why the marks were changed" for="supp-reason" hint="Kept beside each changed mark">
+      <Textarea id="supp-reason" v-model="suppReason" rows="2" auto-resize fluid />
+    </EcField>
+    <p v-else class="ec-muted">The marks stand as the lecturer submitted them.</p>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="moderatingSupp = false" />
+      <EcButton label="Moderated" variant="primary" :loading="busy" :disabled="suppChanged && !suppReason.trim()" @click="confirmModerateSupp" />
+    </template>
+  </EcModal>
+
+  <EcModal :open="returningSupp" title="Return the supplementary marks" @update:open="(v: boolean) => (returningSupp = v)">
+    <EcField label="What needs changing" for="supp-note">
+      <Textarea id="supp-note" v-model="suppNote" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="returningSupp = false" />
+      <EcButton label="Return" variant="danger" :loading="busy" :disabled="!suppNote.trim()" @click="confirmReturnSupp" />
     </template>
   </EcModal>
 

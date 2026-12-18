@@ -16,6 +16,7 @@ import { computed, onMounted, ref } from "vue";
 import { formatDate, formatMoney } from "@/core/format";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { myResults } from "@/modules/examinations/api";
+import { resultLabel } from "@/modules/records/api";
 import { type StudentOverview, getOverview } from "./api";
 import StudiesRequestCard from "./StudiesRequestCard.vue";
 import DisciplineCard from "./DisciplineCard.vue";
@@ -235,19 +236,19 @@ const feeStatus = computed(() => {
 
       <template v-if="view === 'studies'">
       <section v-for="year in resultYears" :key="year" class="block">
-        <h2>Results {{ year }}</h2>
+        <h2>{{ year ? `Results ${year}` : "Recognised modules" }}</h2>
         <table class="results">
           <thead>
             <tr><th>Code</th><th>Course</th><th class="num">Credits</th><th class="num">Final mark</th><th>Grade</th><th>Result</th></tr>
           </thead>
           <tbody>
-            <tr v-for="r in results.filter((x) => x.academic_year === year)" :key="r.student_group">
+            <tr v-for="r in results.filter((x) => x.academic_year === year)" :key="`${r.student_group ?? r.recognised}-${r.course}`">
               <td>{{ r.code }}</td>
               <td>{{ r.course }}</td>
               <td class="num">{{ r.credits }}</td>
               <td class="num">{{ r.final_mark ?? "" }}</td>
               <td>{{ r.grade ?? "" }}</td>
-              <td><StatusTag kind="result" :value="r.result" /></td>
+              <td><span v-if="r.recognised && r.recognised !== 'Earlier result'">{{ resultLabel(r) }}</span><StatusTag v-else kind="result" :value="r.result" /></td>
             </tr>
           </tbody>
         </table>
