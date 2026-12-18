@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -212,6 +212,13 @@
    "fieldtype": "Check",
    "label": "A student keeping to a payment arrangement may register and is cleared for the debt it covers",
    "default": "1"
+  },
+  {
+   "fieldname": "allocate_credit_to_new_invoices",
+   "fieldtype": "Check",
+   "label": "Set money a student or sponsor paid ahead against their new invoices automatically",
+   "default": "1",
+   "description": "A deposit, an overpayment or a credit pays the next invoice, oldest first. Turn off only where Finance reconciles accounts by hand."
   },
   {
    "fieldname": "academic_integrity_section",
@@ -427,6 +434,7 @@
   "arrangements_allowed",
   "arrangement_max_months",
   "arrangement_clears",
+  "allocate_credit_to_new_invoices",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",

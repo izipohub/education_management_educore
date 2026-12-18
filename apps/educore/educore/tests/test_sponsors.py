@@ -21,6 +21,8 @@ class TestSponsors(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		self.invoice = sponsors.year_invoice(self.student, "2026")
 		frappe.db.savepoint("sponsors_test")
+		# these tests follow the sponsor's share; money paid ahead is set off separately (test_student_payments)
+		frappe.db.set_single_value("Institution Settings", "allocate_credit_to_new_invoices", 0)
 		frappe.set_user(FINANCIAL_AID)
 
 	def tearDown(self):

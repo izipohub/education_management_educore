@@ -225,6 +225,10 @@ def _apply(name: str) -> str | None:
 	bill.submit()
 
 	doc.db_set({"status": INVOICED, "amount": amount, "sponsor_invoice": bill.name, "credit_note": credit})
+	# what the sponsor paid ahead pays this bill (a credit the student is left with is set off by the daily run)
+	from educore.finance import advances
+
+	advances.allocate(customer, invoice.company)
 	return bill.name
 
 

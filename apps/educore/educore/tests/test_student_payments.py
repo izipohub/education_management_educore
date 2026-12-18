@@ -47,6 +47,38 @@ class TestStudentPayments(IntegrationTestCase):
 		self.assertEqual(rules.outstanding(self.student), 0)
 		self.assertEqual(rules.paid_in_advance(self.student), 2000)
 
+	def _charge(self, amount: float) -> str:
+		from educore.finance import charges
+
+		campus = frappe.db.get_value("Student", self.student, "campus")
+		return charges.invoice(self.student, campus, "Late Registration Fee", "Test charge", amount, "Test charge")
+
+	def test_money_paid_ahead_pays_the_next_invoice(self):
+		owed = rules.outstanding(self.student)
+		_deposit(owed + 2000, f"DEPOSIT {self.student}")
+		student_payments.match_bank_transactions()
+		self.assertEqual(rules.paid_in_advance(self.student), 2000)
+		invoice = self._charge(1500)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "outstanding_amount"), 0)
+		self.assertEqual(rules.outstanding(self.student), 0)
+		self.assertEqual(rules.paid_in_advance(self.student), 500)
+
+	def test_finance_can_leave_money_paid_ahead_unallocated(self):
+		from educore.finance import advances
+
+		frappe.db.set_single_value("Institution Settings", advances.SETTING, 0)
+		owed = rules.outstanding(self.student)
+		_deposit(owed + 2000, f"DEPOSIT {self.student}")
+		student_payments.match_bank_transactions()
+		invoice = self._charge(1500)
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "outstanding_amount"), 1500)
+		# the daily run picks it up once the setting is back on
+		frappe.db.set_single_value("Institution Settings", advances.SETTING, 1)
+		customer = frappe.db.get_value("Sales Invoice", invoice, "customer")
+		self.assertIn(customer, [c for c, _company in advances.open_accounts()])
+		advances.allocate(customer, frappe.db.get_value("Sales Invoice", invoice, "company"))
+		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "outstanding_amount"), 0)
+
 	def test_a_deposit_without_a_number_waits_for_finance_to_assign_it(self):
 		line = _deposit(1500, "CASH DEP OSHAKATI T IIYAMBO")
 		student_payments.match_bank_transactions()
