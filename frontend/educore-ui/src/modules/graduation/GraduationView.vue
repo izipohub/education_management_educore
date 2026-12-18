@@ -20,7 +20,7 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type Candidate, type Candidates, type Completion, confirmCompletion, listCandidates } from "./api";
+import { type Candidate, type Candidates, type Completion, confirmCompletion, listCandidates, settleReview } from "./api";
 
 /**
  * Graduation: every student's progress towards completing their programme (required courses and credits, from
@@ -114,6 +114,30 @@ async function confirm() {
     saving.value = false;
   }
 }
+
+// completions put under review by a result changed after them (Registrar)
+const reviews = computed(() => (page.value?.rows ?? []).filter((r) => r.status === "Completed" && r.review));
+const reviewing = ref<{ student: Candidate; keep: boolean } | null>(null);
+const decision = ref("");
+function openReview(student: Candidate, keep: boolean) {
+  reviewing.value = { student, keep };
+  decision.value = "";
+}
+async function settle() {
+  if (!reviewing.value) return;
+  saving.value = true;
+  try {
+    const { student, keep } = reviewing.value;
+    await settleReview(student.name, keep, decision.value.trim());
+    toast.add({ severity: "success", summary: keep ? "Completion kept" : "Completion withdrawn", life: 3000 });
+    reviewing.value = null;
+    await load();
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not recorded", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
@@ -129,6 +153,24 @@ async function confirm() {
     </PageHeader>
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+
+    <section v-if="reviews.length" class="ec-card reviews">
+      <h2 class="h">Completions to review</h2>
+      <p class="ec-muted small">A result changed after these students completed, and they no longer meet their programme's requirements. Their certificates wait until the Senate keeps or withdraws the completion.</p>
+      <ul>
+        <li v-for="r in reviews" :key="r.name">
+          <div>
+            <span class="who">{{ r.student_name }} <span class="ec-muted">· {{ r.program }}</span></span>
+            <span class="sub wrap">{{ r.review }}</span>
+          </div>
+          <span class="spacer" />
+          <template v-if="page?.can_confirm">
+            <EcButton label="Keep" size="sm" @click="openReview(r, true)" />
+            <EcButton label="Withdraw" size="sm" variant="danger" @click="openReview(r, false)" />
+          </template>
+        </li>
+      </ul>
+    </section>
 
     <DataTable
       :columns="columns"
@@ -164,6 +206,7 @@ async function confirm() {
       </template>
       <template #cell-status="{ row: r }">
         <StatusTag kind="completion" :value="row(r).status" />
+        <span v-if="row(r).review" class="sub">Under review</span>
         <span v-if="row(r).held && row(r).status !== 'Completed'" class="sub">{{ row(r).held }}</span>
         <span v-else-if="notCleared(row(r))" class="sub">Not financially cleared</span>
       </template>
@@ -188,9 +231,63 @@ async function confirm() {
       <EcButton :label="`Record ${chosen.length}`" variant="primary" :loading="saving" :disabled="!chosen.length || !reference.trim()" @click="confirm" />
     </template>
   </EcModal>
+  <EcModal
+    :open="Boolean(reviewing)"
+    :title="reviewing?.keep ? 'Keep the completion' : 'Withdraw the completion'"
+    :description="reviewing?.keep ? 'The change does not affect the award; the certificate can be printed again' : 'The student no longer holds the award, and is told'"
+    size="sm"
+    @update:open="(v: boolean) => !v && (reviewing = null)"
+  >
+    <p v-if="reviewing" class="small">{{ reviewing.student.student_name }} · {{ reviewing.student.program }}</p>
+    <EcField label="Senate meeting" for="decided" hint="E.g. Senate, 05-12-2026">
+      <InputText id="decided" v-model="decision" fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="reviewing = null" />
+      <EcButton :label="reviewing?.keep ? 'Keep' : 'Withdraw'" :variant="reviewing?.keep ? 'primary' : 'danger'" :loading="saving" :disabled="!decision.trim()" @click="settle" />
+    </template>
+  </EcModal>
 </template>
 
 <style scoped>
+.reviews {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+.reviews .h {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.reviews ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviews li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.wrap {
+  white-space: normal;
+}
+
+.small {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
 .list-page {
   display: grid;
   gap: 1rem;

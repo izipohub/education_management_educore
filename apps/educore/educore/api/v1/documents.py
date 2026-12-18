@@ -463,7 +463,7 @@ def academic_record_html(student: str) -> str:
 	completed = doc.get("educore_completed_on")
 
 	rows = frappe.db.sql(
-		"""select ms.academic_year, ms.course, e.final_mark, e.grade, e.result, e.first_result
+		"""select ms.academic_year, ms.course, e.final_mark, e.grade, e.result, e.first_result, e.published_sitting
 		from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
 		where ms.status = 'Published' and e.student = %s order by ms.academic_year, ms.course""",
 		student,
@@ -482,7 +482,8 @@ def academic_record_html(student: str) -> str:
 			if r.result == "Pass":
 				passed += credits
 			shown_final = f"{flt(r.final_mark):g}" if r.result not in ("Not admitted", "Absent") and r.final_mark is not None else ""
-			note = " (supplementary)" if r.first_result else ""
+			# the examination the result came from, where it was not the main one
+			note = {"Special": " (special examination)", "Supplementary": " (supplementary)"}.get(r.published_sitting or "", " (supplementary)" if r.first_result else "")
 			lines += (
 				f"<tr><td>{_e(code or r.course)}</td><td>{_e(r.course)}</td><td class='num'>{_e(nqf)}</td><td class='num'>{credits}</td>"
 				f"<td class='num'>{_e(shown_final)}</td><td>{_e(r.grade)}</td><td>{_e(r.result)}{_e(note)}</td></tr>"
@@ -599,6 +600,8 @@ def award_certificate(student: str):
 	doc.check_permission("read")
 	if not doc.get("educore_completed_on"):
 		frappe.throw(_("{0} has not completed a programme").format(doc.student_name))
+	if doc.get("educore_completion_review"):
+		frappe.throw(_("{0}'s completion is under review: {1}").format(doc.student_name, doc.educore_completion_review))
 	# the original certificate is handed over once the student is financially cleared (educore.finance.clearance)
 	from educore.finance.clearance import require_for_graduation
 

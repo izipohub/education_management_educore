@@ -4,4 +4,4 @@
  */
 export const ADMISSION = ["admission_decision", "admission_reconsider"];
 export const CURRICULUM = ["curriculum_version", "curriculum_senate"];
-export const EXAMS = ["marks", "results"];
+export const EXAMS = ["marks", "results", "result_amendment"];

@@ -9,6 +9,7 @@ from educore.api.v1 import committees
 from educore.api.v1 import examinations as exams
 from educore.api.v1 import notifications as api
 from educore.staff import leave
+from educore.tests.utils import no_ca_deadline
 
 D = "@educore.localhost"
 LECTURER = "lecturer.comp.whk" + D
@@ -25,6 +26,7 @@ class TestNotifications(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("notifications_test")
+		no_ca_deadline(self)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
