@@ -329,6 +329,29 @@
    "fieldtype": "Check",
    "label": "A panel member sees the other members' scores only after giving their own",
    "default": "1"
+  },
+  {
+   "fieldname": "library_section",
+   "fieldtype": "Section Break",
+   "label": "Library"
+  },
+  {
+   "fieldname": "library_holds_on",
+   "fieldtype": "Check",
+   "label": "The library places holds for unreturned books and unpaid fines",
+   "default": "1"
+  },
+  {
+   "fieldname": "library_hold_blocks_cancellation",
+   "fieldtype": "Check",
+   "label": "A library hold stops a cancellation of studies until it is lifted",
+   "default": "1"
+  },
+  {
+   "fieldname": "library_fine_hold_from",
+   "fieldtype": "Currency",
+   "label": "Fines the library system reports place a hold from (0: any fine)",
+   "default": "0"
   }
  ],
  "track_changes": 1,
@@ -423,6 +446,10 @@
   "post_request_open_vacancy",
   "panel_criteria",
   "panel_scale",
-  "panel_scores_hidden"
+  "panel_scores_hidden",
+  "library_section",
+  "library_holds_on",
+  "library_hold_blocks_cancellation",
+  "library_fine_hold_from"
  ]
 }

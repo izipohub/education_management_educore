@@ -46,7 +46,7 @@
    "fieldname": "office",
    "fieldtype": "Select",
    "label": "Placed by office",
-   "options": "Finance\nRegistry\nStudent Affairs\nAccommodation",
+   "options": "Finance\nRegistry\nStudent Affairs\nAccommodation\nLibrary",
    "default": "Finance",
    "in_list_view": 1,
    "in_standard_filter": 1,

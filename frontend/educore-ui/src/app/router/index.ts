@@ -4,6 +4,7 @@ import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import { MISCONDUCT_ROLES, REGISTER_ROLES } from "@/modules/integrity/api";
 import { ANNOUNCEMENT_ROLES } from "@/modules/announcements/api";
 import { PANEL_ROLES } from "@/modules/recruitment/api";
+import { LIBRARY_ROLES } from "@/modules/library/api";
 import { RESIDENCE_ROLES } from "@/modules/residences/api";
 import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
@@ -83,6 +84,12 @@ export const router = createRouter({
           name: "announcements",
           component: () => import("@/modules/announcements/AnnouncementsView.vue"),
           meta: { title: "Announcements", roles: ANNOUNCEMENT_ROLES },
+        },
+        {
+          path: "library-holds",
+          name: "library-holds",
+          component: () => import("@/modules/library/LibraryHoldsView.vue"),
+          meta: { title: "Library holds", roles: LIBRARY_ROLES },
         },
         {
           path: "post-requests",

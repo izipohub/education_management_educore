@@ -7,6 +7,7 @@ import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
 import { REGISTER_ROLES } from "@/modules/integrity/api";
 import { SEND_ROLES as ANNOUNCE_ROLES } from "@/modules/announcements/api";
 import { POST_REQUEST_ROLES } from "@/modules/recruitment/api";
+import { LIBRARY_ROLES } from "@/modules/library/api";
 import {
   Award,
   BadgeCheck,
@@ -192,6 +193,7 @@ const NAV: NavItem[] = [
   { label: "Admissions", icon: UserPlus, to: "/admissions", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION, section: "Academic" },
   { label: "Registration", icon: UserCheck, to: "/registrations", roles: REGISTRATION_ROLES, approvals: ["registration"], section: "Academic" },
   { label: "Students", icon: Users, to: "/students", roles: RECORD_ROLES, section: "Academic" },
+  { label: "Library holds", icon: LibraryBig, to: "/library-holds", roles: LIBRARY_ROLES, section: "Academic" },
   { label: "Student cards", icon: IdCard, to: "/student-cards", roles: CARD_ROLES, section: "Academic" },
   { label: "Changes to studies", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },

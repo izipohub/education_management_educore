@@ -1325,3 +1325,76 @@ class TestPostRequests(IntegrationTestCase):
 	def test_post_requests_are_not_written_through_the_rest_api(self):
 		doc = frappe.get_doc({"doctype": "Post Request", "department": self.computing, "designation": "Lecturer", "justification": "x"})
 		self.assertRaises(frappe.PermissionError, doc.insert, ignore_permissions=True)
+
+
+LIBRARIAN = "librarian.whk" + D
+STUDENT_OSH_LIB = "student1.osh" + D
+REGISTRY_WHK = "registry-officer.whk" + D
+
+
+class TestLibraryHolds(IntegrationTestCase):
+	"""15. A Library office: the Librarian's holds block registration, transcripts, graduation and cancellation"""
+
+	def setUp(self):
+		from educore.finance import clearance, library
+
+		self.lib, self.clearance = library, clearance
+		frappe.set_user("Administrator")
+		self.student = frappe.db.get_value("Student", {"user": STUDENT}, "name")
+		self.osh = frappe.db.get_value("Student", {"user": STUDENT_OSH_LIB}, "name")
+		if not (self.student and self.osh and frappe.db.exists("User", LIBRARIAN)):
+			self.skipTest("run the demo setup and educore.access.test_users.create first")
+		frappe.db.savepoint("library")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="library")
+
+	def test_the_librarian_places_and_lifts_a_hold_on_their_campus(self):
+		frappe.set_user(LIBRARIAN)
+		hold = self.lib.place(self.student, "Three books overdue since October")
+		self.assertEqual(frappe.db.get_value("Student Hold", hold, "office"), self.clearance.LIBRARY)
+		state = self.clearance.status(self.student)
+		self.assertFalse(state["cleared"])
+		self.assertTrue(any("Library" in r for r in state["reasons"]))
+		self.assertTrue(frappe.db.exists("EduCore Notification", {"user": STUDENT, "reference_name": hold}))
+		self.assertIn(hold, [h["name"] for h in self.lib.holds()])
+		self.assertRaises(frappe.PermissionError, self.lib.place, self.osh, "Not my campus")
+		self.assertRaises(frappe.ValidationError, self.lib.lift, hold, "")
+		self.lib.lift(hold, "Books returned")
+		self.assertEqual(frappe.db.get_value("Student Hold", hold, "status"), self.clearance.LIFTED)
+
+	def test_only_the_librarian_keeps_library_holds(self):
+		frappe.set_user(REGISTRY_WHK)
+		self.assertRaises(frappe.PermissionError, self.lib.place, self.student, "x")
+		frappe.set_user("Administrator")
+		finance_hold = self.clearance.place(self.student, "Fees", self.clearance.FINANCE)
+		frappe.set_user(LIBRARIAN)
+		self.assertRaises(frappe.PermissionError, self.lib.lift, finance_hold, "Not mine")
+
+	def test_the_library_system_report_places_and_lifts_its_own_hold(self):
+		frappe.set_user(LIBRARIAN)
+		manual = self.lib.place(self.student, "Damaged book")
+		self.assertEqual(self.lib.report(self.student, books_out=2)["hold"], "placed")
+		self.assertEqual(self.lib.report(self.student, books_out=2)["hold"], "unchanged")
+		self.assertEqual(self.lib.report(self.student, books_out=0, fines=0)["hold"], "lifted")
+		self.assertEqual(frappe.db.get_value("Student Hold", manual, "status"), self.clearance.ACTIVE)
+
+	def test_fines_below_the_amount_place_no_hold(self):
+		frappe.db.set_single_value("Institution Settings", "library_fine_hold_from", 50)
+		frappe.set_user(LIBRARIAN)
+		self.assertEqual(self.lib.report(self.student, fines=20)["hold"], "unchanged")
+		self.assertEqual(self.lib.report(self.student, fines=60)["hold"], "placed")
+
+	def test_a_library_hold_stops_a_cancellation_where_the_university_says_so(self):
+		frappe.set_user(LIBRARIAN)
+		self.lib.place(self.student, "Books out")
+		frappe.set_user("Administrator")
+		self.assertTrue(self.lib.stops_cancellation(self.student))
+		frappe.db.set_single_value("Institution Settings", "library_hold_blocks_cancellation", 0)
+		self.assertFalse(self.lib.stops_cancellation(self.student))
+
+	def test_the_university_can_turn_library_holds_off(self):
+		frappe.db.set_single_value("Institution Settings", "library_holds_on", 0)
+		frappe.set_user(LIBRARIAN)
+		self.assertRaises(frappe.ValidationError, self.lib.place, self.student, "x")

@@ -212,6 +212,7 @@ export const RECORD_ROLES = [
   "Student Affairs Officer",
   "Financial Aid Officer",
   "Accommodation Officer",
+  "Librarian",
   ];
 
 export async function correctParticulars(student: string, changes: Partial<Record<CorrectableField, string>>, reason: string, file: File): Promise<StudentRecord> {

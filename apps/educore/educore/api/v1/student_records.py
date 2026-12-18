@@ -28,6 +28,8 @@ RECORD_ROLES = (
 	"Financial Aid Officer",
 	# contact details and support needs of residence applicants and residents (only those: _residence_only)
 	"Accommodation Officer",
+	# who the student is and their holds, to place and lift the library's (educore.finance.library)
+	"Librarian",
 	)
 
 
@@ -460,7 +462,7 @@ def _hold_office() -> str | None:
 	from educore.finance import clearance
 
 	office = clearance.office_of()
-	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS, clearance.ACCOMMODATION) else None
+	return office if office in (clearance.REGISTRY, clearance.STUDENT_AFFAIRS, clearance.ACCOMMODATION, clearance.LIBRARY) else None
 
 
 def _may_hold(student: str) -> str:
@@ -468,7 +470,7 @@ def _may_hold(student: str) -> str:
 	frappe.get_doc("Student", student).check_permission("read")  # campus and faculty scope
 	office = _hold_office()
 	if not office:
-		frappe.throw(_("Holds on a student record are placed by the Registry, Student Affairs and Accommodation"), frappe.PermissionError)
+		frappe.throw(_("Holds on a student record are placed by the Registry, Student Affairs, Accommodation and the Library"), frappe.PermissionError)
 	return office
 
 
