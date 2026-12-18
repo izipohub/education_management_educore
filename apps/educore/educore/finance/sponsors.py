@@ -271,11 +271,10 @@ def record_payment(sponsor: str, bank_transaction: str) -> str | None:
 
 def match_bank_transactions() -> int:
 	"""Scheduled hourly: a deposit naming one sponsor number is that sponsor's payment"""
-	from educore.finance.student_payments import unallocated_deposits
+	from educore.finance.student_payments import book_each, unallocated_deposits
 
-	matched = 0
-	for deposit in unallocated_deposits():
+	def book(deposit):
 		numbers = [n for n in sponsor_numbers_in(deposit.description, deposit.reference_number) if frappe.db.exists("Sponsor", n)]
-		if len(numbers) == 1 and record_payment(numbers[0], deposit.name):
-			matched += 1
-	return matched
+		return len(numbers) == 1 and record_payment(numbers[0], deposit.name)
+
+	return book_each(unallocated_deposits(mentioning="SPN-"), book)

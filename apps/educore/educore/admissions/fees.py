@@ -111,23 +111,16 @@ def match_bank_transactions() -> int:
 	settings = rules.settings()
 	if not (settings.fee_bank_account and settings.fee_income_account):
 		return 0
-	matched = 0
-	deposits = frappe.get_all(
-		"Bank Transaction",
-		filters={
-			"docstatus": 1,
-			"bank_account": settings.fee_bank_account,
-			"deposit": (">", 0),
-			"unallocated_amount": (">", 0),
-		},
-		fields=["name", "date", "deposit", "unallocated_amount", "description", "reference_number"],
-		order_by="date asc, name asc",
-	)
-	for deposit in deposits:
+	from educore.finance.student_payments import book_each, unallocated_deposits
+
+	def book(deposit):
+		booked = False
 		for reference in references_in(deposit.description, deposit.reference_number):
 			if frappe.db.exists("Student Applicant", {"name": reference, "educore_applicant_user": ("is", "set")}):
-				if record_payment(reference, deposit.name):
-					matched += 1
+				booked = record_payment(reference, deposit.name) or booked
+		return booked
+
+	matched = book_each(unallocated_deposits(mentioning="-APP-", bank_accounts=[settings.fee_bank_account]), book)
 	# no commit here: a scheduled job and a web request each commit when they finish (and a test rolls back)
 	return matched
 
