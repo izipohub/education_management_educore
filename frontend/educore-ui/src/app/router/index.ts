@@ -1,3 +1,12 @@
+import { BURSARY_ROLES } from "@/modules/bursaries/api";
+import { CLAIM_ROLES } from "@/modules/claims/api";
+import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
+import { MISCONDUCT_ROLES, REGISTER_ROLES } from "@/modules/integrity/api";
+import { ANNOUNCEMENT_ROLES } from "@/modules/announcements/api";
+import { PANEL_ROLES } from "@/modules/recruitment/api";
+import { LIBRARY_ROLES } from "@/modules/library/api";
+import { RESIDENCE_ROLES } from "@/modules/residences/api";
+import { RULE_ROLES } from "@/modules/institution/rules";
 import { CARD_ROLES } from "@/core/documents";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { createRouter, createWebHistory } from "vue-router";
@@ -10,6 +19,8 @@ import { MANAGEMENT_ROLES } from "@/modules/management/api";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
+import { CATALOGUE_APPROVALS, CATALOGUE_ROLES } from "@/modules/catalogue/api";
+import { ACCESS_APPROVALS, ACCESS_ROLES } from "@/modules/hr/access";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, ASSESSMENT_TYPE_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
 import { APPOINT_ROLES, EXAMINER_ROLES } from "@/modules/examinations/externalExaminers";
@@ -57,6 +68,84 @@ export const router = createRouter({
       component: () => import("@/core/layouts/AppLayout.vue"),
       children: [
         { path: "", name: "home", component: () => import("@/modules/home/HomeView.vue"), meta: { title: "Home" } },
+        {
+          path: "university-rules",
+          name: "university-rules",
+          component: () => import("@/modules/institution/RulesView.vue"),
+          meta: { title: "University rules", roles: RULE_ROLES },
+        },
+        {
+          path: "bursaries",
+          name: "bursaries",
+          component: () => import("@/modules/bursaries/BursariesView.vue"),
+          meta: { title: "Bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"] },
+        },
+        {
+          path: "announcements",
+          name: "announcements",
+          component: () => import("@/modules/announcements/AnnouncementsView.vue"),
+          meta: { title: "Announcements", roles: ANNOUNCEMENT_ROLES },
+        },
+        {
+          path: "library-holds",
+          name: "library-holds",
+          component: () => import("@/modules/library/LibraryHoldsView.vue"),
+          meta: { title: "Library holds", roles: LIBRARY_ROLES },
+        },
+        {
+          path: "post-requests",
+          name: "post-requests",
+          component: () => import("@/modules/recruitment/PostRequestsView.vue"),
+          meta: { title: "Post requests", roles: PANEL_ROLES, approvals: ["post_request", "post_request_hr"] },
+        },
+        {
+          path: "exam-registers",
+          name: "exam-registers",
+          component: () => import("@/modules/integrity/RegistersView.vue"),
+          meta: { title: "Sitting registers", roles: REGISTER_ROLES },
+        },
+        {
+          path: "academic-misconduct",
+          name: "academic-misconduct",
+          component: () => import("@/modules/integrity/MisconductView.vue"),
+          meta: { title: "Academic misconduct", roles: MISCONDUCT_ROLES, approvals: ["academic_misconduct"] },
+        },
+        {
+          path: "counter",
+          name: "counter",
+          component: () => import("@/modules/fees/CounterView.vue"),
+          meta: { title: "Fees counter", roles: COUNTER_ROLES, approvals: ["cash_up"] },
+        },
+        {
+          path: "fee-corrections",
+          name: "fee-corrections",
+          component: () => import("@/modules/fees/FeeCorrectionsView.vue"),
+          meta: { title: "Fee corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"] },
+        },
+        {
+          path: "claims",
+          name: "claims",
+          component: () => import("@/modules/claims/ClaimsView.vue"),
+          meta: { title: "Claims", roles: CLAIM_ROLES, approvals: ["staff_claim"] },
+        },
+        {
+          path: "residences",
+          name: "residences",
+          component: () => import("@/modules/residences/ResidencesView.vue"),
+          meta: { title: "Residences", roles: RESIDENCE_ROLES },
+        },
+        {
+          path: "my-wards",
+          name: "my-wards",
+          component: () => import("@/modules/guardian/GuardianView.vue"),
+          meta: { title: "My wards", roles: ["Guardian"] },
+        },
+        {
+          path: "my-sponsorships",
+          name: "my-sponsorships",
+          component: () => import("@/modules/sponsor/SponsorPortalView.vue"),
+          meta: { title: "Sponsored students", roles: ["Sponsor"] },
+        },
         {
           path: "admissions",
           name: "admissions",
@@ -453,6 +542,12 @@ export const router = createRouter({
           meta: { title: "Payroll", roles: PAYROLL_ROLES, approvals: ["payroll"] },
         },
         {
+          path: "staff-access",
+          name: "staff-access",
+          component: () => import("@/modules/hr/StaffAccessView.vue"),
+          meta: { title: "Staff access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS },
+        },
+        {
           path: "approval-matrix",
           name: "approval-matrix",
           component: () => import("@/modules/setup/ApprovalMatrixView.vue"),
@@ -481,6 +576,12 @@ export const router = createRouter({
           name: "view-as",
           component: () => import("@/modules/support/ViewAsView.vue"),
           meta: { title: "View as", roles: ICT_ROLES },
+        },
+        {
+          path: "catalogue",
+          name: "catalogue",
+          component: () => import("@/modules/catalogue/CatalogueView.vue"),
+          meta: { title: "Catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS },
         },
         {
           path: "curriculum",
@@ -668,6 +769,11 @@ router.beforeEach(async (to) => {
   }
   if (to.name === "home" && session.hasRole("Applicant") && !session.hasRole("University Staff")) {
     return { name: "application" };
+  }
+  // a guardian's home is their wards; a sponsor's, its students
+  if (to.name === "home" && !session.hasRole("University Staff")) {
+    if (session.hasRole("Guardian")) return { name: "my-wards" };
+    if (session.hasRole("Sponsor")) return { name: "my-sponsorships" };
   }
   return true;
 });

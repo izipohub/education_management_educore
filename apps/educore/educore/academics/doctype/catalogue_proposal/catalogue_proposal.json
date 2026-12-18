@@ -1,0 +1,216 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Catalogue Proposal",
+ "autoname": "format:CPR-{YYYY}-{#####}",
+ "track_changes": 1,
+ "title_field": "title",
+ "description": "A new course or programme proposed by a faculty and approved for the catalogue",
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Course\nProgramme",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Proposed\nApproved\nReturned\nWithdrawn",
+   "default": "Proposed",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1
+  },
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "Department",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "credits",
+   "fieldtype": "Int",
+   "label": "Credits"
+  },
+  {
+   "fieldname": "nqf_level",
+   "fieldtype": "Int",
+   "label": "NQF level"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "qualification_type",
+   "fieldtype": "Data",
+   "label": "Qualification type",
+   "depends_on": "eval:doc.kind=='Programme'"
+  },
+  {
+   "fieldname": "duration_years",
+   "fieldtype": "Float",
+   "label": "Minimum duration (years)",
+   "depends_on": "eval:doc.kind=='Programme'"
+  },
+  {
+   "fieldname": "study_level",
+   "fieldtype": "Select",
+   "label": "Study level",
+   "options": "\nUndergraduate\nPostgraduate",
+   "depends_on": "eval:doc.kind=='Programme'"
+  },
+  {
+   "fieldname": "section_rationale",
+   "fieldtype": "Section Break",
+   "label": "Rationale"
+  },
+  {
+   "fieldname": "rationale",
+   "fieldtype": "Small Text",
+   "label": "Why the university should teach it"
+  },
+  {
+   "fieldname": "section_decision",
+   "fieldtype": "Section Break",
+   "label": "Decision"
+  },
+  {
+   "fieldname": "proposed_by",
+   "fieldtype": "Link",
+   "label": "Proposed by",
+   "options": "User"
+  },
+  {
+   "fieldname": "proposed_on",
+   "fieldtype": "Datetime",
+   "label": "Proposed on"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided by",
+   "options": "User"
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided on"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note to the proposer"
+  },
+  {
+   "fieldname": "created_doctype",
+   "fieldtype": "Link",
+   "label": "Created as",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "created_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Created record",
+   "options": "created_doctype"
+  }
+ ],
+ "field_order": [
+  "kind",
+  "status",
+  "title",
+  "code",
+  "department",
+  "credits",
+  "nqf_level",
+  "column_break_1",
+  "qualification_type",
+  "duration_years",
+  "study_level",
+  "section_rationale",
+  "rationale",
+  "section_decision",
+  "proposed_by",
+  "proposed_on",
+  "decided_by",
+  "decided_on",
+  "note",
+  "created_doctype",
+  "created_name"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Faculty Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Head of Department",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Dean",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

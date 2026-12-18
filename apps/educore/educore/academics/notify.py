@@ -17,6 +17,17 @@ OPTIONAL = ("service_request_message", "exam_timetable_published")
 
 #: event: (subject, paragraphs, page in the app, office signing); {placeholders} are filled from the caller
 TEMPLATES = {
+	"particulars_corrected": (
+		"Your student record is corrected",
+		[
+			"Dear {first_name},",
+			"The Registry corrected your particulars on your student record: {changes}.",
+			"Documents issued from now on carry the corrected particulars. If you hold a transcript or certificate issued "
+			"before the correction, ask the Registry through Student enquiries to reissue it.",
+		],
+		"my-studies",
+		"Office of the Registrar",
+	),
 	"registration_approved": (
 		"Registration {academic_year} approved",
 		[

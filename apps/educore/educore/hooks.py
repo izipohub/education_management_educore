@@ -56,6 +56,10 @@ scheduler_events = {
 		"educore.admissions.offers.daily",
 		# annual leave carried over: a written warning a month before it lapses (Labour Act s23(5))
 		"educore.staff.leave.warn_carried_leave",
+		# leavers' logins close on their relieving date (educore.staff.access)
+		"educore.staff.access.close_leavers",
+		"educore.facilities.residences.lift_paid_damage_holds",
+		"educore.finance.corrections.review_arrangements",
 		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
 		"educore.academics.ca_deadline.close_due_ca",
 	],
@@ -89,7 +93,8 @@ doc_events = {
 			"educore.procurement.assets.check_leaving",
 			"educore.staff.details.no_self_verified_changes",
 		],
-		"on_update": "educore.academics.lecturers.on_employee_update",
+		# a leaver past their relieving date loses their login and positions (educore.staff.access)
+		"on_update": ["educore.academics.lecturers.on_employee_update", "educore.staff.access.on_employee_update"],
 	},
 	# Faculties, schools and departments live in ERPNext's Department tree
 	"Department": {"validate": "educore.institution.department.validate", "on_update": "educore.academics.assessment_types.on_department_update"},

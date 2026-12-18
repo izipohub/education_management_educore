@@ -9,7 +9,9 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from educore.finance import sponsor_portal
 from educore.finance import sponsors as sponsorship
+from educore.institution import rules
 
 #: who records sponsors and sponsorships
 SPONSOR_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer")
@@ -98,7 +100,10 @@ def sponsor(name: str, academic_year: str | None = None) -> dict:
 	for s in frappe.get_all(
 		"Sponsorship",
 		filters={"sponsor": name, "academic_year": academic_year},
-		fields=["name", "student", "student_name", "cover_type", "cover_value", "amount", "status", "sponsor_reference", "sponsor_invoice"],
+		fields=[
+			"name", "student", "student_name", "cover_type", "cover_value", "amount", "status", "sponsor_reference", "sponsor_invoice",
+			"sponsor_confirmed_on", "end_requested_on", "end_reason",
+		],
 		order_by="student_name asc",
 	):
 		enrolment = frappe.db.get_value(
@@ -134,7 +139,9 @@ def sponsor(name: str, academic_year: str | None = None) -> dict:
 	active = [s for s in students if s["status"] != sponsorship.WITHDRAWN]
 	return {
 		"named": _named(name, academic_year, {s["student"] for s in active}),
-		**{f: doc.get(f) for f in ("name", *SPONSOR_FIELDS, "customer")},
+		**{f: doc.get(f) for f in ("name", *SPONSOR_FIELDS, "customer", "portal_user")},
+		"logins_on": rules.on("sponsor_logins"),
+		"can_give_login": bool(set(frappe.get_roles()) & set(sponsor_portal.LOGIN_ROLES)),
 		"academic_year": academic_year,
 		"academic_years": years,
 		"students": students,
@@ -237,3 +244,14 @@ def _named(sponsor_id: str, academic_year: str | None, recorded: set[str]) -> li
 		as_dict=True,
 	)
 	return [r for r in rows if r.student not in recorded]
+
+
+@frappe.whitelist(methods=["POST"])
+def give_login(name: str) -> dict:
+	"""Financial Aid gives the sponsor a login to its own page (educore.finance.sponsor_portal)"""
+	return sponsor_portal.give_login(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def take_login(name: str) -> dict:
+	return sponsor_portal.take_login(name)

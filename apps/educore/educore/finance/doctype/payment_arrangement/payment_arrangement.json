@@ -1,0 +1,155 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Payment Arrangement",
+ "autoname": "ARR-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "description": "A student's agreed instalments on fees owing; while kept, registration and clearance allow for the debt it covers",
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "owing",
+   "fieldtype": "Currency",
+   "label": "Owing when asked",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Arranged",
+   "options": "NAD",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "starts_on",
+   "fieldtype": "Date",
+   "label": "Payments counted from"
+  },
+  {
+   "fieldname": "instalments",
+   "fieldtype": "Table",
+   "label": "Instalments",
+   "options": "Payment Arrangement Instalment"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "Kept",
+   "options": "\nKept\nBehind\nCompleted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Requested\nApproved\nDeclined\nWithdrawn\nEnded",
+   "default": "Requested",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested by",
+   "options": "User"
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Requested on"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided by",
+   "options": "User"
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided on"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision note"
+  }
+ ],
+ "field_order": [
+  "student",
+  "student_name",
+  "owing",
+  "total",
+  "starts_on",
+  "instalments",
+  "state",
+  "status",
+  "reason",
+  "requested_by",
+  "requested_on",
+  "decided_by",
+  "decided_on",
+  "decision_note"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Cashier",
+   "read": 1
+  },
+  {
+   "role": "Student Fees Officer",
+   "read": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1
+  },
+  {
+   "role": "Internal Auditor",
+   "read": 1
+  }
+ ]
+}

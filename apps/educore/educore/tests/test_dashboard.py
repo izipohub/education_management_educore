@@ -103,7 +103,8 @@ class TestWaitingForYou(IntegrationTestCase):
 		page = dashboard.stats()
 		self.assertIsInstance(page["lessons"], list)
 		for item in page["work"]:
-			self.assertIn(item["to"]["path"], ("/attendance", "/gradebook", "/marks", "/my-timetable"))
+			# and, as any member of staff, the papers they invigilate and the applicants on their panels
+			self.assertIn(item["to"]["path"], ("/attendance", "/gradebook", "/marks", "/my-timetable", "/exam-registers", "/post-requests"))
 
 	def test_a_student_sees_what_is_coming_up(self):
 		from educore.api.v1 import student

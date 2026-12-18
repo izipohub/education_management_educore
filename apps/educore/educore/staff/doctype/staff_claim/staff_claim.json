@@ -1,0 +1,221 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Staff Claim",
+ "autoname": "CLM-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "claimant_name",
+ "fields": [
+  {
+   "fieldname": "claimant",
+   "fieldtype": "Link",
+   "label": "Claimant",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "claimant_name",
+   "fieldtype": "Data",
+   "label": "Claimant name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Staff record",
+   "options": "Employee",
+   "description": "Empty for an external examiner, who is paid outside payroll"
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Claim for",
+   "options": "Part-time teaching\nMarking\nInvigilation\nExternal examining",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "period",
+   "fieldtype": "Date",
+   "label": "Month",
+   "description": "The first day of the month the work was done in"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Department"
+  },
+  {
+   "fieldname": "appointment",
+   "fieldtype": "Link",
+   "label": "External examiner appointment",
+   "options": "External Examiner Appointment"
+  },
+  {
+   "fieldname": "column_status",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Submitted\nVerified\nApproved\nPaid\nReturned\nWithdrawn",
+   "default": "Submitted",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Total",
+   "options": "NAD",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted on"
+  },
+  {
+   "fieldname": "lines_section",
+   "fieldtype": "Section Break",
+   "label": "Work claimed"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Lines",
+   "options": "Staff Claim Line"
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "Verification and approval"
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Verified by",
+   "options": "User"
+  },
+  {
+   "fieldname": "verified_on",
+   "fieldtype": "Datetime",
+   "label": "Verified on"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved by",
+   "options": "User"
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved on"
+  },
+  {
+   "fieldname": "return_reason",
+   "fieldtype": "Small Text",
+   "label": "Returned because"
+  },
+  {
+   "fieldname": "payroll_run",
+   "fieldtype": "Link",
+   "label": "Paid in payroll",
+   "options": "Payroll Run"
+  },
+  {
+   "fieldname": "paid_reference",
+   "fieldtype": "Data",
+   "label": "Paid outside payroll: reference"
+  },
+  {
+   "fieldname": "paid_on",
+   "fieldtype": "Date",
+   "label": "Paid on"
+  }
+ ],
+ "field_order": [
+  "claimant",
+  "claimant_name",
+  "employee",
+  "kind",
+  "period",
+  "department",
+  "appointment",
+  "column_status",
+  "status",
+  "total",
+  "submitted_on",
+  "lines_section",
+  "lines",
+  "decision_section",
+  "verified_by",
+  "verified_on",
+  "approved_by",
+  "approved_on",
+  "return_reason",
+  "payroll_run",
+  "paid_reference",
+  "paid_on"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Payroll Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

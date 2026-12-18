@@ -243,6 +243,12 @@ def _apply(doc):
 @frappe.whitelist(methods=["POST"])
 def approve(name: str) -> dict:
 	doc = _decidable(name)
+	if doc.request_type == CANCELLATION:
+		from educore.finance import library
+
+		held = library.stops_cancellation(doc.student)
+		if held:
+			frappe.throw(_("The library has a hold on this student: {0}. The Librarian lifts it before the cancellation is approved").format("; ".join(held)))
 	_apply(doc)
 	doc.status = APPROVED
 	doc.reviewed_by = frappe.session.user

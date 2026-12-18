@@ -32,6 +32,8 @@ FEE_CATEGORIES = (
 	("Transcript Fee", "Other Student Fees", "An official academic transcript"),
 	("Service Fee", "Other Student Fees", "A student service asked for: a letter, a card replacement"),
 	("Disciplinary Fine", "Other Student Fees", "A fine decided in a disciplinary case"),
+	("Residence Fee", "Other Student Fees", "A bed in a university residence for the academic year"),
+	("Residence Damage", "Other Student Fees", "Damage to a residence room found at check-out"),
 )
 STUDENT_DEBTORS = "Student Debtors"
 CENTRAL_BANK = "Central Bank Account"
