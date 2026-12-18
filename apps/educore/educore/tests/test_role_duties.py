@@ -430,6 +430,34 @@ class TestGuardiansAndSponsors(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.guardians.invite(self.student, self.guardian)
 
+	def test_a_portal_login_never_reopens_a_staff_or_student_login(self):
+		from educore.access import portal_logins
+
+		frappe.set_user("Administrator")
+		# a staff login, a student's, and a leaver's that HR closed: each refused, and the leaver's stays closed
+		self.assertRaises(frappe.ValidationError, portal_logins.give, REGISTRY, "Someone", "Guardian")
+		self.assertRaises(frappe.ValidationError, portal_logins.give, STUDENT, "Someone", "Sponsor")
+		leaver = frappe.get_all("Employee", filters=[["user_id", "is", "set"], ["user_id", "!=", REGISTRY]], pluck="user_id", limit=1)
+		if leaver:
+			leaver = leaver[0]
+			frappe.db.set_value("Employee", {"user_id": leaver}, {"status": "Left", "relieving_date": "2026-01-31"})
+			frappe.db.set_value("User", leaver, "enabled", 0)
+			self.assertRaises(frappe.ValidationError, portal_logins.give, leaver, "Someone", "Guardian")
+			self.assertEqual(frappe.db.get_value("User", leaver, "enabled"), 0)
+		# the guardian invite says so, with the guardian's email on a staff login
+		frappe.db.set_value("Guardian", self.guardian, "email_address", REGISTRY)
+		self._share()
+		frappe.set_user(REGISTRY)
+		with self.assertRaises(frappe.ValidationError):
+			self.guardians.invite(self.student, self.guardian)
+
+	def test_a_closed_portal_login_opens_again_for_a_new_position(self):
+		user = self._sponsor_login()
+		self.sponsors.take_login(self.sponsorship.sponsor)
+		self.assertEqual(frappe.db.get_value("User", user, "enabled"), 0)
+		self.assertEqual(self._sponsor_login(), user)
+		self.assertEqual(frappe.db.get_value("User", user, "enabled"), 1)
+
 	def _sponsor_login(self):
 		frappe.db.set_value("Sponsor", self.sponsorship.sponsor, "email", "bursaries@nsfaf.example.com")
 		frappe.set_user(FINANCIAL_AID)
