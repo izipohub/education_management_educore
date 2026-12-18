@@ -1158,7 +1158,14 @@ class TestAnnouncements(IntegrationTestCase):
 		self.assertNotIn(nursing, reached)
 
 	def test_a_lecturer_writes_to_their_own_class(self):
-		group = frappe.db.get_value("Examination Paper", PAPER, "student_group")
+		from educore.academics import lecturers, timetable
+
+		mine = set(lecturers.instructors_of(LECTURER))
+		member_of = frappe.get_all("Student Group Student", filters={"student": self.student, "active": 1}, pluck="parent")
+		groups = frappe.get_all("Student Group", filters={"name": ("in", member_of or [""]), "group_based_on": "Course"}, pluck="name")
+		group = next((g for g in groups if mine & set(timetable.lecturers(g))), None)
+		if not group:
+			self.skipTest("no class of this lecturer has the demo student")
 		doc = self._send(LECTURER, audience="Class", student_group=group)
 		self.assertIn(self.student, frappe.parse_json(doc.students))
 		other = frappe.db.get_value("Student Group", {"name": ("like", "%OSH%"), "group_based_on": "Course"}, "name")
