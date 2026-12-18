@@ -196,6 +196,7 @@ const rulesNote = computed(() => {
   <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
   <template v-else-if="sheet">
     <Message v-if="sheet.return_note && editable" severity="warn" :closable="false">Returned by the department: {{ sheet.return_note }}</Message>
+    <Message v-if="sheet.supp_return_note && suppOpen" severity="warn" :closable="false">Supplementary marks returned: {{ sheet.supp_return_note }}</Message>
     <Message v-if="examLocked && editable" severity="warn" :closable="false">The examination has been written with the CA still open. Saving examination marks closes the CA first, so every CA mark must be in. Students the CA does not admit get no examination mark.</Message>
     <Message v-else-if="caDeadline && editable" severity="info" :closable="false">{{ caDeadline }}</Message>
     <section class="ec-card tab">
@@ -269,7 +270,7 @@ const rulesNote = computed(() => {
       </div>
     </section>
 
-    <EcPanel v-if="suppRows.length && sheet.status === 'Published'" title="Supplementary and special examinations" :note="sheet.supp_status === 'Open' ? 'At the supplementary sitting' : sheet.supp_status === 'Submitted' ? 'Submitted to the examinations office' : 'Published'" flush>
+    <EcPanel v-if="suppRows.length && sheet.status === 'Published'" title="Supplementary and special examinations" :note="sheet.supp_status === 'Open' ? 'At the supplementary sitting' : sheet.supp_status === 'Submitted' ? (sheet.supp_moderation ? 'Submitted to the department' : 'Submitted to the examinations office') : sheet.supp_status === 'Moderated' ? 'Moderated, with the examination board' : 'Published'" flush>
       <table class="ec-table marks">
         <colgroup>
           <col />
