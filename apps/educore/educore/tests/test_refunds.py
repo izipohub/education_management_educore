@@ -47,6 +47,8 @@ class TestRefundSettings(IntegrationTestCase):
 			"refund_before_start": s.refund_before_start,
 			"refund_lines": s.refund_lines,
 			"refund_rules": [{"within_days": r.within_days, "share": r.share} for r in s.refund_rules],
+			"refund_date_basis": s.get("refund_date_basis"),
+			"last_day_check_days": s.get("last_day_check_days"),
 		}
 		self.addCleanup(self._restore, kept)
 
@@ -66,6 +68,13 @@ class TestRefundSettings(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, fee_settings.save, {"refunds": {"before_start": 50, "rules": [{"within_days": 10, "share": 80}]}})
 		self.assertRaises(frappe.ValidationError, fee_settings.save, {"refunds": {"rules": [{"within_days": 10, "share": 20}, {"within_days": 10, "share": 10}]}})
 		self.assertRaises(frappe.ValidationError, fee_settings.save, {"refunds": {"lines": "Books only"}})
+
+	def test_the_bursar_chooses_the_day_a_refund_counts_from(self):
+		self.assertEqual(fee_settings.settings()["refunds"]["date_basis"], refunds.LATER)  # the default
+		saved = fee_settings.save({"refunds": {"date_basis": refunds.LAST_DAY, "check_days": 30}})
+		self.assertEqual((saved["refunds"]["date_basis"], saved["refunds"]["check_days"]), (refunds.LAST_DAY, 30))
+		self.assertRaises(frappe.ValidationError, fee_settings.save, {"refunds": {"date_basis": "Whenever"}})
+		self.assertRaises(frappe.ValidationError, fee_settings.save, {"refunds": {"check_days": -1}})
 
 
 class TestPayingBackACredit(IntegrationTestCase):

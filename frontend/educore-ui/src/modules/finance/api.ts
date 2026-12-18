@@ -56,6 +56,11 @@ export interface FeeSettings {
     /** steps after classes start, earliest first: up to so many days, this share (%) */
     rules: { within_days: number; share: number }[];
     line_options: string[];
+    /** the day a withdrawal is refunded from: the last day attending, the request date, or the later of the two */
+    date_basis: string;
+    date_basis_options: string[];
+    /** a last day attending older than this many days before the request is checked by the Registry; 0 for none */
+    check_days: number;
   };
   /** each year's instalments: due date and share of the fees */
   instalment_plans: Record<string, { due_date: string; share: number }[]>;
@@ -74,7 +79,7 @@ export const getFeeSettings = () => get<FeeSettings>("educore.api.v1.fee_setting
 export const saveFeeSettings = (
   data: Partial<Pick<FeeSettings, "application" | "registration" | "late_fees" | "regional_countries" | "instalment_plans">> & {
     fee_free_routes?: string[];
-    refunds?: Pick<FeeSettings["refunds"], "before_start" | "lines" | "rules">;
+    refunds?: Pick<FeeSettings["refunds"], "before_start" | "lines" | "rules" | "date_basis" | "check_days">;
   },
 ) =>
   post<FeeSettings>("educore.api.v1.fee_settings.save", { data });

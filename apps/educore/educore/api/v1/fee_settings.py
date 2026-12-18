@@ -88,6 +88,9 @@ def _refunds(registration) -> dict:
 		"lines": registration.get("refund_lines") or refunds.TUITION_ONLY,
 		"rules": [{"within_days": int(r.within_days or 0), "share": flt(r.share)} for r in sorted(registration.get("refund_rules") or [], key=lambda r: r.within_days or 0)],
 		"line_options": [refunds.TUITION_ONLY, refunds.ALL_FEES],
+		"date_basis": refunds.schedule()["date_basis"],
+		"date_basis_options": list(refunds.DATE_BASES),
+		"check_days": refunds.schedule()["check_days"],
 	}
 
 
@@ -101,6 +104,15 @@ def _save_refunds(data: dict):
 		if data["lines"] not in (refunds.TUITION_ONLY, refunds.ALL_FEES):
 			frappe.throw(_("Choose which fees are refunded"))
 		doc.refund_lines = data["lines"]
+	if "date_basis" in data:
+		if data["date_basis"] not in refunds.DATE_BASES:
+			frappe.throw(_("Choose the day a refund is worked out from"))
+		doc.refund_date_basis = data["date_basis"]
+	if "check_days" in data:
+		check = frappe.utils.cint(data["check_days"])
+		if check < 0:
+			frappe.throw(_("The days before a last day attending is checked cannot be negative"))
+		doc.last_day_check_days = check
 	if "rules" in data:
 		rows, days = [], set()
 		for r in data["rules"] or []:

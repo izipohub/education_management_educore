@@ -21,7 +21,9 @@
   "refund_before_start",
   "refund_lines",
   "refund_column",
-  "refund_rules"
+  "refund_rules",
+  "refund_date_basis",
+  "last_day_check_days"
  ],
  "fields": [
   {
@@ -142,11 +144,26 @@
    "label": "After Classes Start",
    "options": "Refund Rule",
    "description": "Withdrawing up to so many days after classes start refunds this share; after the last step, nothing"
+  },
+  {
+   "fieldname": "refund_date_basis",
+   "fieldtype": "Select",
+   "label": "Refund Worked Out From",
+   "options": "Later of last day and request date\nLast day attending\nRequest date",
+   "default": "Later of last day and request date",
+   "description": "The day a withdrawal counts from: the last day the student says they attended, the day they asked, or the later of the two, so a late request is not refunded as if it came on time"
+  },
+  {
+   "fieldname": "last_day_check_days",
+   "fieldtype": "Int",
+   "label": "Check a Last Day Older Than (Days)",
+   "default": "14",
+   "description": "A last day attending more than this many days before the request, or before attendance recorded as present, is flagged: the Registry confirms it with a note before approving. 0 flags none by age"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 14:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Academics",
  "name": "Registration Settings",

@@ -65,7 +65,13 @@ async function save() {
         // every year shown, so a year whose instalments were all removed goes back to fees due in full
         instalment_plans: Object.fromEntries(form.value.academic_years.map((y) => [y, form.value!.instalment_plans[y] ?? []])),
         fee_free_routes: feeFree.value,
-        refunds: { before_start: form.value.refunds.before_start, lines: form.value.refunds.lines, rules: form.value.refunds.rules },
+        refunds: {
+          before_start: form.value.refunds.before_start,
+          lines: form.value.refunds.lines,
+          rules: form.value.refunds.rules,
+          date_basis: form.value.refunds.date_basis,
+          check_days: form.value.refunds.check_days,
+        },
       }),
     );
     toast.add({ severity: "success", summary: "Fee settings saved", life: 2500 });
@@ -223,6 +229,20 @@ const transcriptNeedsClearance = computed({
         </SettingRow>
         <SettingRow label="Fees refunded" help="Tuition only: registration, examination and other fees are kept" for="refund-lines">
           <Select v-model="form.refunds.lines" input-id="refund-lines" :options="form.refunds.line_options" :disabled="!editable" fluid />
+        </SettingRow>
+        <SettingRow
+          label="Refund worked out from"
+          help="The later of the two stops a request made weeks after leaving being refunded as if it came on time"
+          for="refund-basis"
+        >
+          <Select v-model="form.refunds.date_basis" input-id="refund-basis" :options="form.refunds.date_basis_options" :disabled="!editable" fluid />
+        </SettingRow>
+        <SettingRow
+          label="Check a last day older than"
+          help="Days before the request. The Registry approves an older last day, or one before attendance recorded, only with a note. 0 checks attendance only"
+          for="refund-check"
+        >
+          <InputNumber v-model="form.refunds.check_days" input-id="refund-check" :min="0" :max="365" suffix=" days" :disabled="!editable" fluid />
         </SettingRow>
         <p class="caption">After classes start, from the start of the year, or of the semester for a dropped module. After the last step, nothing.</p>
         <div v-for="(step, index) in form.refunds.rules" :key="index" class="instalment">

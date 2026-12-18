@@ -6,7 +6,9 @@ start: 50%"; nothing after the last step) and whether only the tuition is refund
 
 - A cancellation or interruption of studies (educore.api.v1.studies_requests): once approved, a credit note per
   invoice of the year takes off the refunded share of what the student is still charged on the refundable lines
-  (after sponsors and waivers), by the last day attended against the start of the academic year.
+  (after sponsors and waivers), against the start of the academic year. The day it counts from is a setting: the
+  last day the student says they attended, the day they asked, or the later of the two (the default), so a request
+  made weeks after leaving is not refunded as if it came on time.
 - A module dropped on fees per credit or module (educore.finance.fee_basis): its tuition is credited by the same
   schedule, against the start of the semester it runs in.
 - A credit balance (payments not set against an invoice, or credits left over) is paid back on request: Finance
@@ -24,6 +26,11 @@ REQUESTED, APPROVED, PAID, REJECTED = "Requested", "Approved", "Paid", "Rejected
 DOCTYPE = "Fee Refund"
 #: where a university starts: change them in the fee settings
 DEFAULT_RULES = ((30, 50),)
+#: the day a withdrawal is refunded from (Registration Settings.refund_date_basis)
+LATER, LAST_DAY, REQUEST_DATE = "Later of last day and request date", "Last day attending", "Request date"
+DATE_BASES = (LATER, LAST_DAY, REQUEST_DATE)
+#: a last day attending older than this before the request is checked by the Registry (last_day_check_days)
+DEFAULT_CHECK_DAYS = 14
 
 
 def seed():
@@ -48,9 +55,12 @@ def seed():
 def schedule() -> dict:
 	s = frappe.get_cached_doc("Registration Settings")
 	before = s.get("refund_before_start")
+	check = s.get("last_day_check_days")
 	return {
 		"before_start": 100.0 if before is None else flt(before),
 		"lines": s.get("refund_lines") or TUITION_ONLY,
+		"date_basis": s.get("refund_date_basis") if s.get("refund_date_basis") in DATE_BASES else LATER,
+		"check_days": DEFAULT_CHECK_DAYS if check is None else max(int(check), 0),
 		"rules": sorted(((int(r.within_days or 0), flt(r.share)) for r in s.get("refund_rules") or []), key=lambda r: r[0]),
 	}
 
@@ -62,6 +72,18 @@ def share_on(day, start, rules: dict | None = None) -> float:
 	if days < 0:
 		return rules["before_start"] / 100
 	return next((share / 100 for within, share in rules["rules"] if days <= within), 0.0)
+
+
+def refund_day(request, rules: dict | None = None):
+	"""The day a withdrawal is refunded from, by the setting: the last day attending, the day asked, or the later"""
+	rules = rules or schedule()
+	last = getdate(request.last_day) if request.last_day else None
+	asked = getdate(request.submitted_on) if request.get("submitted_on") else None
+	if rules["date_basis"] == LAST_DAY or not asked:
+		return last
+	if rules["date_basis"] == REQUEST_DATE or not last:
+		return asked
+	return max(last, asked)
 
 
 def year_start(academic_year: str):
@@ -107,10 +129,11 @@ def withdraw(request) -> list[str]:
 
 	registration = frappe.db.get_value("Program Enrollment", {"student": request.student, "academic_year": request.academic_year, "docstatus": 1})
 	start = year_start(request.academic_year)
-	if not registration or not start or not request.last_day:
-		return []
 	rules = schedule()
-	share = share_on(request.last_day, start, rules)
+	day = refund_day(request, rules)
+	if not registration or not start or not day:
+		return []
+	share = share_on(day, start, rules)
 	if share <= 0:
 		return []
 	names = frappe.get_all(

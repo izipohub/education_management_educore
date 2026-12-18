@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import DatePicker from "primevue/datepicker";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import { useToast } from "primevue/usetoast";
-import { onMounted, ref, watch } from "vue";
-import { formatDate, formatMoney } from "@/core/format";
+import { computed, onMounted, ref, watch } from "vue";
+import { formatDate, formatMoney, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -31,12 +32,26 @@ onMounted(load);
 watch(status, load);
 
 const approving = ref<StudiesRequest | null>(null);
+const approveText = ref("");
+const approveDay = ref<Date | null>(null);
+function startApproving(r: StudiesRequest) {
+  approving.value = r;
+  approveText.value = "";
+  approveDay.value = r.last_day ? new Date(`${r.last_day}T00:00:00`) : null;
+}
+/** the last day attending as the Registry leaves it; null when unchanged */
+const changedDay = computed(() => {
+  const r = approving.value;
+  const day = approveDay.value ? toIsoDate(approveDay.value) : null;
+  return r && day && day !== r.last_day ? day : null;
+});
+const noteNeeded = computed(() => Boolean(approving.value?.flags?.length || changedDay.value));
 async function approve() {
   const r = approving.value;
   if (!r) return;
   busy.value = r.name;
   try {
-    await approveRequest(r.name);
+    await approveRequest(r.name, approveText.value.trim(), changedDay.value);
     toast.add({ severity: "success", summary: `${r.request_type} approved for ${r.student_name}`, life: 3000 });
     approving.value = null;
     await load();
@@ -95,14 +110,16 @@ const approveNote = (r: StudiesRequest) =>
           <td>
             {{ what(r) }}
             <div class="ec-muted">{{ r.reason }}</div>
-            <div v-if="r.review_note" class="ec-muted">Declined: {{ r.review_note }}</div>
+            <div v-if="r.review_note" class="ec-muted">{{ r.status === "Declined" ? "Declined" : "Registry note" }}: {{ r.review_note }}</div>
+            <div v-for="f in r.flags ?? []" :key="f" class="flag">{{ f }}</div>
+            <div v-if="r.courses_withdrawn" class="ec-muted">Came off: {{ r.courses_withdrawn }}</div>
             <div v-if="r.refunded" class="ec-muted">{{ formatMoney(r.refunded) }} refunded by credit note</div>
           </td>
           <td class="ec-nowrap">{{ r.last_day ? formatDate(r.last_day) : "" }}</td>
           <td class="acts">
             <template v-if="r.status === 'Submitted'">
               <EcButton label="Decline" variant="ghost" size="sm" :disabled="Boolean(busy)" @click="(declining = r), (note = '')" />
-              <EcButton label="Approve" variant="primary" size="sm" :disabled="Boolean(busy)" @click="approving = r" />
+              <EcButton label="Approve" variant="primary" size="sm" :disabled="Boolean(busy)" @click="startApproving(r)" />
             </template>
             <span v-else class="ec-muted ec-nowrap">{{ formatDate(r.reviewed_on) }}</span>
           </td>
@@ -118,9 +135,20 @@ const approveNote = (r: StudiesRequest) =>
     :description="approving ? approveNote(approving) : ''"
     @update:open="(v: boolean) => !v && (approving = null)"
   >
+    <template v-if="approving && approving.request_type !== 'Campus transfer'">
+      <Message v-if="approving.flags?.length" severity="warn" :closable="false">
+        Check the last day attending: {{ approving.flags.join("; ") }}. Approve it with a note on why it stands, or correct the day.
+      </Message>
+      <EcField label="Last day attending" hint="The refund counts from this day or the request, as the fee settings say" for="approve-last-day">
+        <DatePicker v-model="approveDay" input-id="approve-last-day" date-format="dd-mm-yy" show-icon fluid :max-date="new Date()" />
+      </EcField>
+      <EcField :label="noteNeeded ? 'Note (needed), shown to the student' : 'Note (optional), shown to the student'" for="approve-note">
+        <InputText id="approve-note" v-model="approveText" fluid />
+      </EcField>
+    </template>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="approving = null" />
-      <EcButton label="Approve" variant="primary" :loading="Boolean(busy)" @click="approve" />
+      <EcButton label="Approve" variant="primary" :loading="Boolean(busy)" :disabled="noteNeeded && !approveText.trim()" @click="approve" />
     </template>
   </EcModal>
 
@@ -154,6 +182,11 @@ const approveNote = (r: StudiesRequest) =>
 .acts {
   text-align: right;
   white-space: nowrap;
+}
+
+.flag {
+  color: var(--ec-warn, #b45309);
+  font-size: 0.875rem;
 }
 
 .none {
