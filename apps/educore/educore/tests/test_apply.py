@@ -194,21 +194,70 @@ class TestOnlineApplication(IntegrationTestCase):
 
 	# --- registering -----------------------------------------------------------------------------------
 
-	def test_registering_makes_an_applicant_login_once(self):
+	def _register(self, email, password, code=None):
 		frappe.set_user("Guest")
 		frappe.flags.in_import = True  # the per-hour user throttle, as for the seeded users
 		try:
-			with patch("frappe.rate_limiter.rate_limit", lambda *a, **k: (lambda f: f)):
-				apply.register.__wrapped__("New", "Applicant", "new.applicant@example.com", "Very-Long-Passphrase-2027")
+			return apply.register.__wrapped__("New", "Applicant", email, password, code)
 		finally:
 			frappe.flags.in_import = False
-		frappe.set_user("Administrator")
-		self.assertIn("Applicant", frappe.get_roles("new.applicant@example.com"))
-		self.assertEqual(frappe.db.get_value("User", "new.applicant@example.com", "user_type"), "Website User")
+			frappe.set_user("Administrator")
+
+	def _send_code(self, email, code="123456"):
 		frappe.set_user("Guest")
-		self.assertRaises(
-			frappe.ValidationError, apply.register.__wrapped__, "New", "Applicant", "new.applicant@example.com", "Another-Passphrase-1"
-		)
+		try:
+			with (
+				patch.object(apply, "_new_code", return_value=code),
+				patch.object(apply.notify, "can_send", return_value=True),
+				patch("frappe.sendmail") as sendmail,
+			):
+				result = apply.start_registration.__wrapped__("New", "Applicant", email)
+			if result["code_sent"]:
+				self.assertIn(code, sendmail.call_args.kwargs["message"])
+				self.assertEqual(sendmail.call_args.kwargs["recipients"], [email])
+			return result
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_registering_makes_an_applicant_login_once(self):
+		email = "new.applicant@example.com"
+		self.assertTrue(self._send_code(email)["code_sent"])
+		self._register(email, "Very-Long-Passphrase-2027", "123456")
+		self.assertIn("Applicant", frappe.get_roles(email))
+		self.assertEqual(frappe.db.get_value("User", email, "user_type"), "Website User")
+		self.assertRaises(frappe.ValidationError, self._send_code, email)
+		self.assertRaises(frappe.ValidationError, self._register, email, "Another-Passphrase-1", "123456")
+
+	def test_registering_needs_the_emailed_code(self):
+		email = "code.check@example.com"
+		# no code asked for: no account, so nobody can open one with an address they cannot read
+		self.assertRaises(frappe.ValidationError, self._register, email, "Very-Long-Passphrase-2027")
+		self._send_code(email, "654321")
+		self.assertRaises(frappe.ValidationError, self._register, email, "Very-Long-Passphrase-2027", "111111")
+		self.assertFalse(frappe.db.exists("User", email))
+		self._register(email, "Very-Long-Passphrase-2027", "654321")
+		self.assertTrue(frappe.db.exists("User", email))
+
+	def test_a_code_stops_working_after_too_many_wrong_tries(self):
+		email = "code.tries@example.com"
+		self._send_code(email, "222222")
+		for _ in range(apply.CODE_TRIES):
+			self.assertRaises(frappe.ValidationError, self._register, email, "Very-Long-Passphrase-2027", "000000")
+		# even the right code is refused now: a new one has to be sent
+		self.assertRaises(frappe.ValidationError, self._register, email, "Very-Long-Passphrase-2027", "222222")
+		self.assertFalse(frappe.db.exists("User", email))
+
+	def test_a_university_can_turn_codes_off(self):
+		email = "no.code@example.com"
+		frappe.db.set_single_value("Admission Settings", "skip_applicant_email_code", 1)
+		frappe.clear_document_cache("Admission Settings", "Admission Settings")
+		try:
+			self.assertFalse(self._send_code(email)["code_sent"])
+			self._register(email, "Very-Long-Passphrase-2027")
+		finally:
+			frappe.db.set_single_value("Admission Settings", "skip_applicant_email_code", 0)
+			frappe.clear_document_cache("Admission Settings", "Admission Settings")
+		self.assertTrue(frappe.db.exists("User", email))
 
 
 class TestParticulars(IntegrationTestCase):
