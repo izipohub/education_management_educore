@@ -53,7 +53,7 @@ export interface StudentRecord {
   standing_note: string | null;
   /** the programme completed, as the Senate approved it */
   studies: { left_on: string | null; interrupted_until: string | null; note: string | null };
-  completion: { on: string; programme: string | null; reference: string | null } | null;
+  completion: { on: string; programme: string | null; reference: string | null; classification?: string | null; summary?: string | null } | null;
   personal: { email: string | null; mobile: string | null; date_of_birth: string | null; gender: string | null; nationality: string | null; address: string | null; city: string | null };
   /** educore_accommodations: what Student Affairs approved for lecturers and invigilators to provide (no diagnosis) */
   particulars: Partial<Personal> & { educore_accommodations?: string | null };
@@ -151,7 +151,14 @@ export interface CourseResult {
   final_mark: number | null;
   grade: string | null;
   result: string;
+  /** a result recognised without a class mark sheet: an earlier result, an exemption or a credit transfer */
+  recognised?: "Earlier result" | "Exemption" | "Credit transfer" | null;
+  from_institution?: string | null;
 }
+
+/** how a result reads: an exemption or credit transfer has no mark, and says so */
+export const resultLabel = (r: { result: string | null; recognised?: CourseResult["recognised"]; from_institution?: string | null }) =>
+  r.recognised === "Exemption" ? "Exempted" : r.recognised === "Credit transfer" ? `Credit transfer${r.from_institution ? `, ${r.from_institution}` : ""}` : (r.result ?? "");
 
 export interface RecordHold {
   name: string;

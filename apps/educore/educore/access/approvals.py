@@ -70,6 +70,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Examinations", "Examination timetable", "Publish an examination session's timetable",
 		("Registrar",),
 	),
+	"recognition": (
+		"Examinations", "Exemptions and credit transfers", "Approve an exemption from a module, or credit transferred from another institution",
+		("Registrar",),
+	),
 	"graduation": (
 		"Examinations", "Graduation", "Confirm that students have completed their programme",
 		("Registrar",),

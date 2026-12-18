@@ -196,18 +196,28 @@ PASSED, REPEAT, BLOCKED, OPEN = "passed", "repeat", "blocked", "open"
 
 
 def results_by_course(student: str) -> dict[str, str]:
-	"""The student's latest published result per course (educore.academics.results)"""
+	"""The student's latest published result per course (educore.academics.results), with the results the university
+	recognises: earlier results loaded with their year, and exemptions and credit transfers, which count as passes
+	(educore.academics.recognition)"""
+	from educore.academics import recognition
+
 	rows = frappe.db.sql(
-		"""select ms.course, e.result from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
+		"""select ms.academic_year, ms.course, e.result from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
 		where ms.status = 'Published' and e.student = %s order by ms.academic_year asc, ms.published_on asc""",
 		student,
 		as_dict=True,
 	)
+	recognised = recognition.approved(student)
+	earlier = [frappe._dict(academic_year=r.academic_year, course=r.course, result=r.result) for r in recognised if r.kind == recognition.EARLIER]
 	latest: dict[str, str] = {}
-	for row in rows:
+	# sorted by year: an earlier result comes before the year's mark sheets (a stable sort keeps their order)
+	for row in sorted([*earlier, *rows], key=lambda r: r.academic_year or ""):
 		# a pass stands; a later attempt replaces an earlier failure
 		if latest.get(row.course) != "Pass":
 			latest[row.course] = row.result
+	for r in recognised:
+		if r.kind in recognition.RECOGNISED:
+			latest[r.course] = "Pass"
 	return latest
 
 

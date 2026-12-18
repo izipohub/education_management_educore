@@ -204,6 +204,16 @@ TEMPLATES = {
 		"my-studies",
 		"Office of the Registrar",
 	),
+	"result_recognised": (
+		"Module recognised: {courses}",
+		[
+			"Dear {first_name},",
+			"Your {kind} for {courses} was approved. It counts as a pass towards your programme, and you do not register for the module.",
+			"It is on My studies.",
+		],
+		"my-studies",
+		"Examinations Office",
+	),
 	"programme_completion_withdrawn": (
 		"Programme completion withdrawn: {programme}",
 		[

@@ -82,8 +82,27 @@ export interface ExaminerSheet {
   examiner: ExaminerVerdict | null;
   /** the board has not approved the marks yet */
   can_report: boolean;
+  /** the supplementary and special examinations, once the department has moderated their marks */
+  second_sitting: SecondSitting | null;
+}
+
+export interface SecondSitting {
+  status: "Moderated" | "Published";
+  entries: {
+    student: string;
+    sitting: "Supplementary" | "Special";
+    first_final_mark: number | null;
+    exam_mark: number | null;
+    final_mark: number | null;
+    result: string | null;
+  }[];
+  examiner: ExaminerVerdict | null;
+  /** the board has not published the second sitting's results yet */
+  can_report: boolean;
 }
 
 export const myExaminerClasses = () => get<{ rows: ExaminerClass[] }>(`${API}.my_sheets`);
 export const examinerSheet = (group: string) => get<ExaminerSheet>(`${API}.sheet`, { group });
 export const reportOnSheet = (group: string, verdict: Verdict, report: string) => post<ExaminerSheet>(`${API}.report`, { group, verdict, report });
+export const reportOnSecondSitting = (group: string, verdict: Verdict, report: string) =>
+  post<ExaminerSheet>(`${API}.report_supplementary`, { group, verdict, report });

@@ -39,6 +39,34 @@ class TestExaminations(IntegrationTestCase):
 		frappe.db.set_single_value("Registration Settings", "notify_students", 1)
 		frappe.clear_document_cache("Registration Settings", "Registration Settings")
 
+	def _supp_moderation(self, value):
+		before = frappe.db.get_single_value("Examination Settings", "supp_moderation")
+		self.addCleanup(self._set, "supp_moderation", before)
+		self._set("supp_moderation", value)
+
+	def _set(self, field, value):
+		frappe.db.set_single_value("Examination Settings", field, value)
+		frappe.clear_document_cache("Examination Settings", "Examination Settings")
+
+	def test_where_second_sittings_are_not_moderated_they_go_straight_to_the_board(self):
+		self._supp_moderation(0)
+		_as(LECTURER)
+		api.save_marks(CLASS, self._marks(50, 42))
+		api.submit(CLASS)
+		_as(MODERATOR)
+		api.moderate(CLASS)
+		_as(EXAMS)
+		api.approve(CLASS, "Board")
+		api.publish([CLASS])
+		_as(LECTURER)
+		sheet = api.my_sheet(CLASS)
+		api.save_supplementary(CLASS, [{"student": e["student"], "supp_exam_mark": 70} for e in sheet["entries"]])
+		api.submit_supplementary(CLASS)
+		_as(MODERATOR)
+		self.assertRaises(frappe.ValidationError, api.moderate_supplementary, CLASS)
+		_as(EXAMS)
+		self.assertEqual(api.publish_supplementary(CLASS, "Supplementary Examination Board")["supp_status"], "Published")
+
 	def _marks(self, ca, exam):
 		sheet = api.my_sheet(CLASS)
 		return [{"student": e["student"], "ca_mark": ca, "exam_mark": exam} for e in sheet["entries"]]
@@ -127,6 +155,7 @@ class TestExaminations(IntegrationTestCase):
 		self.assertIn("credits not passed", note)
 
 	def test_a_supplementary_pass_is_capped_and_the_first_attempt_kept(self):
+		self._supp_moderation(1)
 		_as(LECTURER)
 		api.save_marks(CLASS, self._marks(50, 42))  # final 46: supplementary
 		api.submit(CLASS)
@@ -143,6 +172,22 @@ class TestExaminations(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, api.submit_supplementary, CLASS)  # marks still missing
 		api.save_supplementary(CLASS, [{"student": e["student"], "supp_exam_mark": 70} for e in sheet["entries"]])
 		self.assertEqual(api.submit_supplementary(CLASS)["supp_status"], "Submitted")
+
+		# the department moderates the second sitting before the board, as it does the first
+		_as(EXAMS)
+		self.assertRaises(frappe.ValidationError, api.publish_supplementary, CLASS, "Board")
+		_as(HOD)
+		self.assertRaises(frappe.PermissionError, api.moderate_supplementary, CLASS)  # teaches the class
+		_as(MODERATOR)
+		self.assertRaises(frappe.ValidationError, api.moderate_supplementary, CLASS, [{"student": sheet["entries"][0]["student"], "supp_exam_mark": 72}])  # no reason
+		api.return_supplementary(CLASS, "Check the script totals")
+		_as(LECTURER)
+		self.assertEqual(api.my_sheet(CLASS)["supp_return_note"], "Check the script totals")
+		api.submit_supplementary(CLASS)
+		_as(MODERATOR)
+		moderated = api.moderate_supplementary(CLASS)
+		self.assertEqual((moderated["supp_status"], moderated["can_moderate_supp"]), ("Moderated", False))
+		self.assertTrue(moderated["supp_trail"]["moderated_on"])
 
 		_as(EXAMS)
 		self.assertRaises(frappe.ValidationError, api.publish_supplementary, CLASS, "")
@@ -183,6 +228,8 @@ class TestExaminations(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, api.grant_special, CLASS, student, "x")  # the examinations office grants
 		api.save_supplementary(CLASS, [{"student": e["student"], "supp_exam_mark": 70} for e in sheet["entries"]])
 		api.submit_supplementary(CLASS)
+		_as(MODERATOR)
+		api.moderate_supplementary(CLASS)
 		_as(EXAMS)
 		done = api.publish_supplementary(CLASS, "Special Examination Board, 20-01-2027")
 		entry = next(e for e in done["entries"] if e["student"] == student)
