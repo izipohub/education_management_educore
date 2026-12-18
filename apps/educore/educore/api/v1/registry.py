@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import getdate, nowdate, validate_email_address
 
 from educore.admissions import offers
+from educore.api import paging
 from educore.finance.student_fees import fee_structure_for
 
 FIELDS = [
@@ -103,8 +104,10 @@ def can_enrol() -> bool:
 
 
 @frappe.whitelist(methods=["GET"])
-def enrolments(academic_year: str | None = None, search: str | None = None) -> dict:
-	"""Offers waiting to be enrolled (Approved) and those already enrolled (Admitted)"""
+def enrolments(academic_year: str | None = None, search: str | None = None, start: int = 0, page_length: int = paging.PAGE_LENGTH) -> dict:
+	"""Offers waiting to be enrolled (Approved) and those already enrolled (Admitted), a page of each, with how many
+	there are of each"""
+	start, page_length = paging.window(start, page_length)
 	years = sorted(set(frappe.get_list("Student Applicant", pluck="academic_year", distinct=True, limit=0)), reverse=True)
 	academic_year = academic_year or (years[0] if years else None)
 	or_filters = None
@@ -112,17 +115,21 @@ def enrolments(academic_year: str | None = None, search: str | None = None) -> d
 		like = f"%{search.strip()}%"
 		or_filters = [["first_name", "like", like], ["last_name", "like", like], ["name", "like", like]]
 
-	def rows(status):
-		filters = {"application_status": status}
+	def filters(status):
+		f = {"application_status": status}
 		if academic_year:
-			filters["academic_year"] = academic_year
+			f["academic_year"] = academic_year
+		return f
+
+	def rows(status):
 		return frappe.get_list(
 			"Student Applicant",
-			filters=filters,
+			filters=filters(status),
 			or_filters=or_filters,
 			fields=FIELDS,
 			order_by="educore_decided_on asc, name asc",
-			limit=500,
+			limit_start=start,
+			limit_page_length=page_length,
 		)
 
 	return {
@@ -131,6 +138,10 @@ def enrolments(academic_year: str | None = None, search: str | None = None) -> d
 		"can_enrol": can_enrol(),
 		"waiting": [_offer_row(r) for r in rows("Approved")],
 		"enrolled": [_admitted_row(r) for r in rows("Admitted")],
+		"totals": {
+			"waiting": paging.total("Student Applicant", filters("Approved"), or_filters),
+			"enrolled": paging.total("Student Applicant", filters("Admitted"), or_filters),
+		},
 	}
 
 

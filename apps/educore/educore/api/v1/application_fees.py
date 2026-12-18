@@ -8,16 +8,18 @@ import frappe
 from frappe import _
 
 from educore.admissions.fees import WAIVE_ROLES
+from educore.api import paging
 
 STATUSES = ("Unpaid", "Paid", "Waived", "Not required")
 
 
 @frappe.whitelist(methods=["GET"])
-def fees(status: str = "Unpaid", search: str | None = None) -> dict:
+def fees(status: str = "Unpaid", search: str | None = None, start: int = 0, page_length: int = paging.PAGE_LENGTH) -> dict:
 	if not set(frappe.get_roles()) & set(WAIVE_ROLES):
 		frappe.throw(_("Application fees are for Finance"), frappe.PermissionError)
 	if status not in STATUSES:
 		frappe.throw(_("Unknown status {0}").format(status))
+	start, page_length = paging.window(start, page_length)
 	base = {"application_status": ("not in", ("Draft",)), "educore_fee_amount": (">", 0)}
 	or_filters = None
 	if search:
@@ -33,11 +35,13 @@ def fees(status: str = "Unpaid", search: str | None = None) -> dict:
 			"educore_fee_note as note", "educore_international as international",
 		],
 		order_by="application_date asc, name asc",
-		limit=500,
+		limit_start=start,
+		limit_page_length=page_length,
 	)
 	for row in rows:
 		row["online"] = bool(row.online)
 	return {
 		"rows": rows,
+		"total": paging.total("Student Applicant", {**base, "educore_fee_status": status}, or_filters, ignore_permissions=True),
 		"counts": {s: frappe.db.count("Student Applicant", {**base, "educore_fee_status": s}) for s in STATUSES},
 	}

@@ -18,6 +18,10 @@ export interface StudentRow {
 
 export interface StudentsPage {
   rows: StudentRow[];
+  /** every student the filters match; rows holds one page of them */
+  total: number;
+  start: number;
+  page_length: number;
   campuses: string[];
   programmes: string[];
   standings: string[];
@@ -122,7 +126,15 @@ export interface Corrections {
 
 const API = "educore.api.v1.student_records";
 
-export const listStudents = (params: { search?: string; campus?: string; program?: string; standing?: string; status?: string }) =>
+export const listStudents = (params: {
+  search?: string;
+  campus?: string;
+  program?: string;
+  standing?: string;
+  status?: string;
+  start?: number;
+  page_length?: number;
+}) =>
   get<StudentsPage>(`${API}.students`, params);
 export const getStudent = (name: string) => get<StudentRecord>(`${API}.student`, { name });
 export const placeRecordHold = (student: string, reason: string) => post<StudentRecord>(`${API}.place_hold`, { student_id: student, reason });

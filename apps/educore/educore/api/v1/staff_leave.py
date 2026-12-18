@@ -42,12 +42,20 @@ def _row(a) -> dict:
 def queue() -> dict:
 	_require()
 	user = frappe.session.user
-	mine = frappe.get_all("Leave Application", filters={"leave_approver": user, "docstatus": ("<", 2)}, fields=FIELDS, order_by="from_date desc", limit=200)
-	rows = {a.name: a for a in mine}
+	mine = [
+		*frappe.get_all("Leave Application", filters={"leave_approver": user, "status": leave.OPEN, "docstatus": 0}, fields=FIELDS, limit=0),
+		*frappe.get_all("Leave Application", filters={"leave_approver": user, "docstatus": ("<", 2)}, fields=FIELDS, order_by="from_date desc", limit=200),
+	]
+	rows = {}
+	for a in mine:
+		rows.setdefault(a.name, a)
 	hr = leave.is_hr()
 	if hr:
 		scope = _scope() or [""]
-		for a in frappe.get_all("Leave Application", filters={"employee": ("in", scope)}, fields=FIELDS, order_by="from_date desc", limit=500):
+		# every application still to decide, however old, and the newest 500 others for reference
+		open_ones = frappe.get_all("Leave Application", filters={"employee": ("in", scope), "status": leave.OPEN, "docstatus": 0}, fields=FIELDS, limit=0)
+		recent = frappe.get_all("Leave Application", filters={"employee": ("in", scope)}, fields=FIELDS, order_by="from_date desc", limit=500)
+		for a in [*open_ones, *recent]:
 			rows.setdefault(a.name, a)
 	out = sorted((_row(a) for a in rows.values()), key=lambda r: (r["status"] != leave.OPEN, r["from_date"]))
 	return {

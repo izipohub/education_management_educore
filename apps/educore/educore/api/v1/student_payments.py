@@ -10,6 +10,8 @@ from educore.finance import student_payments
 
 #: the Cashier receipts payments: matching the bank statement and assigning deposits
 FINANCE_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Cashier")
+#: the newest payments shown; a search looks through all of them
+LIMIT = 500
 
 
 def _require_role():
@@ -42,39 +44,49 @@ def payments(view: str = "received", search: str | None = None) -> dict:
 	waiting = _waiting()
 	# paid online through DPO (educore.finance.online_payments); those with a note need Finance
 	attention = frappe.db.count("Online Payment", {"note": ("is", "set")})
+	q = (search or "").strip()
+	like = f"%{q}%"
 	if view == "online":
+		# searched in the query, so an older payment is found too, not only the newest 500
 		rows = frappe.get_all(
 			"Online Payment",
 			fields=["name", "creation", "purpose", "student", "applicant", "payer_name", "amount", "status", "voucher", "note", "test_mode"],
+			or_filters=[["name", "like", like], ["student", "like", like], ["applicant", "like", like], ["payer_name", "like", like]] if q else None,
 			order_by="creation desc",
-			limit=500,
+			limit=LIMIT,
 		)
 		for r in rows:
 			r["creation"] = str(r.creation)
-		if search:
-			q = search.strip().lower()
-			rows = [r for r in rows if q in f"{r.name} {r.student or ''} {r.applicant or ''} {r.payer_name or ''}".lower()]
 	elif view == "waiting":
 		rows = waiting
 		if search:
 			q = search.strip().lower()
 			rows = [r for r in rows if q in f"{r.description} {r.reference_number}".lower()]
 	else:
+		parties = list(students)
+		or_filters = None
+		if q:
+			# a student number or name finds that student's payments; anything else is looked for in the reference
+			found = [c for c, s in students.items() if q.lower() in f"{s.name} {s.student_name}".lower()]
+			or_filters = [["reference_no", "like", like], ["party", "in", found or [""]]]
 		received = frappe.get_all(
 			"Payment Entry",
-			filters={"docstatus": 1, "payment_type": "Receive", "party_type": "Customer", "party": ("in", list(students) or [""])},
+			filters={"docstatus": 1, "payment_type": "Receive", "party_type": "Customer", "party": ("in", parties or [""])},
+			or_filters=or_filters,
 			fields=["name", "posting_date", "party", "paid_amount", "unallocated_amount", "reference_no"],
 			order_by="posting_date desc, name desc",
-			limit=500,
+			limit=LIMIT,
 		)
 		rows = []
 		for p in received:
 			s = students.get(p.party) or {}
-			row = {**p, "student": s.get("name"), "student_name": s.get("student_name"), "campus": s.get("campus")}
-			if search and search.strip().lower() not in f"{row['student']} {row['student_name']} {p.reference_no}".lower():
-				continue
-			rows.append(row)
-	return {"rows": rows, "counts": {"waiting": len(waiting), "online_notes": attention}}
+			rows.append({**p, "student": s.get("name"), "student_name": s.get("student_name"), "campus": s.get("campus")})
+	return {
+		"rows": rows,
+		# the newest LIMIT are shown; more means a search finds the older ones
+		"more": view != "waiting" and len(rows) == LIMIT,
+		"counts": {"waiting": len(waiting), "online_notes": attention},
+	}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -41,6 +41,16 @@ class TestAdmissionsAPI(IntegrationTestCase):
 		self.assertEqual(row["applicant"], "Test API")
 		self.assertIn("DIT-OSH-FT|2027", page["capacity"])
 
+	def test_the_list_says_how_many_match_past_the_page(self):
+		self._applicant()
+		self._as("admissions-officer.osh")
+		page = admissions.applications(status="Applied", academic_year="2027", page_length=1)
+		self.assertEqual(len(page["rows"]), 1)
+		self.assertEqual(page["total"], page["counts"]["Applied"])
+		searched = admissions.applications(status="Applied", academic_year="2027", search="Test API")
+		self.assertGreaterEqual(searched["total"], 1)
+		self.assertLessEqual(searched["total"], page["total"])
+
 	def test_staff_without_admissions_rights_see_no_actions(self):
 		self._applicant()
 		self._as("registry-officer.osh")

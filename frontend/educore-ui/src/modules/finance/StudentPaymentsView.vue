@@ -33,6 +33,8 @@ const online = ref<OnlinePayment[]>([]);
 const onlineNotes = ref(0);
 const loading = ref(false);
 const error = ref("");
+/** only the newest payments came back; a search finds older ones */
+const capped = ref(false);
 
 async function load() {
   loading.value = true;
@@ -41,15 +43,18 @@ async function load() {
     if (view.value === "received") {
       const page = await listStudentPayments<ReceivedPayment>("received", search.value.trim() || undefined);
       received.value = page.rows;
+      capped.value = page.more;
       waitingCount.value = page.counts.waiting;
       onlineNotes.value = page.counts.online_notes;
     } else if (view.value === "online") {
       const page = await listStudentPayments<OnlinePayment>("online", search.value.trim() || undefined);
       online.value = page.rows;
+      capped.value = page.more;
       waitingCount.value = page.counts.waiting;
     } else {
       const page = await listStudentPayments<WaitingDeposit>("waiting", search.value.trim() || undefined);
       waiting.value = page.rows;
+      capped.value = false;
       waitingCount.value = page.counts.waiting;
     }
   } catch (e) {
@@ -163,6 +168,9 @@ async function confirmAssign() {
     </PageHeader>
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+    <Message v-if="capped && !loading" severity="secondary" :closable="false">
+      These are the newest 500 payments. Search by student, name or reference to find older ones.
+    </Message>
 
     <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" :noun="view === 'waiting' ? 'deposits' : 'payments'" :empty-title="view === 'received' ? 'No student payments yet' : view === 'online' ? 'Nothing paid online yet' : 'Nothing to assign'">
       <template #toolbar>

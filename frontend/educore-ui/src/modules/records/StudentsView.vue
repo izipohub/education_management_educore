@@ -26,23 +26,44 @@ const standing = ref<string | null>((q.standing as string) || null);
 const search = ref("");
 const page = ref<StudentsPage | null>(null);
 const loading = ref(false);
+const loadingMore = ref(false);
 const loadError = ref("");
+const PAGE = 50;
 
+const filters = () => ({
+  status: status.value,
+  search: search.value.trim() || undefined,
+  campus: campus.value || undefined,
+  program: program.value || undefined,
+  standing: standing.value || undefined,
+});
+// a slower answer to an older search must not replace a newer one
+let asked = 0;
 async function load() {
+  const ask = ++asked;
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await listStudents({
-      status: status.value,
-      search: search.value.trim() || undefined,
-      campus: campus.value || undefined,
-      program: program.value || undefined,
-      standing: standing.value || undefined,
-    });
+    const answer = await listStudents({ ...filters(), start: 0, page_length: PAGE });
+    if (ask === asked) page.value = answer;
+  } catch (e) {
+    if (ask === asked) loadError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    if (ask === asked) loading.value = false;
+  }
+}
+/** the next page, added under the rows already shown */
+async function more() {
+  if (!page.value) return;
+  const ask = asked;
+  loadingMore.value = true;
+  try {
+    const next = await listStudents({ ...filters(), start: page.value.rows.length, page_length: PAGE });
+    if (ask === asked && page.value) page.value = { ...next, rows: [...page.value.rows, ...next.rows] };
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);
   } finally {
-    loading.value = false;
+    loadingMore.value = false;
   }
 }
 onMounted(load);
@@ -93,7 +114,11 @@ const columns: Column[] = [
       row-key="name"
       :to="(r) => ({ name: 'student-record', params: { name: String(r.name) }, query: route.query })"
       :loading="loading"
+      :total="page?.total"
+      :loading-more="loadingMore"
+      :page-size="PAGE"
       noun="students"
+      @more="more"
       empty-title="No students match"
     >
       <template #toolbar>

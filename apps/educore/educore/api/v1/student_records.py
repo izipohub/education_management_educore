@@ -10,6 +10,7 @@ from frappe import _
 from frappe.utils import flt
 
 from educore.academics import history
+from educore.api import paging
 from educore.api.v1.apply import PERSONAL_FIELDS
 from educore.registration import rules as registration_rules
 
@@ -108,18 +109,25 @@ def students(
 	program: str | None = None,
 	standing: str | None = None,
 	status: str = "Active",
+	start: int = 0,
+	page_length: int = paging.PAGE_LENGTH,
 ) -> dict:
-	"""The students this user may see, newest first, with their programme, year and what they owe"""
+	"""The students this user may see, newest first, one page at a time, with their programme, year and what they owe.
+	total counts every student the filters match, so the list can say how many there are past this page"""
 	_require_records_role()
-	filters = {"enabled": 1 if status == "Active" else 0}
+	start, page_length = paging.window(start, page_length)
+	filters = [["Student", "enabled", "=", 1 if status == "Active" else 0]]
 	if _residence_only():
 		from educore.facilities.residences import students_in_residence_records
 
-		filters["name"] = ("in", students_in_residence_records() or [""])
+		filters.append(["Student", "name", "in", students_in_residence_records() or [""]])
 	if campus:
-		filters["campus"] = campus
+		filters.append(["Student", "campus", "=", campus])
 	if standing:
-		filters["educore_academic_standing"] = standing
+		filters.append(["Student", "educore_academic_standing", "=", standing])
+	if program:
+		# in the query, not after it, so a page is always full and the total is right
+		filters.append(["Student", "name", "in", _students_in(program) or [""]])
 	or_filters = None
 	if search:
 		like = f"%{search.strip()}%"
@@ -130,20 +138,41 @@ def students(
 		or_filters=or_filters,
 		fields=["name", "student_name", "campus", "student_email_id", "educore_academic_standing as standing", "joining_date"],
 		order_by="joining_date desc, name desc",
-		limit=500,
+		limit_start=start,
+		limit_page_length=page_length,
 	)
+	total = paging.total("Student", filters, or_filters)
 	out = []
 	for row in rows:
 		enrolment = _latest_enrolment(row.name) or {}
-		if program and enrolment.get("program") != program:
-			continue
 		out.append({**row, **{k: enrolment.get(k) for k in ("program", "offering", "academic_year", "year_of_study")}, "owing": _owing(row.name)})
 	return {
 		"rows": out,
+		"total": total,
+		"start": start,
+		"page_length": page_length,
 		"campuses": frappe.get_list("Campus", pluck="name", order_by="name asc", limit=0),
 		"programmes": frappe.get_all("Program", filters={"educore_programme_code": ("is", "set")}, pluck="name", order_by="name asc"),
 		"standings": [o for o in (frappe.get_meta("Student").get_field("educore_academic_standing").options or "").split("\n") if o],
 	}
+
+
+def _students_in(program: str) -> list[str]:
+	"""Students whose latest enrolment is on this programme: one who changed programme shows under the new one only"""
+	return [
+		r[0]
+		for r in frappe.db.sql(
+			"""select pe.student from `tabProgram Enrollment` pe
+			where pe.docstatus = 1 and pe.program = %(program)s
+			and not exists (
+				select 1 from `tabProgram Enrollment` later
+				where later.student = pe.student and later.docstatus = 1 and later.name != pe.name
+				and (later.academic_year > pe.academic_year
+					or (later.academic_year = pe.academic_year and later.enrollment_date > pe.enrollment_date))
+			)""",
+			{"program": program},
+		)
+	]
 
 
 @frappe.whitelist(methods=["GET"])

@@ -50,9 +50,11 @@ export interface EnrolmentsPage {
   can_enrol: boolean;
   waiting: Offer[];
   enrolled: Enrolled[];
+  /** how many of each the search matches; waiting and enrolled hold one page of each */
+  totals: { waiting: number; enrolled: number };
 }
 
-export function listEnrolments(params: { academic_year?: string; search?: string }) {
+export function listEnrolments(params: { academic_year?: string; search?: string; start?: number; page_length?: number }) {
   return get<EnrolmentsPage>("educore.api.v1.registry.enrolments", params);
 }
 

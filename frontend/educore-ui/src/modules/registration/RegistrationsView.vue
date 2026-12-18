@@ -24,18 +24,37 @@ const status = ref<State>(STATES.includes(route.query.status as State) ? (route.
 const page = ref<Queue | null>(null);
 const loading = ref(false);
 const loadError = ref("");
+const loadingMore = ref(false);
+const PAGE = 50;
 
 const changesToDecide = ref(0);
+let asked = 0;
 async function load() {
   if (status.value === "changes") return;
+  const ask = ++asked;
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await getQueue(status.value);
+    const answer = await getQueue(status.value, 0, PAGE);
+    if (ask === asked) page.value = answer;
+  } catch (e) {
+    if (ask === asked) loadError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    if (ask === asked) loading.value = false;
+  }
+}
+/** the next page, added under the registrations already shown */
+async function more() {
+  if (!page.value || status.value === "changes") return;
+  const ask = asked;
+  loadingMore.value = true;
+  try {
+    const next = await getQueue(status.value, page.value.rows.length, PAGE);
+    if (ask === asked && page.value) page.value = { ...next, rows: [...page.value.rows, ...next.rows] };
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);
   } finally {
-    loading.value = false;
+    loadingMore.value = false;
   }
 }
 onMounted(() => {
@@ -87,7 +106,11 @@ const columns: Column[] = [
       row-key="name"
       :to="(r) => ({ name: 'registration-record', params: { name: String(r.name) }, query: { ...route.query, group: 'senior' } })"
       :loading="loading"
+      :total="page?.total"
+      :loading-more="loadingMore"
+      :page-size="PAGE"
       noun="registrations"
+      @more="more"
       :empty-title="`No ${status.toLowerCase()} registrations`"
     >
       <template #cell-student_name="{ row: r }">

@@ -121,6 +121,8 @@ export interface Places {
 
 export interface ApplicationsPage {
   rows: Application[];
+  /** every application on this tab that the search matches; rows holds one page of them */
+  total: number;
   counts: Record<Status, number>;
   /** the year shown: the one asked for, else the newest with applications */
   academic_year: string | null;
@@ -129,7 +131,7 @@ export interface ApplicationsPage {
   capacity: Record<string, Places>;
 }
 
-export function listApplications(params: { status: Status; academic_year?: string; search?: string }) {
+export function listApplications(params: { status: Status; academic_year?: string; search?: string; start?: number; page_length?: number }) {
   return get<ApplicationsPage>("educore.api.v1.admissions.applications", params);
 }
 

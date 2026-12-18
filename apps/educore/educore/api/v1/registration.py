@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import getdate, now_datetime, nowdate
 
 from educore.access import approvals
+from educore.api import paging
 from educore.registration import rules
 
 #: who reviews registrations and course changes: the approval matrix's "registration"
@@ -217,25 +218,37 @@ def _reviewable(name: str):
 
 
 @frappe.whitelist(methods=["GET"])
-def queue(status: str = rules.SUBMITTED, academic_year: str | None = None) -> dict:
+def queue(status: str = rules.SUBMITTED, academic_year: str | None = None, start: int = 0, page_length: int = paging.PAGE_LENGTH) -> dict:
+	"""One page of a tab of registrations, with how many each tab holds"""
 	_require_reviewer()
+	start, page_length = paging.window(start, page_length)
 	if status not in (rules.SUBMITTED, rules.RETURNED, rules.APPROVED):
 		frappe.throw(_("Unknown status {0}").format(status))
 	period = rules.current_period()
 	academic_year = academic_year or (period.academic_year if period else None)
 
-	def rows(state):
-		filters = {"educore_registration_status": ("is", "set"), "academic_year": academic_year}
+	def filters(state):
+		f = {"educore_registration_status": ("is", "set"), "academic_year": academic_year}
 		if state == rules.APPROVED:
-			filters["docstatus"] = 1
+			f["docstatus"] = 1
 		else:
-			filters.update({"docstatus": 0, "educore_registration_status": state})
-		return frappe.get_list("Program Enrollment", filters=filters, fields=FIELDS, order_by="educore_submitted_on asc", limit=500)
+			f.update({"docstatus": 0, "educore_registration_status": state})
+		return f
 
+	rows = frappe.get_list(
+		"Program Enrollment",
+		filters=filters(status),
+		fields=FIELDS,
+		order_by="educore_submitted_on asc",
+		limit_start=start,
+		limit_page_length=page_length,
+	)
+	counts = {s: paging.total("Program Enrollment", filters(s)) for s in (rules.SUBMITTED, rules.RETURNED, rules.APPROVED)}
 	return {
 		"academic_year": academic_year,
-		"rows": [_queue_row(row, approved=status == rules.APPROVED) for row in rows(status)],
-		"counts": {s: len(rows(s)) for s in (rules.SUBMITTED, rules.RETURNED, rules.APPROVED)},
+		"rows": [_queue_row(row, approved=status == rules.APPROVED) for row in rows],
+		"total": counts[status],
+		"counts": counts,
 	}
 
 

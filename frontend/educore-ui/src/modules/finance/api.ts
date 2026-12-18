@@ -17,6 +17,8 @@ export interface ApplicationFee {
 
 export interface FeesPage {
   rows: ApplicationFee[];
+  /** every fee on this tab the search matches; rows holds one page */
+  total: number;
   counts: Record<FeeStatus, number>;
 }
 
@@ -25,7 +27,8 @@ export const FINANCE_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer
 /** who receipts student payments (educore.api.v1.student_payments.FINANCE_ROLES): Finance and the Cashier */
 export const PAYMENT_ROLES = [...FINANCE_ROLES, "Cashier"];
 
-export const listFees = (status: FeeStatus, search?: string) => get<FeesPage>("educore.api.v1.application_fees.fees", { status, search });
+export const listFees = (status: FeeStatus, search?: string, start = 0, page_length = 50) =>
+  get<FeesPage>("educore.api.v1.application_fees.fees", { status, search, start, page_length });
 export const waiveFee = (name: string, reason: string) =>
   post<{ status: string; note: string }>("educore.api.v1.admissions.waive_fee", { name, reason });
 
@@ -106,7 +109,7 @@ export interface OnlinePayment {
   test_mode: 0 | 1;
 }
 export const listStudentPayments = <T>(view: "received" | "waiting" | "online", search?: string) =>
-  get<{ rows: T[]; counts: { waiting: number; online_notes: number } }>("educore.api.v1.student_payments.payments", { view, search });
+  get<{ rows: T[]; more: boolean; counts: { waiting: number; online_notes: number } }>("educore.api.v1.student_payments.payments", { view, search });
 export const assignDeposit = (bankTransaction: string, payer: { student?: string; sponsor?: string }) =>
   post<{ payment_entry: string }>("educore.api.v1.student_payments.assign", { bank_transaction: bankTransaction, ...payer });
 export const findPayingSponsors = (search: string) =>

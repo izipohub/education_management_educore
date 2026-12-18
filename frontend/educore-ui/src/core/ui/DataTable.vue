@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends Record<string, unknown>">
 import { LayoutGrid, List } from "@lucide/vue";
+import Button from "primevue/button";
 import { ref, watch } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { useRouter } from "vue-router";
@@ -33,9 +34,16 @@ const props = withDefaults(
     emptyHint?: string;
     /** what the table lists, for screen readers and the count below ("applications") */
     noun: string;
+    /** every row the filters match, when the server sends them a page at a time; the footer then offers the rest */
+    total?: number;
+    /** the next page is on its way */
+    loadingMore?: boolean;
+    /** how many rows a page brings, for the label on Show more */
+    pageSize?: number;
   }>(),
-  { to: undefined, loading: false, emptyTitle: "Nothing here", emptyHint: undefined },
+  { to: undefined, loading: false, emptyTitle: "Nothing here", emptyHint: undefined, total: undefined, loadingMore: false, pageSize: 50 },
 );
+const emit = defineEmits<{ more: [] }>();
 
 type View = "list" | "grid";
 const viewKey = () => `ec-view:${props.noun}`;
@@ -123,7 +131,18 @@ function open(row: T, event: MouseEvent) {
       </div>
     </template>
 
-    <footer v-if="rows.length" class="foot ec-muted">{{ rows.length }} {{ rows.length === 1 ? noun.replace(/s$/, "") : noun }}</footer>
+    <footer v-if="rows.length" class="foot ec-muted">
+      <span v-if="total !== undefined && total > rows.length">{{ rows.length }} of {{ total }} {{ noun }}</span>
+      <span v-else>{{ rows.length }} {{ rows.length === 1 ? noun.replace(/s$/, "") : noun }}</span>
+      <Button
+        v-if="total !== undefined && total > rows.length"
+        :label="`Show ${Math.min(pageSize, total - rows.length)} more`"
+        size="small"
+        text
+        :loading="loadingMore"
+        @click="emit('more')"
+      />
+    </footer>
   </section>
 </template>
 
@@ -297,6 +316,10 @@ tr.link:hover td {
 }
 
 .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   padding: 0.6rem 1rem;
   border-top: 1px solid var(--ec-border-soft);
 }

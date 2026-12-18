@@ -4,6 +4,7 @@ documents)"""
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from educore.api import paging
 from educore.api.v1 import application_fees, documents, student_records
 
 
@@ -19,21 +20,43 @@ class TestStudentRecords(IntegrationTestCase):
 
 	def test_each_office_sees_its_own_campus(self):
 		_as("registrar")
-		everyone = {r["student_name"] for r in student_records.students()["rows"]}
+		everyone = student_records.students()["total"]
 		_as("registry-officer.osh")
-		oshakati = student_records.students()["rows"]
+		page = student_records.students(page_length=200)
+		oshakati = page["rows"]
 		self.assertTrue(oshakati)
 		self.assertTrue(all(r["campus"] == "Oshakati Campus" for r in oshakati))
-		self.assertLess(len(oshakati), len(everyone))
+		self.assertLess(page["total"], everyone)
 
 	def test_a_record_carries_the_next_of_kin_and_registrations(self):
 		_as("registrar")
-		row = next(r for r in student_records.students()["rows"] if r["student_name"] == "Martha Shilongo")
+		row = next(r for r in student_records.students(search="Martha Shilongo")["rows"] if r["student_name"] == "Martha Shilongo")
 		record = student_records.student(row["name"])
 		self.assertTrue(record["guardians"])
 		self.assertTrue(any(e["status"] == "Registered" for e in record["enrolments"]))
 		_as("registry-officer.whk")
 		self.assertRaises(frappe.PermissionError, student_records.student, row["name"])
+
+	def test_the_list_comes_a_page_at_a_time_with_the_total(self):
+		_as("registrar")
+		first = student_records.students(page_length=2)
+		self.assertLessEqual(len(first["rows"]), 2)
+		self.assertGreaterEqual(first["total"], len(first["rows"]))
+		if first["total"] > 2:
+			second = student_records.students(start=2, page_length=2)
+			self.assertFalse({r["name"] for r in first["rows"]} & {r["name"] for r in second["rows"]})
+			self.assertEqual(second["total"], first["total"])
+		self.assertEqual(student_records.students(page_length=100000)["page_length"], paging.MAX_PAGE_LENGTH)
+
+	def test_the_programme_filter_counts_every_student_on_it(self):
+		_as("registrar")
+		programme = frappe.db.get_value("Program Enrollment", {"docstatus": 1}, "program")
+		if not programme:
+			self.skipTest("no registered students in the demo")
+		page = student_records.students(program=programme, page_length=1)
+		self.assertGreaterEqual(page["total"], 1)
+		self.assertTrue(all(r["program"] == programme for r in page["rows"]))
+		self.assertEqual(len(page["rows"]), 1)  # a full page even when other programmes come first
 
 	def test_students_and_applicants_are_not_let_in(self):
 		_as("student1.whk")

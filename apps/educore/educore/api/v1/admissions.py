@@ -13,6 +13,7 @@ from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import add_months, getdate, now_datetime, nowdate, validate_email_address
 
 from educore.access import approvals
+from educore.api import paging
 from educore.admissions import application as rules
 from educore.admissions import pathways
 from educore.admissions import fees, notify, offers
@@ -104,6 +105,7 @@ def applications(
 ) -> dict:
 	if status not in STATUSES:
 		frappe.throw(_("Unknown status {0}").format(status))
+	start, page_length = paging.window(start, page_length)
 	years = sorted(
 		set(frappe.get_list("Student Applicant", pluck="academic_year", distinct=True, limit=0)), reverse=True
 	)
@@ -120,15 +122,22 @@ def applications(
 		or_filters=or_filters,
 		fields=FIELDS,
 		order_by="application_date asc, name asc",
-		start=int(start),
-		page_length=min(int(page_length), 200),
+		start=start,
+		page_length=page_length,
 	)
 	counts = {
 		s: len(frappe.get_list("Student Applicant", filters=_filters(s, academic_year), pluck="name", limit=0))
 		for s in STATUSES
 	}
+	# the tab's count, narrowed by the search, so the list can offer the applications past this page
+	total = (
+		paging.total("Student Applicant", _filters(status, academic_year), or_filters)
+		if or_filters
+		else counts[status]
+	)
 	return {
 		"rows": [_row(r) for r in rows],
+		"total": total,
 		"counts": counts,
 		"academic_year": academic_year,
 		"academic_years": years,

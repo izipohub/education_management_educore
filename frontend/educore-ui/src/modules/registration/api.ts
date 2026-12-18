@@ -71,6 +71,8 @@ export interface QueueRow {
 export interface Queue {
   academic_year: string | null;
   rows: QueueRow[];
+  /** every registration on this tab; rows holds one page */
+  total: number;
   counts: Record<"Submitted" | "Returned" | "Approved", number>;
 }
 
@@ -79,7 +81,7 @@ const API = "educore.api.v1.registration";
 export const myRegistration = () => get<RegistrationState>(`${API}.status`);
 export const saveCourses = (courses: string[]) => post<RegistrationState>(`${API}.save`, { courses });
 export const submitRegistration = () => post<RegistrationState>(`${API}.submit`, {});
-export const getQueue = (status: string) => get<Queue>(`${API}.queue`, { status });
+export const getQueue = (status: string, start = 0, page_length = 50) => get<Queue>(`${API}.queue`, { status, start, page_length });
 export const getRegistration = (name: string) => get<QueueRow>(`${API}.registration`, { name });
 export const approveRegistration = (name: string) => post<{ name: string; status: string }>(`${API}.approve`, { name });
 export const returnRegistration = (name: string, note: string) =>

@@ -22,16 +22,35 @@ const search = ref("");
 const page = ref<FeesPage | null>(null);
 const loading = ref(false);
 const loadError = ref("");
+const loadingMore = ref(false);
+const PAGE = 50;
 
+// a slower answer to an older search must not replace a newer one
+let asked = 0;
 async function load() {
+  const ask = ++asked;
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await listFees(status.value, search.value.trim() || undefined);
+    const answer = await listFees(status.value, search.value.trim() || undefined, 0, PAGE);
+    if (ask === asked) page.value = answer;
+  } catch (e) {
+    if (ask === asked) loadError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    if (ask === asked) loading.value = false;
+  }
+}
+async function more() {
+  if (!page.value) return;
+  const ask = asked;
+  loadingMore.value = true;
+  try {
+    const next = await listFees(status.value, search.value.trim() || undefined, page.value.rows.length, PAGE);
+    if (ask === asked && page.value) page.value = { ...next, rows: [...page.value.rows, ...next.rows] };
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);
   } finally {
-    loading.value = false;
+    loadingMore.value = false;
   }
 }
 onMounted(load);
@@ -84,7 +103,7 @@ async function confirmWaive() {
 
     <Message v-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>
 
-    <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" noun="fees" :empty-title="status === 'Unpaid' ? 'No fees outstanding' : `No ${status.toLowerCase()} fees`">
+    <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" :total="page?.total" :loading-more="loadingMore" :page-size="PAGE" noun="fees" @more="more" :empty-title="status === 'Unpaid' ? 'No fees outstanding' : `No ${status.toLowerCase()} fees`">
       <template #toolbar>
         <IconField class="search">
           <InputIcon><Search :size="15" /></InputIcon>

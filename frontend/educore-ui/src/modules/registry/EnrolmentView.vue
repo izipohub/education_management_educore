@@ -28,29 +28,57 @@ const search = ref("");
 const page = ref<EnrolmentsPage | null>(null);
 const loading = ref(false);
 const loadError = ref("");
+const loadingMore = ref(false);
+const PAGE = 50;
 
 const viewOptions = computed(() => [
-  { label: "To register", count: page.value?.waiting.length ?? 0, value: "waiting" as View },
-  { label: "Registered", count: page.value?.enrolled.length ?? 0, value: "enrolled" as View },
+  { label: "To register", count: page.value?.totals.waiting ?? 0, value: "waiting" as View },
+  { label: "Registered", count: page.value?.totals.enrolled ?? 0, value: "enrolled" as View },
 ]);
 const rows = computed(() => ((view.value === "waiting" ? page.value?.waiting : page.value?.enrolled) ?? []) as unknown as Record<string, unknown>[]);
 const asOffer = (item: Record<string, unknown>) => item as unknown as Offer;
 const asEnrolled = (item: Record<string, unknown>) => item as unknown as Enrolled;
 
 let adoptingYear = false;
+// a slower answer to an older search must not replace a newer one
+let asked = 0;
 async function load() {
+  const ask = ++asked;
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await listEnrolments({ academic_year: academicYear.value, search: search.value.trim() || undefined });
-    if (!academicYear.value && page.value.academic_year) {
+    const answer = await listEnrolments({ academic_year: academicYear.value, search: search.value.trim() || undefined, start: 0, page_length: PAGE });
+    if (ask !== asked) return;
+    page.value = answer;
+    if (!academicYear.value && answer.academic_year) {
       adoptingYear = true;
-      academicYear.value = page.value.academic_year;
+      academicYear.value = answer.academic_year;
     }
+  } catch (error) {
+    if (ask === asked) loadError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (ask === asked) loading.value = false;
+  }
+}
+/** the next page of the tab shown, added under the rows already there */
+async function more() {
+  if (!page.value) return;
+  const ask = asked;
+  const tab = view.value;
+  loadingMore.value = true;
+  try {
+    const next = await listEnrolments({
+      academic_year: academicYear.value,
+      search: search.value.trim() || undefined,
+      start: page.value[tab].length,
+      page_length: PAGE,
+    });
+    if (ask !== asked || !page.value) return;
+    page.value = tab === "waiting" ? { ...page.value, waiting: [...page.value.waiting, ...next.waiting] } : { ...page.value, enrolled: [...page.value.enrolled, ...next.enrolled] };
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : String(error);
   } finally {
-    loading.value = false;
+    loadingMore.value = false;
   }
 }
 
@@ -109,7 +137,11 @@ const columns = computed<Column[]>(() =>
       row-key="name"
       :to="(r) => ({ name: 'enrolment-record', params: { name: String(r.name) }, query: { ...route.query, group: 'first-year' } })"
       :loading="loading"
+      :total="page?.totals[view]"
+      :loading-more="loadingMore"
+      :page-size="PAGE"
       :noun="view === 'waiting' ? 'applicants' : 'students'"
+      @more="more"
       :empty-title="view === 'waiting' ? 'Nobody waiting to register' : 'Nobody registered yet'"
     >
       <template #toolbar>

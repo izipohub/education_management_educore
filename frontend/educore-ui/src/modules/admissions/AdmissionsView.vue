@@ -25,7 +25,9 @@ const academicYear = ref<string | undefined>((route.query.year as string) || und
 const search = ref("");
 const page = ref<ApplicationsPage | null>(null);
 const loading = ref(false);
+const loadingMore = ref(false);
 const loadError = ref("");
+const PAGE = 50;
 
 const statusOptions = computed(() =>
   STATUSES.filter((s) => !OCCASIONAL.includes(s) || (page.value?.counts[s] ?? 0) > 0 || s === status.value).map((s) => ({
@@ -35,19 +37,41 @@ const statusOptions = computed(() =>
   })),
 );
 
+const asking = () => ({ status: status.value, academic_year: academicYear.value, search: search.value.trim() || undefined });
+// a slower answer to an older search must not replace a newer one
+let asked = 0;
 async function load() {
+  const ask = ++asked;
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await listApplications({ status: status.value, academic_year: academicYear.value, search: search.value.trim() || undefined });
-    if (!academicYear.value && page.value.academic_year) {
+    const answer = await listApplications({ ...asking(), start: 0, page_length: PAGE });
+    if (ask !== asked) return;
+    page.value = answer;
+    if (!academicYear.value && answer.academic_year) {
       adoptingYear = true;
-      academicYear.value = page.value.academic_year;
+      academicYear.value = answer.academic_year;
+    }
+  } catch (error) {
+    if (ask === asked) loadError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (ask === asked) loading.value = false;
+  }
+}
+/** the next page, added under the applications already shown */
+async function more() {
+  if (!page.value) return;
+  const ask = asked;
+  loadingMore.value = true;
+  try {
+    const next = await listApplications({ ...asking(), start: page.value.rows.length, page_length: PAGE });
+    if (ask === asked && page.value) {
+      page.value = { ...next, rows: [...page.value.rows, ...next.rows], capacity: { ...page.value.capacity, ...next.capacity } };
     }
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : String(error);
   } finally {
-    loading.value = false;
+    loadingMore.value = false;
   }
 }
 
@@ -105,7 +129,11 @@ const columns = computed<Column[]>(() => {
       row-key="name"
       :to="(r) => ({ name: 'application-record', params: { name: String(r.name) }, query: route.query })"
       :loading="loading"
+      :total="page?.total"
+      :loading-more="loadingMore"
+      :page-size="PAGE"
       noun="applications"
+      @more="more"
       :empty-title="`No ${applicationLabel(status).toLowerCase()} applications`"
     >
       <template #toolbar>
