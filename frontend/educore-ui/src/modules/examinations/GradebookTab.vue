@@ -16,6 +16,7 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { type Assessment, type MoodleActivity, type Sheet, caFrom, moodleActivities, moodleScores, mySheet, proposePlan, saveGradebook } from "./api";
+import { useUnsavedGuard } from "@/core/guards/unsaved";
 
 /**
  * The module's gradebook: the lecturer's assessments (of the faculty's assessment types, each marked out of what they
@@ -66,6 +67,7 @@ const missing = computed(() => (sheet.value?.entries ?? []).filter((e) => missin
 const changed = computed(() =>
   (sheet.value?.entries ?? []).some((e) => assessments.value.some((a) => (scores.value[e.student]?.[a.assessment_key!] ?? null) !== (sheet.value!.scores[e.student]?.[a.assessment_key!] ?? null))),
 );
+useUnsavedGuard(changed);
 const filters = computed(() => [
   { value: "all" as Filter, label: `All ${sheet.value?.entries.length ?? 0}` },
   { value: "missing" as Filter, label: `Scores missing ${missing.value}` },

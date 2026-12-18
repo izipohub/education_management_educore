@@ -45,4 +45,6 @@ export interface Branding {
   login_text: string;
   facts: [string, string][];
   login_background: string;
+  /** the institution's own password reset page (single sign-on); empty: EduCore emails a reset link */
+  password_reset_url?: string;
 }

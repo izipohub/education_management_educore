@@ -121,6 +121,8 @@ import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
 const session = useSession();
 const router = useRouter();
 const route = useRoute();
+/** the page shown: one per route, except tabs of one page (route meta "page"), which share it per record */
+const pageKey = computed(() => (route.meta.page ? `${route.meta.page}:${JSON.stringify(route.params)}` : String(route.name)));
 /** queues fill the window (list and record side by side); other screens scroll as a page */
 const fill = computed(() => Boolean(route.meta.fill));
 const { branding } = useBranding();
@@ -161,7 +163,7 @@ interface NavItem {
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "External Examiner"];
+const STAFF_HOME = ["University Staff"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -357,7 +359,7 @@ async function signOut() {
       </nav>
       <main class="content" :class="{ fill }">
         <!-- keyed by the page: two menu items showing the same screen (e.g. Examinations and its rules) each start fresh -->
-        <RouterView :key="String(route.name)" />
+        <RouterView :key="pageKey" />
       </main>
       <AssistantChat v-if="session.me?.assistant === 'ask'" />
     </div>

@@ -15,6 +15,7 @@ import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { formatDate } from "@/core/format";
 import { type Entry, type Sheet, caOnly, closeCa, mySheet, saveMarks, saveSupplementary, submitMarks, submitSupplementary, workOut, workOutSitting } from "./api";
+import { useUnsavedGuard } from "@/core/guards/unsaved";
 
 /**
  * A lecturer's marks for one class: continuous assessment and examination per student, the final mark, grade and
@@ -70,6 +71,7 @@ const input = (e: Entry) => ({ student: e.student, ca_mark: e.ca_mark, exam_mark
 const active = computed(() => rows.value.filter((e) => !e.withdrawn));
 const left = computed(() => rows.value.length - active.value.length);
 const changed = computed(() => JSON.stringify(active.value.map(input)) !== JSON.stringify((sheet.value?.entries ?? []).filter((e) => !e.withdrawn).map(input)));
+useUnsavedGuard(changed);
 const missing = computed(() => active.value.filter((e) => !live(e).result).length);
 const search = ref("");
 type Filter = "all" | "missing" | "failing";

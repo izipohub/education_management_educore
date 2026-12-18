@@ -33,6 +33,7 @@ import {
   submitVersion,
   versionLabel,
 } from "./api";
+import { useUnsavedGuard } from "@/core/guards/unsaved";
 
 /**
  * A programme's curriculum, one panel per year of study, its courses grouped by when they run (Semester 1,
@@ -165,6 +166,7 @@ const changed = computed(() => {
   const saved = (data.value?.courses ?? []).map(key).sort().join(",");
   return saved !== rows.value.map(key).sort().join(",");
 });
+useUnsavedGuard(changed);
 
 const years = computed(() => {
   const most = Math.max(data.value?.duration ?? 1, ...rows.value.map((r) => r.year));

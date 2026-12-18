@@ -40,6 +40,8 @@ DEFAULTS = {
 		"Every campus | One connected university"
 	),
 	"login_background": "",
+	# the institution's own password reset page (single sign-on); empty: EduCore's reset by email
+	"password_reset_url": "",
 }
 SPLASH = f"{IMAGES}/educore-mark-512.png"
 COLOUR_FIELDS = ("primary_color", "accent_color", "background_color")
@@ -120,6 +122,8 @@ def get_branding() -> dict:
 	values["splash"] = SPLASH if values["mark"] == DEFAULTS["mark"] else values["mark"]
 	values["text_on_accent"] = _text_on(values["accent_color"])
 	values["facts"] = _parse_facts(values["login_facts"])
+	if not values["password_reset_url"].startswith("https://"):
+		values["password_reset_url"] = ""
 
 	frappe.cache.set_value(CACHE_KEY, values)
 	return values
@@ -233,6 +237,7 @@ def public_branding() -> dict:
 			"login_text",
 			"facts",
 			"login_background",
+			"password_reset_url",
 		)
 	}
 

@@ -19,6 +19,7 @@ export const DEFAULT_BRANDING: Branding = {
   login_text: "",
   facts: [],
   login_background: "",
+  password_reset_url: "",
 };
 
 const branding = ref<Branding>(DEFAULT_BRANDING);

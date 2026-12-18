@@ -23,7 +23,8 @@
   "login_heading_accent",
   "login_text",
   "login_facts",
-  "login_background"
+  "login_background",
+  "password_reset_url"
  ],
  "fields": [
   {
@@ -132,12 +133,19 @@
    "fieldname": "login_background",
    "fieldtype": "Attach Image",
    "label": "Background Photo"
+  },
+  {
+   "description": "Where people reset a forgotten password when the university signs in through its own identity system (an https address). Empty: EduCore emails a reset link.",
+   "fieldname": "password_reset_url",
+   "fieldtype": "Data",
+   "options": "URL",
+   "label": "Password Reset Page"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-22 10:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "EduCore Theme",
  "name": "EduCore Branding",

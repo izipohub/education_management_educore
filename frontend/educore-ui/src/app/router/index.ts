@@ -255,7 +255,7 @@ export const router = createRouter({
           name: "my-class",
           component: () => import("@/modules/teaching/MyClassPage.vue"),
           props: (route) => ({ group: route.params.group, tab: "students" }),
-          meta: { title: "Module", roles: ["Lecturer"] },
+          meta: { title: "Module", roles: ["Lecturer"], page: "module" },
         },
         {
           path: "registration",
@@ -475,21 +475,21 @@ export const router = createRouter({
           name: "class-attendance",
           component: () => import("@/modules/teaching/MyClassPage.vue"),
           props: (route) => ({ group: route.params.group, tab: "attendance" }),
-          meta: { title: "Attendance", roles: ["Lecturer"] },
+          meta: { title: "Attendance", roles: ["Lecturer"], page: "module" },
         },
         {
           path: "my-modules/:group/gradebook",
           name: "class-gradebook",
           component: () => import("@/modules/teaching/MyClassPage.vue"),
           props: (route) => ({ group: route.params.group, tab: "gradebook" }),
-          meta: { title: "Gradebook", roles: ["Lecturer"] },
+          meta: { title: "Gradebook", roles: ["Lecturer"], page: "module" },
         },
         {
           path: "my-modules/:group/marks",
           name: "class-marks",
           component: () => import("@/modules/teaching/MyClassPage.vue"),
           props: (route) => ({ group: route.params.group, tab: "marks" }),
-          meta: { title: "Marks", roles: ["Lecturer"] },
+          meta: { title: "Marks", roles: ["Lecturer"], page: "module" },
         },
         {
           // back from DPO's payment page (students and applicants)
@@ -767,6 +767,8 @@ router.beforeEach(async (to) => {
   if (to.name === "home" && !session.hasRole("University Staff")) {
     if (session.hasRole("Guardian")) return { name: "my-wards" };
     if (session.hasRole("Sponsor")) return { name: "my-sponsorships" };
+    // an external examiner's home is the modules they examine
+    if (session.hasRole("External Examiner")) return { name: "examiner" };
   }
   return true;
 });
@@ -787,5 +789,8 @@ declare module "vue-router" {
     flag?: "staff_record" | "manages_staff" | "checks_in";
     /** a split view: fills the window, list and record side by side (core/ui/SplitView; setup lists) */
     fill?: boolean;
+    /** routes that are tabs of one page (a module's Students, Attendance, Gradebook and Marks): switching tab keeps
+     * the page instead of building it again */
+    page?: string;
   }
 }

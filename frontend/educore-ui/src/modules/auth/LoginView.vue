@@ -5,7 +5,7 @@ import Message from "primevue/message";
 import Password from "primevue/password";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ApiError } from "@/core/api/client";
+import { ApiError, post } from "@/core/api/client";
 import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
 import { useBranding } from "@/core/branding";
@@ -36,6 +36,30 @@ const brandStyle = computed(() => ({
   "--brand-on-accent": branding.value.text_on_accent,
   "--brand-primary": branding.value.primary_color,
 }));
+
+/** Forgot password: Frappe emails a link to set a new one. The answer is the same whether or not the address is
+ * known, so the page never tells anyone who has an account */
+const resetting = ref(false);
+const resetSent = ref(false);
+function startReset() {
+  error.value = "";
+  resetSent.value = false;
+  resetting.value = true;
+}
+async function sendReset() {
+  error.value = "";
+  busy.value = true;
+  try {
+    await post("frappe.core.doctype.user.user.reset_password", { user: email.value.trim() });
+    resetSent.value = true;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 429) error.value = "Too many attempts. Wait a few minutes, then try again.";
+    else if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) error.value = "That did not go through. Please try again.";
+    else resetSent.value = true; // an unknown address reads the same as a known one
+  } finally {
+    busy.value = false;
+  }
+}
 
 async function signIn() {
   error.value = "";
@@ -78,10 +102,24 @@ async function signIn() {
 
     <section class="card" aria-labelledby="sign-in-title">
       <img :src="branding.logo_on_dark" :alt="branding.institution_name" class="logo" />
-      <h2 id="sign-in-title">Sign in</h2>
+      <h2 id="sign-in-title">{{ resetting ? "Reset your password" : "Sign in" }}</h2>
       <p class="subtitle">{{ branding.institution_name }}</p>
 
-      <form novalidate @submit.prevent="signIn">
+      <form v-if="resetting" novalidate @submit.prevent="sendReset">
+        <template v-if="!resetSent">
+          <p class="reset-help">Enter the email you sign in with. We'll email you a link to set a new password.</p>
+          <label for="reset-email">Email</label>
+          <InputText id="reset-email" v-model="email" type="email" autocomplete="username" required fluid :disabled="busy" />
+          <Message v-if="error" severity="error" :closable="false" class="error" role="alert">{{ error }}</Message>
+          <Button type="submit" label="Email me a link" :loading="busy" :disabled="!email.trim()" fluid class="submit" />
+        </template>
+        <Message v-else severity="success" :closable="false" role="status">
+          If {{ email.trim() }} has an account here, an email with a link to set a new password is on its way. Check your spam folder if it doesn't arrive in a few minutes.
+        </Message>
+        <p class="apply-link"><a href="#" @click.prevent="resetting = false">Back to sign in</a></p>
+      </form>
+
+      <form v-else novalidate @submit.prevent="signIn">
         <label for="email">Email</label>
         <InputText id="email" v-model="email" type="email" autocomplete="username" required fluid :disabled="busy" />
 
@@ -99,6 +137,10 @@ async function signIn() {
         <Message v-if="error" severity="error" :closable="false" class="error" role="alert">{{ error }}</Message>
 
         <Button type="submit" label="Sign in" :loading="busy" :disabled="!email || !password" fluid class="submit" />
+        <p class="forgot">
+          <a v-if="branding.password_reset_url" :href="branding.password_reset_url" rel="noopener">Forgot your password?</a>
+          <a v-else href="#" @click.prevent="startReset">Forgot your password?</a>
+        </p>
       </form>
       <p class="apply-link">Applying to study? <RouterLink to="/apply">See programmes and apply</RouterLink></p>
     </section>
@@ -217,6 +259,22 @@ label {
 
 .apply-link a {
   color: var(--brand-accent);
+}
+
+.forgot {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.forgot a {
+  color: var(--brand-accent);
+}
+
+.reset-help {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: #6b7280;
 }
 
 .submit {

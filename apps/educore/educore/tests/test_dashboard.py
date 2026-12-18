@@ -111,3 +111,11 @@ class TestWaitingForYou(IntegrationTestCase):
 
 		frappe.set_user("student1.kmp@educore.localhost")
 		self.assertEqual(set(student.overview()["ahead"]), {"lessons", "due", "papers"})
+
+	def test_someone_who_cannot_read_campuses_gets_an_empty_dashboard(self):
+		frappe.set_user("Guest")
+		try:
+			data = dashboard.stats()
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual((data["sections"], data["campuses"]), ({}, []))

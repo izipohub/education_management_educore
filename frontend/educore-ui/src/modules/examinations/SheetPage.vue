@@ -31,6 +31,7 @@ import {
   returnSupplementary,
   workOut,
 } from "./api";
+import { useUnsavedGuard } from "@/core/guards/unsaved";
 
 /**
  * A class's marks for the department and the examinations office: the results and how the class did, who did
@@ -65,6 +66,7 @@ const back = computed(() =>
 const adjusting = computed(() => Boolean(sheet.value?.can_moderate));
 const input = (e: Entry) => ({ student: e.student, ca_mark: e.ca_mark, exam_mark: e.exam_mark, absent: e.absent });
 const changed = computed(() => JSON.stringify(rows.value.map(input)) !== JSON.stringify((sheet.value?.entries ?? []).map(input)));
+useUnsavedGuard(changed);
 const live = (e: Entry) => (sheet.value && !e.withdrawn ? workOut(e, sheet.value.rules) : { final_mark: null, grade: null, result: null });
 
 // reopening the CA (the department, while the marks are with the lecturer): admission is decided again at its close

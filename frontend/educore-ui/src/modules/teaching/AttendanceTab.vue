@@ -12,6 +12,7 @@ import { formatDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import { type AttendanceStatus, type Register, STATUS_LABELS, getRegister, takeRegister } from "./attendance";
+import { useUnsavedGuard } from "@/core/guards/unsaved";
 
 /** A module's register for a lesson (its timetable's times on a day; a register a day without a timetable), for a
  * class of any size: search, filter to who is left to mark, absent or below the minimum; earlier registers */
@@ -61,6 +62,7 @@ const noLesson = computed(() => Boolean(register.value && register.value.timetab
 const unmarked = computed(() => Object.values(marks.value).filter((s) => !s).length);
 const absent = computed(() => Object.values(marks.value).filter((s) => s === "Absent").length);
 const changed = computed(() => register.value?.entries.some((e) => marks.value[e.student] !== e.status) ?? false);
+useUnsavedGuard(changed);
 const allPresent = () => {
   for (const key of Object.keys(marks.value)) if (!marks.value[key]) marks.value[key] = "Present";
 };

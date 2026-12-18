@@ -49,7 +49,10 @@ def _in_scope(filters: dict) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def stats(campus: str | None = None) -> dict:
-	# the campuses this user may see (their User Permissions); a campus outside them is refused
+	# the campuses this user may see (their User Permissions); a campus outside them is refused. Someone who
+	# cannot read campuses at all (an external examiner, a guardian) gets an empty dashboard, not an error
+	if not frappe.has_permission("Campus", "read"):
+		return {"today": nowdate(), "campus": None, "campuses": [], "sections": {}, "work": [], "lessons": [], "upcoming": None}
 	campuses = frappe.get_list("Campus", pluck="name", order_by="name asc", limit=0)
 	if campus and campus not in campuses:
 		frappe.throw(_("You do not work on {0}").format(campus), frappe.PermissionError)
