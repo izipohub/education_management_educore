@@ -113,9 +113,10 @@ def save_slot(slot: dict | str) -> dict:
 	"""A class's weekly time, new or changed; refused on a clash; with a warning when the room is too small"""
 	_require(EDIT_ROLES)
 	data = frappe.parse_json(slot)
-	campus = frappe.db.get_value("Student Group", data.get("student_group"), "campus")
-	_in_scope(campus)
 	doc = frappe.get_doc("Timetable Slot", data["name"]) if data.get("name") else frappe.new_doc("Timetable Slot")
+	if not doc.is_new():
+		_in_scope(doc.campus)  # the class as it stands, then the class it moves to
+	_in_scope(frappe.db.get_value("Student Group", data.get("student_group") or doc.student_group, "campus"))
 	before = timetable.snapshot(doc)
 	for field in ("student_group", "semester", "day", "start_time", "end_time", "room", "kind"):
 		if field in data:
