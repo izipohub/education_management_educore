@@ -125,6 +125,8 @@ class TestStudentRecords(IntegrationTestCase):
 		frappe.db.set_value("Student", student, "image", "/files/no-such-photo.jpg")
 		_as("registrar")
 		card = cards.issue(student).name
+		# valid for a while yet, whenever the demo's academic year ends
+		frappe.db.set_value("Student Card", card, "valid_until", frappe.utils.add_days(frappe.utils.nowdate(), 30))
 		frappe.set_user("Guest")
 		self._status()
 		documents.verify(card=card, code=documents._code(card))
@@ -132,6 +134,13 @@ class TestStudentRecords(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.set_value("Student Card", card, "status", "Lost")
 		frappe.set_user("Guest")
+		documents.verify(card=card, code=documents._code(card))
+		self.assertEqual(self._status(), 410)
+		# and a card past its date does not confirm either
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Student Card", card, {"status": "Active", "valid_until": frappe.utils.add_days(frappe.utils.nowdate(), -1)})
+		frappe.set_user("Guest")
+		self._status()
 		documents.verify(card=card, code=documents._code(card))
 		self.assertEqual(self._status(), 410)
 
