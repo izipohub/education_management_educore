@@ -114,7 +114,8 @@ def applications(
 	or_filters = None
 	if search:
 		like = f"%{search.strip()}%"
-		or_filters = [["first_name", "like", like], ["last_name", "like", like], ["name", "like", like]]
+		# the full name (title) too, so "Hilma Nakale" finds her
+		or_filters = [["first_name", "like", like], ["last_name", "like", like], ["title", "like", like], ["name", "like", like]]
 
 	rows = frappe.get_list(
 		"Student Applicant",
