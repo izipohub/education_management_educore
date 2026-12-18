@@ -47,6 +47,11 @@ class TestStudentPayments(IntegrationTestCase):
 		self.assertEqual(rules.outstanding(self.student), 0)
 		self.assertEqual(rules.paid_in_advance(self.student), 2000)
 
+	def _own_savepoint(self):
+		"""The money paid here is undone after the test, so the next one starts with the student as they were"""
+		frappe.db.savepoint("payments_ahead")
+		self.addCleanup(frappe.db.rollback, save_point="payments_ahead")
+
 	def _charge(self, amount: float) -> str:
 		from educore.finance import charges
 
@@ -54,6 +59,7 @@ class TestStudentPayments(IntegrationTestCase):
 		return charges.invoice(self.student, campus, "Late Registration Fee", "Test charge", amount, "Test charge")
 
 	def test_money_paid_ahead_pays_the_next_invoice(self):
+		self._own_savepoint()
 		owed = rules.outstanding(self.student)
 		_deposit(owed + 2000, f"DEPOSIT {self.student}")
 		student_payments.match_bank_transactions()
@@ -66,6 +72,7 @@ class TestStudentPayments(IntegrationTestCase):
 	def test_finance_can_leave_money_paid_ahead_unallocated(self):
 		from educore.finance import advances
 
+		self._own_savepoint()
 		frappe.db.set_single_value("Institution Settings", advances.SETTING, 0)
 		owed = rules.outstanding(self.student)
 		_deposit(owed + 2000, f"DEPOSIT {self.student}")
