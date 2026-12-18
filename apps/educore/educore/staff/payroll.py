@@ -252,7 +252,7 @@ def line_for(
 	ssc_base), so tax and Social Security are worked out on the month as a whole."""
 	settings = settings or frappe.get_cached_doc(SETTINGS)
 	adjustments = list(adjustments or [])
-	before = frappe._dict({"taxable": 0, "paye": 0, "ssc_base": 0, **(paid_before or {})})
+	before = frappe._dict({"taxable": 0, "paye": 0, "ssc_base": 0, "irregular": 0, **(paid_before or {})})
 	start, end = get_first_day(period), get_last_day(period)
 	salary = salary_of(employee["name"], end) if earnings else None
 	if not salary and flt(claims) <= 0 and not adjustments:
@@ -282,9 +282,12 @@ def line_for(
 		ssc_base = max(min(flt(before.ssc_base) + basic + adj_basic, ceiling) - flt(before.ssc_base), 0)
 		ssc = r(ssc_base * flt(settings.ssc_rate) / 100)
 		taxable = r(gross - min(pension, flt(settings.pension_tax_cap) / 12))
-		# the month's usual income is annualised; an adjustment is a once-off payment taxed at that income's rate
-		usual = max(flt(before.taxable) + taxable - adj_total, 0)
-		month_tax = annual_tax(usual * 12, settings) / 12 + annual_tax(usual * 12 + adj_total, settings) - annual_tax(usual * 12, settings)
+		# the month's usual income is annualised; claims and adjustments are once-off payments, taxed at that
+		# income's rate (the tax on usual income plus them, less the tax on usual income alone), so a month of
+		# marking claims is not taxed as if it were paid every month
+		irregular = flt(before.irregular) + r(claims) + adj_total
+		usual = max(flt(before.taxable) + taxable - irregular, 0)
+		month_tax = annual_tax(usual * 12, settings) / 12 + annual_tax(usual * 12 + irregular, settings) - annual_tax(usual * 12, settings)
 		paye = r(max(month_tax - flt(before.paye), 0))
 		deductions = r(pension + ssc + paye)
 		return {
@@ -423,6 +426,8 @@ def paid_in_month(employee: str, period, exclude: str | None = None) -> frappe._
 		taxable=total("taxable"),
 		paye=total("paye"),
 		ssc_base=min(basic, ceiling) if lines else 0,
+		# claims and adjustments paid: once-off income, taxed apart from the usual pay
+		irregular=flt(total("claims") + total("adjustments"), 2),
 	)
 
 
@@ -452,14 +457,15 @@ def _fill(doc, period, employees: list[str] | None, note: str | None = None):
 	# adjustments this draft held go back to waiting, and are taken again below where they still fit
 	frappe.db.sql("update `tabPayroll Adjustment` set status = %s, payroll_run = null where payroll_run = %s and status = %s", (PENDING, name, IN_PAYROLL))
 	pending = _pending(employees, name)
+	claimed = staff_claims.for_payroll(period, name)
 	if employees is None:
 		staff = staff_for(period)
 		listed = {e.name for e in staff}
-		staff += _employee_rows([e for e in pending if e not in listed])  # a leaver owed arrears is paid them too
+		# a leaver owed arrears or an approved claim is paid them too
+		staff += _employee_rows([e for e in {*pending, *claimed} if e not in listed])
 	else:
 		staff = _employee_rows(employees)
 	doc.set("lines", [])
-	claimed = staff_claims.for_payroll(period, name)
 	taken: list[str] = []
 	for e in staff:
 		total, names = claimed.get(e.name, (0, []))
@@ -585,18 +591,28 @@ def recalculate(employee: str, since) -> list[str]:
 	return changed
 
 
+def _approved_unpaid(doc, method) -> bool:
+	"""Unpaid leave that counts against pay: approved, or approved until this cancellation (HRMS marks it Cancelled
+	before the cancel hooks run, so the status saved before is read)"""
+	if doc.leave_type != leave.UNPAID:
+		return False
+	if method in ("before_cancel", "on_cancel"):
+		before = doc.get_doc_before_save()
+		was = before.status if before else frappe.db.get_value("Leave Application", doc.name, "status")
+		return was != "Rejected"  # a submitted leave application is approved or rejected
+	return doc.status == leave.APPROVED
+
+
 def check_leave(doc, method=None):
 	"""Before unpaid leave is approved or taken back: not in a month waiting for payroll approval"""
-	if doc.leave_type != leave.UNPAID or doc.status != leave.APPROVED:
-		return
-	check_change(doc.employee, doc.from_date, doc.to_date, doc.employee_name)
+	if _approved_unpaid(doc, method):
+		check_change(doc.employee, doc.from_date, doc.to_date, doc.employee_name)
 
 
 def leave_changed(doc, method=None):
 	"""Unpaid leave approved or taken back after its month was paid: the month is corrected in the next payroll"""
-	if doc.leave_type != leave.UNPAID or doc.status != leave.APPROVED:
-		return
-	recalculate(doc.employee, doc.from_date)
+	if _approved_unpaid(doc, method):
+		recalculate(doc.employee, doc.from_date)
 
 
 def add_adjustment(employee: str, amount, reason: str, kind: str = "Correction", basic_amount=0, for_period=None):

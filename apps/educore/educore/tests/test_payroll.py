@@ -178,7 +178,7 @@ class TestPayrollCorrections(IntegrationTestCase):
 		self.assertEqual(flt(waiting.amount, 2), flt(1_000 * share, 2))
 		self.assertEqual(flt(waiting.basic_amount, 2), flt(1_000 * share, 2))
 		# saved again (a correction to the same salary): still one adjustment, for what is still owed
-		self._raise(1_500)
+		self._raise(500)  # the salary is now 1,500 above what November paid
 		[waiting] = self._waiting()
 		self.assertEqual(flt(waiting.amount, 2), flt(1_500 * share, 2))
 
@@ -238,10 +238,12 @@ class TestPayrollCorrections(IntegrationTestCase):
 		[line] = run.lines
 		self.assertEqual(flt(line.basic), 0)  # November's salary was paid already
 		self.assertEqual(flt(line.adjustments), 5_000)
-		# taxed as a once-off payment on top of November's income, not annualised on its own
-		usual = flt(self.paid.taxable) + flt(line.claims)  # any claims waiting are paid with it, as usual income
-		expected = flt(payroll.annual_tax(usual * 12 + 5_000) - payroll.annual_tax(usual * 12), 2)
-		self.assertAlmostEqual(flt(line.paye), expected, delta=0.02)
+		# taxed as a once-off payment on top of November's usual income, not annualised on its own; claims are
+		# once-off too, those November paid and any paid with it
+		paid_once = flt(self.paid.claims) + flt(self.paid.adjustments)
+		usual = flt(self.paid.taxable) - paid_once
+		expected = payroll.annual_tax(usual * 12 + paid_once + flt(line.claims) + 5_000) - payroll.annual_tax(usual * 12 + paid_once)
+		self.assertAlmostEqual(flt(line.paye), flt(expected, 2), delta=0.05)
 		self.assertEqual(frappe.db.get_value("Payroll Adjustment", adj.name, "status"), payroll.IN_PAYROLL)
 		payroll.submit(run.name)
 		self.assertRaises(frappe.ValidationError, payroll.cancel_adjustment, adj.name)  # waiting for approval
@@ -249,6 +251,40 @@ class TestPayrollCorrections(IntegrationTestCase):
 		payroll.decide(run.name, True)
 		self.assertEqual(frappe.db.get_value("Payroll Adjustment", adj.name, "status"), payroll.PAID)
 		self.assertEqual(payroll.run_name(NOVEMBER, True), payroll.run_name(NOVEMBER) + "-X2")
+
+	def test_claims_are_taxed_as_once_off_pay(self):
+		employee = frappe._dict(next(e for e in payroll.staff_for(DECEMBER) if e.name == self.lecturer))
+		plain = payroll.line_for(employee, DECEMBER)
+		line = payroll.line_for(employee, DECEMBER, claims=30_000)
+		usual = flt(plain["taxable"])
+		self.assertEqual(flt(line["taxable"]), flt(usual + 30_000, 2))
+		expected = payroll.annual_tax(usual * 12) / 12 + payroll.annual_tax(usual * 12 + 30_000) - payroll.annual_tax(usual * 12)
+		self.assertAlmostEqual(flt(line["paye"]), flt(expected, 2), delta=0.02)
+		# not as if N$30,000 more were earned every month
+		self.assertLess(flt(line["paye"]), flt(payroll.annual_tax((usual + 30_000) * 12) / 12, 2))
+
+	def test_a_leavers_approved_claim_is_paid_in_the_next_payroll(self):
+		frappe.db.set_value("Employee", self.lecturer, {"status": "Left", "relieving_date": "2026-11-20"})
+		claim = frappe.get_doc(
+			{
+				"doctype": "Staff Claim",
+				"name": "TEST-LEAVER-CLAIM",
+				"claimant": self.lecturer,
+				"employee": self.lecturer,
+				"kind": frappe.get_meta("Staff Claim").get_field("kind").options.split("\n")[0],
+				"period": "2026-11-01",
+				"status": "Approved",
+				"total": 2_400,
+			}
+		)
+		claim.db_insert()
+		frappe.set_user(PAYROLL)
+		run = payroll.prepare(DECEMBER)
+		line = next((l for l in run.lines if l.employee == self.lecturer), None)
+		self.assertIsNotNone(line)
+		self.assertEqual(flt(line.claims), 2_400)
+		self.assertEqual(flt(line.basic), 0)  # left in November: no December salary
+		self.assertEqual(frappe.db.get_value("Staff Claim", claim.name, "payroll_run"), run.name)
 
 	def test_cancelling_an_adjustment_in_a_draft_works_the_draft_out_again(self):
 		frappe.set_user(PAYROLL)
