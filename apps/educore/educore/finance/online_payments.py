@@ -11,6 +11,8 @@
   both to the ERPNext bank account Finance keeps for DPO (Online Payment Settings), from which Finance records the
   transfer when DPO settles into the university's bank, and DPO's commission.
 - A payment DPO declines, the person cancels, or that passes its time limit is marked so; nothing is booked.
+- A payment made while DPO is in test mode (its sandbox) moves no money: it is marked Test and never booked, even
+  when DPO's test system says paid.
 
 DPO's API: XML over HTTPS (API v6), the company token from the university's DPO merchant account. Result codes:
 000 paid; 001, 003, 005, 007, 900 not finished yet; 901 declined; 903 time limit passed; 904 cancelled; anything
@@ -31,6 +33,8 @@ LIVE = "https://secure.3gdirectpay.com"
 SANDBOX = "https://secure1.sandbox.directpay.online"
 FEES, APPLICATION = "Student fees", "Application fee"
 STARTED, PAID, NOT_PAID, CANCELLED, EXPIRED = "Started", "Paid", "Not paid", "Cancelled", "Expired"
+#: paid on DPO's test (sandbox) system: no money moved, so nothing is booked
+TEST = "Test"
 PAID_CODE = "000"
 WAITING_CODES = ("001", "003", "005", "007", "900")
 OUTCOME = {"901": NOT_PAID, "903": EXPIRED, "904": CANCELLED}
@@ -207,6 +211,19 @@ def _paid(name: str, reply: dict) -> str:
 			update_modified=False,
 		)
 		return STARTED
+	if doc.test_mode:
+		# DPO's sandbox: no money moved, so nothing is booked and the person's balance stays as it was
+		doc.db_set(
+			{
+				"status": TEST,
+				"result_code": PAID_CODE,
+				"result_text": reply.get("ResultExplanation"),
+				"checked_on": now_datetime(),
+				"note": _("A test payment on DPO's test system: no money moved, so nothing was booked."),
+			},
+			update_modified=False,
+		)
+		return TEST
 	with _as_system():
 		voucher_type, voucher, note = _book(doc)
 	doc.db_set(

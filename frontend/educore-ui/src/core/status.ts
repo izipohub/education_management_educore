@@ -212,6 +212,7 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     "Not paid": ["Declined", "danger"],
     Cancelled: ["Cancelled", "secondary"],
     Expired: ["Expired", "secondary"],
+    Test: ["Test, not booked", "warn"],
   },
   fault: {
     Reported: ["Reported", "warn"],

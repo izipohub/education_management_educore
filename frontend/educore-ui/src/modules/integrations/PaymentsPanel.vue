@@ -103,6 +103,10 @@ async function test() {
       <SettingRow label="DPO test environment" help="No money moves; switch off once DPO approves the live account" for="dpo-test">
         <ToggleSwitch v-model="form.test_mode" input-id="dpo-test" />
       </SettingRow>
+      <Message v-if="form.enabled && form.test_mode" severity="warn" :closable="false">
+        Students and applicants can pay online, but in test mode no money moves: their payments are marked Test and never
+        added to their accounts. Switch test mode off before telling people to pay online.
+      </Message>
       <SettingRow label="Company token" :help="data.has_token ? 'Saved; type a new one to replace it' : 'From DPO, with the university\'s merchant account'" for="dpo-token">
         <Password v-model="form.company_token" input-id="dpo-token" :feedback="false" toggle-mask :placeholder="data.has_token ? '••••••••' : ''" fluid />
       </SettingRow>

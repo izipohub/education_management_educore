@@ -31,7 +31,7 @@ class TestOnlinePayments(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("dpo_test")
 		integrations.save_payments(
-			{"enabled": 1, "test_mode": 1, "company_token": "TEST-COMPANY-TOKEN", "service_type": "3854", "currency": "NAD", "bank_account": self.account}
+			{"enabled": 1, "test_mode": 0, "company_token": "TEST-COMPANY-TOKEN", "service_type": "3854", "currency": "NAD", "bank_account": self.account}
 		)
 		frappe.clear_document_cache(dpo.SETTINGS)
 		self.requests = []
@@ -66,9 +66,9 @@ class TestOnlinePayments(IntegrationTestCase):
 
 	def test_a_student_pays_and_it_is_booked_once_dpo_says_paid(self):
 		started = self._start()
-		self.assertEqual(started["url"], f"{dpo.SANDBOX}/payv2.php?ID=TOKEN-1")
+		self.assertEqual(started["url"], f"{dpo.LIVE}/payv2.php?ID=TOKEN-1")
 		url, xml = self.requests[0]
-		self.assertEqual(url, f"{dpo.SANDBOX}/API/v6/")
+		self.assertEqual(url, f"{dpo.LIVE}/API/v6/")
 		self.assertIn("<Request>createToken</Request>", xml)
 		self.assertIn("<PaymentAmount>1200.00</PaymentAmount><PaymentCurrency>NAD</PaymentCurrency>", xml)
 		self.assertIn(f"<CompanyRef>{started['name']}</CompanyRef>", xml)
@@ -93,6 +93,22 @@ class TestOnlinePayments(IntegrationTestCase):
 		dpo.check_open()
 		self.assertEqual(len(self.requests), calls)
 		self.assertEqual(frappe.db.count("Payment Entry", {"reference_no": "R1", "docstatus": 1}), 1)
+
+	def test_a_test_mode_payment_is_never_booked(self):
+		integrations.save_payments({"test_mode": 1})
+		frappe.clear_document_cache(dpo.SETTINGS)
+		started = self._start(token="TOKEN-T")
+		self.assertEqual(started["url"], f"{dpo.SANDBOX}/payv2.php?ID=TOKEN-T")
+		self.replies.append(reply(Result="000", ResultExplanation="Transaction paid", TransactionAmount="1200.00", TransactionCurrency="NAD"))
+		self.assertEqual(self._result(started["name"])["status"], dpo.TEST)
+		doc = frappe.get_doc(dpo.DOCTYPE, started["name"])
+		self.assertFalse(doc.voucher)
+		self.assertIn("nothing was booked", doc.note)
+		# not asked again by the ten-minute check, and still nothing booked
+		calls = len(self.requests)
+		dpo.check_open()
+		self.assertEqual(len(self.requests), calls)
+		self.assertEqual(frappe.db.count("Payment Entry", {"reference_no": "R1", "docstatus": 1}), 0)
 
 	def test_a_different_amount_is_not_booked_and_finance_is_told(self):
 		started = self._start()

@@ -100,7 +100,7 @@ export interface OnlinePayment {
   applicant: string | null;
   payer_name: string | null;
   amount: number;
-  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired";
+  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired" | "Test";
   voucher: string | null;
   note: string | null;
   test_mode: 0 | 1;
