@@ -365,7 +365,9 @@ def award(name: str, note: str | None = None) -> str:
 				"cover_value": flt(scheme.cover_value),
 				"sponsor_reference": doc.name,
 			}
-		).insert(ignore_permissions=True)
+		)
+		sp.flags.educore_approved = True  # approved with the bursary award
+		sp.insert(ignore_permissions=True)
 		sponsors.apply(sp.name)
 		doc.sponsorship = sp.name
 	else:

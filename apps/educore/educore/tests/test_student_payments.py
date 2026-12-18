@@ -1,5 +1,7 @@
 """Student fees matched from the bank statement by student number (educore.finance.student_payments)"""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
@@ -61,6 +63,30 @@ class TestStudentPayments(IntegrationTestCase):
 		line = _deposit(3000, f"FEES {self.student} AND {other}")
 		student_payments.match_bank_transactions()
 		self.assertEqual(frappe.db.get_value("Bank Transaction", line, "unallocated_amount"), 3000)
+
+	def test_one_deposit_that_cannot_be_booked_does_not_stop_the_others(self):
+		other = frappe.db.get_value("Student", {"student_name": "Martha Shilongo"}, "name")
+		bad = _deposit(700, f"FEES {other}")
+		good = _deposit(800, f"FEES {self.student}")
+		real = student_payments._record_payment
+
+		def record(student, bank_transaction):
+			if bank_transaction == bad:
+				frappe.throw("the period is closed")
+			return real(student, bank_transaction)
+
+		with patch.object(student_payments, "_record_payment", side_effect=record):
+			self.assertEqual(student_payments.match_bank_transactions(), 1)
+		self.assertEqual(frappe.db.get_value("Bank Transaction", good, "status"), "Reconciled")
+		self.assertEqual(frappe.db.get_value("Bank Transaction", bad, "unallocated_amount"), 700)
+		self.assertTrue(frappe.db.exists("Error Log", {"reference_name": bad}))
+
+	def test_old_unmatched_lines_do_not_crowd_out_new_ones(self):
+		# deposits with no student number in them are not even read by the matcher
+		self.assertNotIn(
+			_deposit(100, "CASH DEP NO REFERENCE"),
+			[d.name for d in student_payments.unallocated_deposits(mentioning="-STU-")],
+		)
 
 	def test_only_finance(self):
 		frappe.set_user("registrar@educore.localhost")

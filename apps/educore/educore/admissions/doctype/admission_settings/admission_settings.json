@@ -10,6 +10,7 @@
   "rules_column",
   "approval_needs_verified_documents",
   "approval_needs_fee",
+  "skip_applicant_email_code",
   "offers_section",
   "offer_response_days",
   "offer_reminder_days",
@@ -76,6 +77,13 @@
    "fieldtype": "Check",
    "label": "Approve Only Once the Fee Is Paid or Waived",
    "default": "1"
+  },
+  {
+   "fieldname": "skip_applicant_email_code",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Let applicants register without an email code",
+   "description": "Normally a new applicant gets a 6-digit code by email and enters it before the account is made, so nobody can open an account with someone else's address. Tick only for a test site without email."
   },
   {
    "fieldname": "offers_section",
@@ -272,7 +280,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admissions",
  "name": "Admission Settings",

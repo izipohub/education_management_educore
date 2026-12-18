@@ -52,6 +52,12 @@ class TestProcurement(IntegrationTestCase):
 			{"doctype": "Supplier Quotation", "supplier": supplier, "company": COMPANY, "educore_purchase_request": request, "items": [{"item_code": item, "qty": 1, "rate": rate, "uom": "Nos", "conversion_factor": 1}]}
 		).insert(ignore_permissions=True).submit()
 
+	def test_unit_budgets_are_for_staff_only(self):
+		frappe.set_user(OFFICER)
+		self.assertIn("left", purchase_requests.budget("Registry - EDU"))
+		frappe.set_user("student1.whk" + D)
+		self.assertRaises(frappe.PermissionError, purchase_requests.budget, "Registry - EDU")
+
 	def test_the_budget_holder_approves_returns_or_refuses(self):
 		row = self._send(OFFICER, 900)
 		self.assertEqual((row["status"], row["budget_holder_name"], row["quotes_needed"]), (requests.HOLDER, "Bernadette Kruger", requests.ONE))

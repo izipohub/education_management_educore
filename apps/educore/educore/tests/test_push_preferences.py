@@ -16,7 +16,7 @@ LECTURER = "lecturer.comp.whk" + D
 HOD = "head-of-department.comp" + D
 STUDENT = "student1.whk" + D
 APPLICANT = "applicant" + D
-SUBSCRIPTION = {"endpoint": "https://push.example.test/send/abc", "keys": {"p256dh": "BPk", "auth": "au"}}
+SUBSCRIPTION = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "BPk", "auth": "au"}}
 
 
 class TestPushPreferences(IntegrationTestCase):
@@ -114,6 +114,26 @@ class TestPushPreferences(IntegrationTestCase):
 
 		api.subscribe(SUBSCRIPTION, "Chrome on Windows")
 		with patch("pywebpush.webpush") as webpush, patch.object(frappe.db, "commit"):
-			self.assertEqual(api.test_push()["sent"], 1)
+			self.assertEqual(api.test_push.__wrapped__()["sent"], 1)
 		self.assertEqual(webpush.call_args.kwargs["subscription_info"]["endpoint"], SUBSCRIPTION["endpoint"])
 		self.assertEqual(api.unsubscribe(endpoint=SUBSCRIPTION["endpoint"])["devices"], [])
+
+	def test_only_browser_push_services_are_sent_to(self):
+		frappe.set_user(LECTURER)
+		for endpoint in (
+			"https://10.0.0.5/push",
+			"https://intranet.local/x",
+			"https://fcm.googleapis.com.evil.test/x",
+			"https://fcm.googleapis.com:8443/x",
+			"https://user@fcm.googleapis.com/x",
+		):
+			self.assertRaises(frappe.ValidationError, api.subscribe, {"endpoint": endpoint, "keys": {"p256dh": "k", "auth": "a"}})
+		self.assertTrue(push.allowed_endpoint("https://updates.push.services.mozilla.com/wpush/v2/abc"))
+		self.assertTrue(push.allowed_endpoint("https://web.push.apple.com/QGx"))
+		self.assertTrue(push.allowed_endpoint("https://wns2-db5p.notify.windows.com/w/?token=x"))
+
+	def test_a_person_keeps_at_most_ten_devices(self):
+		frappe.set_user(LECTURER)
+		for n in range(push.MAX_DEVICES + 3):
+			api.subscribe({"endpoint": f"https://fcm.googleapis.com/fcm/send/many-{n}", "keys": {"p256dh": "k", "auth": "a"}}, f"Device {n}")
+		self.assertEqual(frappe.db.count(push.DOCTYPE, {"user": LECTURER}), push.MAX_DEVICES)

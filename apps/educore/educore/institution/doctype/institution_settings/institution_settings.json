@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -211,6 +211,12 @@
    "fieldname": "arrangement_clears",
    "fieldtype": "Check",
    "label": "A student keeping to a payment arrangement may register and is cleared for the debt it covers",
+   "default": "1"
+  },
+  {
+   "fieldname": "sponsorships_need_approval",
+   "fieldtype": "Check",
+   "label": "A new sponsorship needs the Sponsorships approval before the student's fees move to the sponsor (never by the person who recorded it)",
    "default": "1"
   },
   {
@@ -427,6 +433,7 @@
   "arrangements_allowed",
   "arrangement_max_months",
   "arrangement_clears",
+  "sponsorships_need_approval",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",
