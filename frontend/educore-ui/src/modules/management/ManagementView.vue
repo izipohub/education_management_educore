@@ -61,8 +61,13 @@ const short = (campus: string) => campus.replace(/ Campus$/, "");
 const heading = computed(() => {
   const d = data.value;
   if (!d) return "";
-  return d.section === "enrolment" ? `${d.year} intake` : String(d.year);
+  return d.section === "enrolment" ? `${d.year} intake` : yearLabel(d.year);
 });
+/** a year as the university writes it: its financial year label where the server gives one */
+function yearLabel(y: string | number): string {
+  return data.value?.year_labels?.[String(y)] ?? String(y);
+}
+const yearOptions = computed(() => (data.value?.years ?? []).map((y) => ({ label: yearLabel(y), value: y })));
 const when = computed(() => {
   const d = data.value;
   if (!d) return "";
@@ -83,7 +88,14 @@ const raw = (v: number | null | undefined, kind: string) =>
   <section class="page">
     <PageHeader title="Management" subtitle="The campuses side by side, against the same date last year">
       <template v-if="data && data.years.length > 1" #actions>
-        <Select :model-value="data.year" :options="data.years" aria-label="Year" @update:model-value="chooseYear" />
+        <Select
+          :model-value="data.year"
+          :options="yearOptions"
+          option-label="label"
+          option-value="value"
+          aria-label="Year"
+          @update:model-value="chooseYear"
+        />
       </template>
     </PageHeader>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>

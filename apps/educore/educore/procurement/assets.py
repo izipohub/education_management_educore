@@ -46,12 +46,12 @@ def ensure_defaults():
 
 
 def _fiscal_years():
-	"""The calendar years as fiscal years, this one and the next"""
-	for year in (getdate().year, getdate().year + 1):
-		if not frappe.db.exists("Fiscal Year", {"year_start_date": f"{year}-01-01"}):
-			frappe.get_doc({"doctype": "Fiscal Year", "year": str(year), "year_start_date": f"{year}-01-01", "year_end_date": f"{year}-12-31"}).insert(
-				ignore_permissions=True
-			)
+	"""This financial year and the next as ERPNext Fiscal Years, from the month the university's year starts"""
+	from educore.finance import financial_year
+
+	this = financial_year.year_of()
+	for year in (this, this + 1):
+		financial_year.ensure(year)
 
 
 def ensure_campus(campus, method=None):
@@ -361,7 +361,9 @@ def verification_submitted(doc):
 
 
 def unverified(campus: str, year: int | None = None) -> bool:
-	year = year or getdate().year
+	from educore.finance import financial_year
+
+	year = year or financial_year.year_of()
 	return not frappe.db.exists("Asset Verification", {"campus": campus, "year": year, "docstatus": 1})
 
 

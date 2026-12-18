@@ -291,8 +291,8 @@ async function confirmDisposal() {
       </EcField>
     </div>
     <p v-if="budget" class="budget" :class="{ over }">
-      <template v-if="budget.set">{{ unitName(form.department!) }}: {{ formatMoney(budget.left) }} left of {{ formatMoney(budget.amount) }} for {{ budget.year }}.</template>
-      <template v-else>{{ unitName(form.department!) }} has no budget for {{ budget.year }}: the Bursar approves.</template>
+      <template v-if="budget.set">{{ unitName(form.department!) }}: {{ formatMoney(budget.left) }} left of {{ formatMoney(budget.amount) }} for {{ budget.label ?? budget.year }}.</template>
+      <template v-else>{{ unitName(form.department!) }} has no budget for {{ budget.label ?? budget.year }}: the Bursar approves.</template>
     </p>
     <EcField label="What it is for" for="pr-purpose">
       <Textarea id="pr-purpose" v-model="form.purpose" rows="2" auto-resize fluid />

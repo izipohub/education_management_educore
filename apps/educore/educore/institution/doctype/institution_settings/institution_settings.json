@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -212,6 +212,14 @@
    "fieldtype": "Check",
    "label": "A student keeping to a payment arrangement may register and is cleared for the debt it covers",
    "default": "1"
+  },
+  {
+   "fieldname": "financial_year_start",
+   "fieldtype": "Select",
+   "label": "The financial year starts in",
+   "options": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember",
+   "default": "January",
+   "description": "Unit budgets and purchase requests count by this year, and next year's ERPNext Fiscal Year is made to match. Changing it later does not move Fiscal Years that exist already."
   },
   {
    "fieldname": "academic_integrity_section",
@@ -427,6 +435,7 @@
   "arrangements_allowed",
   "arrangement_max_months",
   "arrangement_clears",
+  "financial_year_start",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",
