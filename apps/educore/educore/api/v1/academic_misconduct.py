@@ -57,3 +57,8 @@ def decide(name: str, finding: str, reasons: str, sanction: str | None = None) -
 @frappe.whitelist(methods=["POST"])
 def mark_applied(name: str, note: str) -> dict:
 	return integrity.describe(integrity.mark_applied(name, note))
+
+
+@frappe.whitelist(methods=["POST"])
+def raise_amendment(name: str) -> dict:
+	return integrity.describe(integrity.raise_amendment(name))

@@ -1082,6 +1082,31 @@ class TestAcademicIntegrity(IntegrationTestCase):
 		self.integrity.mark_applied(case.name, "Assignment 2 set to 0 on the mark sheet")
 		self.assertEqual(self.integrity.to_apply(), 0)
 
+	def test_a_zero_for_a_published_examination_goes_to_the_examination_board(self):
+		sheet = frappe.db.get_value("Mark Sheet", {"student_group": self.group}, "name")
+		entry = frappe.db.get_value("Mark Sheet Entry", {"parent": sheet, "student": self.student}, "name") if sheet else None
+		if not entry:
+			self.skipTest("the demo class has no mark sheet for the student")
+		case = self._case()
+		case.db_set("paper", PAPER)
+		frappe.set_user(DEAN)
+		case = self.integrity.decide(case.name, "Responsible", "Zero for the assessment", "Notes brought into the examination")
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Mark Sheet", sheet, "status", "Draft")
+		self.assertFalse(self.integrity.can_amend(case, EXAMS))
+		frappe.db.set_value("Mark Sheet Entry", entry, {"ca_mark": "60", "exam_mark": "70", "absent": 0})
+		frappe.db.set_value("Mark Sheet", sheet, "status", "Published")
+		frappe.set_user(LECTURER)
+		self.assertRaises(frappe.PermissionError, self.integrity.raise_amendment, case.name)
+		frappe.set_user(EXAMS)
+		self.assertTrue(self.integrity.can_amend(case))
+		case = self.integrity.raise_amendment(case.name)
+		amendment = frappe.get_doc("Result Amendment", case.result_amendment)
+		self.assertEqual((amendment.kind, amendment.status, amendment.student), ("Correction", "Requested", self.student))
+		self.assertEqual((float(amendment.old_exam_mark), float(amendment.new_exam_mark)), (70, 0))
+		self.assertTrue(case.applied_on)
+		self.assertFalse(self.integrity.can_amend(case))
+
 	def test_a_dean_does_not_decide_a_case_they_reported_and_referral_opens_a_disciplinary_case(self):
 		case = self._case(DEAN)
 		frappe.set_user(DEAN)

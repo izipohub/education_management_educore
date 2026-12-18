@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-17 12:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 08:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -220,6 +220,13 @@
    "fieldname": "applied_note",
    "fieldtype": "Small Text",
    "label": "How it was applied"
+  },
+  {
+   "fieldname": "result_amendment",
+   "fieldtype": "Link",
+   "label": "Result Amendment",
+   "options": "Result Amendment",
+   "read_only": 1
   }
  ],
  "field_order": [
@@ -254,7 +261,8 @@
   "to_apply",
   "applied_by",
   "applied_on",
-  "applied_note"
+  "applied_note",
+  "result_amendment"
  ],
  "permissions": [
   {

@@ -114,6 +114,8 @@ export interface MisconductCase {
   to_apply: number;
   applied_on: string | null;
   applied_note: string | null;
+  result_amendment?: string | null;
+  can_amend?: boolean;
   can_investigate: boolean;
   can_decide: boolean;
   can_apply: boolean;
@@ -144,4 +146,5 @@ export const investigateCase = (name: string, note: string, student_response: st
   post<MisconductCase>(`${AMC}.investigate`, { name, note, student_response });
 export const decideCase = (name: string, finding: string, sanction: string | null, reasons: string) =>
   post<MisconductCase>(`${AMC}.decide`, { name, finding, sanction, reasons });
+export const raiseSanctionAmendment = (name: string) => post<MisconductCase>(`${AMC}.raise_amendment`, { name });
 export const markSanctionApplied = (name: string, note: string) => post<MisconductCase>(`${AMC}.mark_applied`, { name, note });

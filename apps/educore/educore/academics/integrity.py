@@ -581,6 +581,45 @@ def mark_applied(name: str, note: str):
 	return _save(doc)
 
 
+def _published_sheet(doc):
+	name = frappe.db.get_value("Mark Sheet", {"student_group": doc.student_group, "status": "Published"}, "name")
+	return frappe.get_doc("Mark Sheet", name) if name else None
+
+
+def can_amend(doc, user: str | None = None) -> bool:
+	"""A zero for an examination, once the class's results are published, goes through a result amendment"""
+	return bool(can_apply(doc, user) and doc.sanction == ZERO and doc.paper and _published_sheet(doc))
+
+
+def raise_amendment(name: str):
+	"""Raise the correction that gives the student a zero for the examination; the department and the examination
+	board then decide it the way every change to a published result is decided"""
+	from educore.academics import amendments
+
+	doc = _case(name)
+	if not can_amend(doc):
+		frappe.throw(_("Only a zero for an examination whose results are published is raised as a result amendment"), frappe.PermissionError)
+	sheet = _published_sheet(doc)
+	amendment = amendments.request(
+		sheet,
+		doc.student,
+		amendments.CORRECTION,
+		amendments.MAIN,
+		_("Academic misconduct case {0}: zero for {1} ({2})").format(doc.name, doc.assessment, doc.decision_note or ""),
+		exam=0,
+	)
+	sheet.add_comment("Workflow", _("Correction of {0}'s result raised from academic misconduct case {1}").format(doc.student_name, doc.name))
+	doc.update(
+		{
+			"result_amendment": amendment.name,
+			"applied_by": frappe.session.user,
+			"applied_on": now_datetime(),
+			"applied_note": _("Result amendment {0} raised for the examination board").format(amendment.name),
+		}
+	)
+	return _save(doc)
+
+
 def describe(doc) -> dict:
 	user = frappe.session.user
 	student_view = user == _student_user(doc) and not _has((*EXAMS, *FACULTY, *KEEPERS), user)
@@ -610,6 +649,8 @@ def describe(doc) -> dict:
 		"to_apply": cint(doc.to_apply),
 		"applied_on": str(doc.applied_on) if doc.applied_on else None,
 		"applied_note": doc.applied_note,
+		"result_amendment": doc.result_amendment,
+		"can_amend": can_amend(doc),
 		"can_investigate": can_investigate(doc),
 		"can_decide": can_decide(doc),
 		"can_apply": can_apply(doc),

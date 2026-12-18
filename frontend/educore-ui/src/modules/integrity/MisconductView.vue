@@ -26,7 +26,7 @@ import {
   getMisconduct,
   getReportClasses,
   investigateCase,
-  markSanctionApplied,
+  markSanctionApplied, raiseSanctionAmendment,
   reportCase,
 } from "./api";
 
@@ -110,6 +110,20 @@ const actReady = computed(() => {
   if (action.value === "apply") return !!note.value.trim();
   return false;
 });
+async function raiseAmendment() {
+  const c = current.value;
+  if (!c) return;
+  busy.value = true;
+  try {
+    current.value = await raiseSanctionAmendment(c.name);
+    toast.add({ severity: "success", summary: "Result amendment raised for the examination board", life: 3000 });
+    await load();
+  } catch (e) {
+    failed(e);
+  } finally {
+    busy.value = false;
+  }
+}
 async function act() {
   const c = current.value;
   if (!c || !action.value || !actReady.value) return;
@@ -283,6 +297,7 @@ async function sendReport() {
         <template v-if="!action && current">
           <EcButton v-if="current.can_investigate" label="Record investigation" variant="secondary" @click="begin('investigate')" />
           <EcButton v-if="current.can_decide" label="Decide" @click="begin('decide')" />
+          <EcButton v-if="current.can_amend" label="Raise result amendment" :loading="busy" @click="raiseAmendment" />
           <EcButton v-if="current.can_apply" label="Record as applied" @click="begin('apply')" />
         </template>
         <EcButton v-else-if="action" :label="action === 'decide' ? 'Record decision' : action === 'apply' ? 'Record as applied' : 'Save'" :loading="busy" :disabled="!actReady" @click="act" />
