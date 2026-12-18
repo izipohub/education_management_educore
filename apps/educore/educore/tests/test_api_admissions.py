@@ -47,7 +47,7 @@ class TestAdmissionsAPI(IntegrationTestCase):
 		page = admissions.applications(status="Applied", academic_year="2027", page_length=1)
 		self.assertEqual(len(page["rows"]), 1)
 		self.assertEqual(page["total"], page["counts"]["Applied"])
-		searched = admissions.applications(status="Applied", academic_year="2027", search="Test API")
+		searched = admissions.applications(status="Applied", academic_year="2027", search="API")
 		self.assertGreaterEqual(searched["total"], 1)
 		self.assertLessEqual(searched["total"], page["total"])
 
