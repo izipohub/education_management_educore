@@ -1,0 +1,107 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Facilities",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Residence Room",
+ "autoname": "format:RRM-{#####}",
+ "track_changes": 1,
+ "title_field": "room_number",
+ "fields": [
+  {
+   "fieldname": "residence",
+   "fieldtype": "Link",
+   "label": "Residence",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "Residence"
+  },
+  {
+   "fieldname": "room_number",
+   "fieldtype": "Data",
+   "label": "Room",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "beds",
+   "fieldtype": "Int",
+   "label": "Beds",
+   "default": "1",
+   "non_negative": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_main",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "fee",
+   "fieldtype": "Currency",
+   "label": "Fee Per Bed For The Year",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "accessible",
+   "fieldtype": "Check",
+   "label": "Accessible",
+   "description": "Suits a student with a disability: step-free, adapted bathroom"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Closed",
+   "default": "0"
+  }
+ ],
+ "field_order": [
+  "residence",
+  "room_number",
+  "beds",
+  "column_main",
+  "fee",
+  "accessible",
+  "disabled"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accommodation Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ]
+}

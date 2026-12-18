@@ -1,0 +1,170 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Payment Reversal",
+ "autoname": "REV-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "description": "Undoing a payment recorded against the wrong student, asked for by the fees office and approved by Finance",
+ "fields": [
+  {
+   "fieldname": "payment_entry",
+   "fieldtype": "Link",
+   "label": "Payment",
+   "options": "Payment Entry",
+   "reqd": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "NAD",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Came from",
+   "options": "Bank statement\nCounter\nOnline\nOther"
+  },
+  {
+   "fieldname": "bank_transaction",
+   "fieldtype": "Link",
+   "label": "Bank line",
+   "options": "Bank Transaction"
+  },
+  {
+   "fieldname": "counter_receipt",
+   "fieldtype": "Link",
+   "label": "Counter receipt",
+   "options": "Counter Receipt"
+  },
+  {
+   "fieldname": "reassign_to",
+   "fieldtype": "Link",
+   "label": "Belongs to",
+   "options": "Student"
+  },
+  {
+   "fieldname": "new_payment_entry",
+   "fieldtype": "Link",
+   "label": "Payment recorded again",
+   "options": "Payment Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Requested\nApproved\nDeclined\nWithdrawn",
+   "default": "Requested",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested by",
+   "options": "User"
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Requested on"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided by",
+   "options": "User"
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided on"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision note"
+  }
+ ],
+ "field_order": [
+  "payment_entry",
+  "student",
+  "student_name",
+  "amount",
+  "source",
+  "bank_transaction",
+  "counter_receipt",
+  "reassign_to",
+  "new_payment_entry",
+  "status",
+  "reason",
+  "requested_by",
+  "requested_on",
+  "decided_by",
+  "decided_on",
+  "decision_note"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Cashier",
+   "read": 1
+  },
+  {
+   "role": "Student Fees Officer",
+   "read": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1
+  },
+  {
+   "role": "Internal Auditor",
+   "read": 1
+  }
+ ]
+}

@@ -37,6 +37,7 @@ CAMPUS_POSITIONS = (
 	"Financial Aid Officer",
 	"Student Affairs Officer",
 	"Accommodation Officer",
+	"Librarian",
 	"HR Officer",
 	"Stores Officer",
 	"Facilities Manager",

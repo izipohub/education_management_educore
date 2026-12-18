@@ -1,0 +1,137 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Applicant Score",
+ "autoname": "APS-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "applicant_name",
+ "description": "A panel member's scores for one shortlisted applicant (educore.staff.recruitment)",
+ "fields": [
+  {
+   "fieldname": "post_request",
+   "fieldtype": "Link",
+   "label": "Post request",
+   "options": "Post Request",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "job_opening",
+   "fieldtype": "Link",
+   "label": "Vacancy",
+   "options": "Job Opening"
+  },
+  {
+   "fieldname": "job_applicant",
+   "fieldtype": "Link",
+   "label": "Applicant",
+   "options": "Job Applicant",
+   "reqd": 1
+  },
+  {
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "label": "Applicant's name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "panel_member",
+   "fieldtype": "Link",
+   "label": "Panel member",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Float",
+   "label": "Score",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "out_of",
+   "fieldtype": "Float",
+   "label": "Out of",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recommendation",
+   "fieldtype": "Select",
+   "label": "Recommendation",
+   "options": "Recommend\nReserve\nDo not recommend"
+  },
+  {
+   "fieldname": "scored_on",
+   "fieldtype": "Datetime",
+   "label": "Scored on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "details_section",
+   "fieldtype": "Section Break",
+   "label": ""
+  },
+  {
+   "fieldname": "scores",
+   "fieldtype": "Long Text",
+   "label": "Scores by criterion",
+   "read_only": 1
+  },
+  {
+   "fieldname": "comment",
+   "fieldtype": "Small Text",
+   "label": "Comment"
+  }
+ ],
+ "field_order": [
+  "post_request",
+  "job_opening",
+  "job_applicant",
+  "applicant_name",
+  "panel_member",
+  "column_break_1",
+  "total",
+  "out_of",
+  "recommendation",
+  "scored_on",
+  "details_section",
+  "scores",
+  "comment"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1
+  }
+ ]
+}

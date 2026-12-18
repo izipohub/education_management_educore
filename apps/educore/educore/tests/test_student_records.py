@@ -78,7 +78,15 @@ class TestStudentRecords(IntegrationTestCase):
 		self.assertIsNotNone(full["results"])
 		self.assertIn("credits_earned", full["snapshot"])
 		self.assertIn("owing", full["snapshot"])
-		# an accommodation officer: who the student is, how to reach them, their support needs; no marks or money
+		# an accommodation officer: who the student is, how to reach them, their support needs; no marks or money.
+		# They read only residence applicants and residents (educore.facilities.residences), so Martha applies.
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("records_residence")
+		self.addCleanup(frappe.db.rollback, save_point="records_residence")
+		from educore.facilities import residences
+
+		if martha not in residences.students_in_residence_records():
+			residences.apply(martha)
 		_as("accommodation-officer.osh")
 		limited = student_records.student(martha)
 		self.assertEqual(limited["sees"], ["support"])

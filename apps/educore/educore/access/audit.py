@@ -6,7 +6,9 @@ Read from what Frappe already keeps, so nothing can be left out by the person ma
 - the approval matrix: every approval given to or taken from a position (the Version kept on Approval Matrix);
 - View as: every time ICT viewed EduCore as someone, with the reason they gave (Activity Log, "Impersonate");
 - student records: who opened which student's record, and which parts of it their role showed them (Student Record
-  Access, educore.access.record_access).
+  Access, educore.access.record_access);
+- marks: every mark changed on a mark sheet after the lecturer submitted it, by whom, from what to what (the Version
+  kept on each Mark Sheet). Moderation changes marks on purpose; the auditor checks the rest.
 
 A change someone made to their own login is flagged: ICT can give itself roles, so the auditor looks there first.
 Changes by the built-in Administrator account are the system's own set-up.
@@ -22,7 +24,9 @@ from frappe.utils import add_days, get_datetime, getdate, nowdate
 #: the Internal Auditor position holds ERPNext's Auditor role (educore.access.roles)
 AUDIT_ROLES = ("Auditor",)
 
-ROLES, APPROVALS, VIEW_AS, RECORDS = "Roles", "Approvals", "View as", "Student records"
+ROLES, APPROVALS, VIEW_AS, RECORDS, MARKS = "Roles", "Approvals", "View as", "Student records", "Marks"
+#: the mark sheet entry fields that carry a student's mark or result
+MARK_FIELDS = {"ca_mark", "exam_mark", "absent", "final_mark", "grade", "result", "supp_exam_mark", "special_granted"}
 #: roles every login has or that Frappe and ERPNext add and take away by themselves: not a decision anyone made
 AUTOMATIC = {"All", "Guest", "Desk User", "Employee", "Employee Self Service"}
 
@@ -148,14 +152,50 @@ def _record_openings(since: str) -> list[dict]:
 	return events
 
 
+def _mark_changes(since: str) -> list[dict]:
+	"""Marks changed on a sheet after it was submitted: the lecturer's submission is the record the rest is checked against"""
+	events = []
+	versions = _versions("Mark Sheet", since)
+	sheets = {
+		s.name: s
+		for s in frappe.get_all(
+			"Mark Sheet",
+			filters={"name": ("in", list({v.docname for v in versions}) or [""])},
+			fields=["name", "course", "student_group", "submitted_on"],
+		)
+	}
+	codes = dict(frappe.get_all("Course", filters={"name": ("in", list({s.course for s in sheets.values()}) or [""])}, fields=["name", "educore_course_code"], as_list=True))
+	students: dict[str, str] = {}
+	for v in versions:
+		sheet = sheets.get(v.docname)
+		if not sheet or not sheet.submitted_on or get_datetime(v.creation) <= get_datetime(sheet.submitted_on):
+			continue
+		try:
+			data = json.loads(v.data or "{}")
+		except ValueError:
+			continue
+		for table, _idx, row_name, changes in data.get("row_changed") or []:
+			if table != "entries":
+				continue
+			changed = [(f, old, new) for f, old, new in changes if f in MARK_FIELDS]
+			if not changed:
+				continue
+			if row_name not in students:
+				students[row_name] = frappe.db.get_value("Mark Sheet Entry", row_name, "student_name") or row_name
+			what = "; ".join(f"{f.replace('_', ' ')} {'' if old is None else old} → {'' if new is None else new}" for f, old, new in changed)
+			detail = f"{codes.get(sheet.course) or sheet.course} · {sheet.student_group} · {students[row_name]}: {what}"
+			events.append(_event(v.creation, MARKS, v.owner, None, _("Marks changed after submission"), detail))
+	return events
+
+
 def events(since: str | None = None) -> dict:
 	"""Every change of access since the date given (90 days back by default), newest first"""
 	since = str(getdate(since)) if since else add_days(nowdate(), -90)
-	rows = _role_changes(since) + _approval_changes(since) + _view_as(since) + _record_openings(since)
+	rows = _role_changes(since) + _approval_changes(since) + _view_as(since) + _record_openings(since) + _mark_changes(since)
 	rows.sort(key=lambda e: get_datetime(e["at"]), reverse=True)
 	return {
 		"since": since,
 		"rows": rows,
-		"kinds": [ROLES, APPROVALS, VIEW_AS, RECORDS],
+		"kinds": [ROLES, APPROVALS, VIEW_AS, RECORDS, MARKS],
 		"own": sum(1 for r in rows if r["own"]),
 	}

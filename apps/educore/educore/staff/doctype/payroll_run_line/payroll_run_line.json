@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 15:00:00.000000",
- "modified": "2026-12-07 15:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -88,6 +88,12 @@
    "fieldname": "other_allowance",
    "fieldtype": "Currency",
    "label": "Other Allowance",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "claims",
+   "fieldtype": "Currency",
+   "label": "Claims",
    "options": "NAD"
   },
   {

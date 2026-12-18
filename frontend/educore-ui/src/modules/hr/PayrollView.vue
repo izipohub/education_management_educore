@@ -299,7 +299,7 @@ async function confirmTables() {
                     {{ l.paid_days }}<span v-if="l.paid_days !== l.working_days" class="sub">of {{ l.working_days }}</span>
                   </td>
                   <td class="num">{{ formatMoney(l.basic) }}</td>
-                  <td class="num">{{ formatMoney(allowances(l)) }}</td>
+                  <td class="num">{{ formatMoney(allowances(l)) }}<span v-if="l.claims" class="sub">Claims {{ formatMoney(l.claims) }}</span></td>
                   <td class="num">{{ formatMoney(l.pension_employee) }}</td>
                   <td class="num">{{ formatMoney(l.ssc_employee) }}</td>
                   <td class="num">{{ formatMoney(l.paye) }}</td>

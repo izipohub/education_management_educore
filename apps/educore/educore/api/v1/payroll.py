@@ -13,7 +13,7 @@ from educore.staff import payroll
 
 LINE_FIELDS = (
 	"name", "employee", "employee_name", "designation", "department", "bank_name", "bank_ac_no", "working_days", "paid_days",
-	"unpaid_leave_days", "basic", "housing_allowance", "transport_allowance", "other_allowance", "gross", "pension_employee",
+	"unpaid_leave_days", "basic", "housing_allowance", "transport_allowance", "other_allowance", "claims", "gross", "pension_employee",
 	"ssc_employee", "paye", "total_deductions", "net", "pension_employer", "ssc_employer", "taxable",
 )
 RUN_FIELDS = (

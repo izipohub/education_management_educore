@@ -1,0 +1,171 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Institution",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Announcement",
+ "autoname": "ANN-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "title",
+ "description": "A message to a group of students, within the sender's campus or faculty (educore.institution.announcements)",
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Text",
+   "label": "Message",
+   "reqd": 1
+  },
+  {
+   "fieldname": "audience",
+   "fieldtype": "Select",
+   "label": "Sent to",
+   "options": "All students\nCampus\nFaculty\nProgramme\nYear group\nClass",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "faculty",
+   "fieldtype": "Link",
+   "label": "Faculty",
+   "options": "Department"
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Program"
+  },
+  {
+   "fieldname": "year",
+   "fieldtype": "Int",
+   "label": "Year of study"
+  },
+  {
+   "fieldname": "student_group",
+   "fieldtype": "Link",
+   "label": "Class",
+   "options": "Student Group"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nPublished\nWithdrawn",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "by_email",
+   "fieldtype": "Check",
+   "label": "Also by email"
+  },
+  {
+   "fieldname": "by_text",
+   "fieldtype": "Check",
+   "label": "Also by text message"
+  },
+  {
+   "fieldname": "to_guardians",
+   "fieldtype": "Check",
+   "label": "Guardians see it too"
+  },
+  {
+   "fieldname": "shown_until",
+   "fieldtype": "Date",
+   "label": "Shown until"
+  },
+  {
+   "fieldname": "published_by",
+   "fieldtype": "Link",
+   "label": "Published by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "published_on",
+   "fieldtype": "Datetime",
+   "label": "Published on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recipients",
+   "fieldtype": "Int",
+   "label": "Students",
+   "read_only": 1
+  },
+  {
+   "fieldname": "students",
+   "fieldtype": "Long Text",
+   "label": "Students reached",
+   "read_only": 1,
+   "hidden": 1
+  }
+ ],
+ "field_order": [
+  "title",
+  "message",
+  "audience",
+  "campus",
+  "faculty",
+  "program",
+  "year",
+  "student_group",
+  "column_break_1",
+  "status",
+  "by_email",
+  "by_text",
+  "to_guardians",
+  "shown_until",
+  "published_by",
+  "published_on",
+  "recipients",
+  "students"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1
+  },
+  {
+   "role": "Internal Auditor",
+   "read": 1
+  }
+ ]
+}

@@ -1,0 +1,187 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Examination Sitting Register",
+ "autoname": "ESR-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "course_name",
+ "description": "The chief invigilator's attendance and incident sheet for one examination paper (educore.academics.integrity)",
+ "fields": [
+  {
+   "fieldname": "paper",
+   "fieldtype": "Link",
+   "label": "Paper",
+   "options": "Examination Paper",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "session",
+   "fieldtype": "Link",
+   "label": "Session",
+   "options": "Examination Session",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_group",
+   "fieldtype": "Link",
+   "label": "Class",
+   "options": "Student Group",
+   "read_only": 1
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "read_only": 1
+  },
+  {
+   "fieldname": "course_name",
+   "fieldtype": "Data",
+   "label": "Course name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "exam_date",
+   "fieldtype": "Date",
+   "label": "Written on",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nFiled",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "chief_invigilator",
+   "fieldtype": "Link",
+   "label": "Filed by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "filed_on",
+   "fieldtype": "Datetime",
+   "label": "Filed on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "present",
+   "fieldtype": "Int",
+   "label": "Wrote",
+   "read_only": 1
+  },
+  {
+   "fieldname": "absent",
+   "fieldtype": "Int",
+   "label": "Absent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reopen_note",
+   "fieldtype": "Small Text",
+   "label": "Why it was reopened"
+  },
+  {
+   "fieldname": "entries_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance"
+  },
+  {
+   "fieldname": "entries",
+   "fieldtype": "Table",
+   "label": "Students",
+   "options": "Examination Sitting Register Entry"
+  },
+  {
+   "fieldname": "incidents_section",
+   "fieldtype": "Section Break",
+   "label": "Incidents"
+  },
+  {
+   "fieldname": "incidents",
+   "fieldtype": "Table",
+   "label": "Incidents",
+   "options": "Examination Incident"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "field_order": [
+  "paper",
+  "session",
+  "student_group",
+  "course",
+  "course_name",
+  "campus",
+  "exam_date",
+  "column_break_1",
+  "status",
+  "chief_invigilator",
+  "filed_on",
+  "present",
+  "absent",
+  "reopen_note",
+  "entries_section",
+  "entries",
+  "incidents_section",
+  "incidents",
+  "remarks"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Examinations Officer",
+   "read": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1
+  },
+  {
+   "role": "Dean",
+   "read": 1
+  }
+ ]
+}

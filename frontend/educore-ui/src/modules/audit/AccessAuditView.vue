@@ -13,9 +13,9 @@ import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import { type AuditEvent, getAccessAudit } from "./api";
 
-/** The access audit: roles and positions given and taken away, the approval matrix, ICT's View as sessions.
- * A change someone made to their own login comes first. Read only. */
-type Tab = "own" | "Roles" | "Approvals" | "View as" | "Student records" | "all";
+/** The access audit: roles and positions given and taken away, the approval matrix, ICT's View as sessions, and
+ * marks changed after a lecturer submitted them. A change someone made to their own login comes first. Read only. */
+type Tab = "own" | "Roles" | "Approvals" | "View as" | "Student records" | "Marks" | "all";
 const tab = ref<Tab>("all");
 const search = ref("");
 const showSetup = ref(false);
@@ -57,6 +57,7 @@ const tabs = computed(() => [
   { label: "Approvals", value: "Approvals" as Tab, count: matching.value.filter((r) => inTab(r, "Approvals")).length },
   { label: "View as", value: "View as" as Tab, count: matching.value.filter((r) => inTab(r, "View as")).length },
   { label: "Student records", value: "Student records" as Tab, count: matching.value.filter((r) => inTab(r, "Student records")).length },
+  { label: "Marks after submission", value: "Marks" as Tab, count: matching.value.filter((r) => inTab(r, "Marks")).length },
 ]);
 const shown = computed(() => matching.value.filter((r) => inTab(r, tab.value)).map((r, i) => ({ ...r, key: `${r.at}-${i}` })) as unknown as Record<string, unknown>[]);
 const row = (r: Record<string, unknown>) => r as unknown as AuditEvent;
@@ -71,7 +72,7 @@ const columns: Column[] = [
 
 <template>
   <section class="list-page">
-    <PageHeader title="Access audit" subtitle="Who changed who may do what, ICT viewing as someone, and who opened which student's record">
+    <PageHeader title="Access audit" subtitle="Who changed who may do what, ICT viewing as someone, who opened which student's record, and marks changed after submission">
       <EcTabs v-model="tab" :tabs="tabs" label="Changes" class="tabs" />
     </PageHeader>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
@@ -79,7 +80,7 @@ const columns: Column[] = [
       <template #toolbar>
         <IconField class="search">
           <InputIcon><Search :size="15" /></InputIcon>
-          <InputText v-model="search" placeholder="Person, student, role or approval" aria-label="Search changes" fluid size="small" />
+          <InputText v-model="search" placeholder="Person, student, module, role or approval" aria-label="Search changes" fluid size="small" />
         </IconField>
         <Select v-model="days" :options="PERIODS" option-label="label" option-value="days" size="small" aria-label="Period" class="filter" />
         <label class="setup"><Checkbox v-model="showSetup" binary input-id="show-setup" /> <span>System set-up</span></label>

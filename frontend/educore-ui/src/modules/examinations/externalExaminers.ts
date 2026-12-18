@@ -18,6 +18,8 @@ export interface Appointment {
   campus: string | null;
   status: "Active" | "Ended";
   appointed_on: string | null;
+  /** the examining fee the examiner claims once (educore.staff.claims); 0 when none */
+  fee: number;
 }
 
 export interface AppointmentsPage {
@@ -29,7 +31,7 @@ export interface AppointmentsPage {
 }
 
 export const listAppointments = (academicYear?: string) => get<AppointmentsPage>(`${API}.appointments`, { academic_year: academicYear });
-export const appointExaminer = (values: { email: string; full_name?: string; institution?: string; course: string; academic_year: string; campus?: string | null }) =>
+export const appointExaminer = (values: { email: string; full_name?: string; institution?: string; course: string; academic_year: string; campus?: string | null; fee?: number | null }) =>
   post<Appointment>(`${API}.appoint`, values);
 export const endAppointment = (name: string) => post<Appointment>(`${API}.end_appointment`, { name });
 

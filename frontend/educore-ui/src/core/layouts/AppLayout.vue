@@ -1,8 +1,21 @@
 <script setup lang="ts">
+import { RULE_ROLES } from "@/modules/institution/rules";
+import { RESIDENCE_ROLES } from "@/modules/residences/api";
+import { BURSARY_ROLES } from "@/modules/bursaries/api";
+import { CLAIM_ROLES } from "@/modules/claims/api";
+import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
+import { REGISTER_ROLES } from "@/modules/integrity/api";
+import { SEND_ROLES as ANNOUNCE_ROLES } from "@/modules/announcements/api";
+import { POST_REQUEST_ROLES } from "@/modules/recruitment/api";
+import { LIBRARY_ROLES } from "@/modules/library/api";
 import {
   Award,
   BadgeCheck,
   Banknote,
+  Coins,
+  Receipt,
+  Scale,
+  BedDouble,
   BookMarked,
   FileSpreadsheet,
   BookOpen,
@@ -23,6 +36,8 @@ import {
   ReceiptText,
   KeyRound,
   Landmark,
+  BookPlus,
+  UserCog,
   LibraryBig,
   LogOut,
   PanelLeftClose,
@@ -42,6 +57,8 @@ import {
   Wrench,
   Gauge,
   Gavel,
+  ClipboardPen,
+  Megaphone,
   Inbox,
   ListChecks,
   ListTree,
@@ -56,6 +73,7 @@ import {
   SlidersHorizontal,
   UserCheck,
   UserPlus,
+  BriefcaseBusiness,
   UsersRound,
   Users,
 } from "@lucide/vue";
@@ -76,6 +94,8 @@ import { useBranding } from "@/core/branding";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { CURRICULUM_ROLES } from "@/modules/curriculum/api";
+import { CATALOGUE_APPROVALS, CATALOGUE_ROLES } from "@/modules/catalogue/api";
+import { ACCESS_APPROVALS, ACCESS_ROLES } from "@/modules/hr/access";
 import { ACCREDITATION_ROLES } from "@/modules/accreditation/api";
 import { FEE_SETTINGS_ROLES, FINANCE_ROLES, PAYMENT_ROLES } from "@/modules/finance/api";
 import { APPROVAL_ROLES, EXAMINATION_ROLES } from "@/modules/examinations/api";
@@ -141,7 +161,7 @@ interface NavItem {
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
 /** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "Sponsor", "Guardian", "External Examiner"];
+const STAFF_HOME = ["University Staff", "External Examiner"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -151,6 +171,8 @@ const NAV: NavItem[] = [
   { label: "Home", icon: House, to: "/", roles: STAFF_HOME },
   { label: "Management", icon: ChartColumn, to: "/management", roles: MANAGEMENT_ROLES },
   { label: "My application", icon: FileText, to: "/application", roles: ["Applicant"] },
+  { label: "My wards", icon: UsersRound, to: "/my-wards", roles: ["Guardian"] },
+  { label: "Sponsored students", icon: HandCoins, to: "/my-sponsorships", roles: ["Sponsor"] },
   { label: "My HR", icon: IdCard, to: "/my-hr", roles: [], flag: "staff_record" },
   { label: "My studies", icon: BookOpen, to: "/my-studies", roles: STUDENT, section: "Studies" },
   { label: "Assessments", icon: ListChecks, to: "/my-studies/assessments", roles: STUDENT, section: "Studies" },
@@ -159,6 +181,7 @@ const NAV: NavItem[] = [
   { label: "Requests", icon: Inbox, to: "/my-studies/requests", roles: STUDENT, section: "Studies" },
   { label: "Registration", icon: ClipboardCheck, to: "/registration", roles: STUDENT, section: "Studies" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: STUDENT, section: "Studies" },
+  { label: "Announcements", icon: Megaphone, to: "/announcements", roles: STUDENT, section: "Studies" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: STUDENT, section: "Studies" },
   { label: "Report a fault", icon: Wrench, to: "/maintenance", roles: STUDENT, section: "Studies" },
   { label: "University policies", icon: BookMarked, to: "/policies", roles: ["Applicant"] },
@@ -170,11 +193,14 @@ const NAV: NavItem[] = [
   { label: "Admissions", icon: UserPlus, to: "/admissions", roles: ["Admissions Officer", "Registrar"], approvals: ADMISSION, section: "Academic" },
   { label: "Registration", icon: UserCheck, to: "/registrations", roles: REGISTRATION_ROLES, approvals: ["registration"], section: "Academic" },
   { label: "Students", icon: Users, to: "/students", roles: RECORD_ROLES, section: "Academic" },
+  { label: "Library holds", icon: LibraryBig, to: "/library-holds", roles: LIBRARY_ROLES, section: "Academic" },
   { label: "Student cards", icon: IdCard, to: "/student-cards", roles: CARD_ROLES, section: "Academic" },
   { label: "Changes to studies", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
+  { label: "Announcements", icon: Megaphone, to: "/announcements", roles: [...ANNOUNCE_ROLES, "Internal Auditor"], section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Catalogue", icon: BookPlus, to: "/catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
   { label: "Teaching", icon: Presentation, to: "/teaching", roles: ALLOCATION_ROLES, section: "Academic" },
@@ -188,19 +214,28 @@ const NAV: NavItem[] = [
   { label: "External examining", icon: FileCheck, to: "/examiner", roles: EXAMINER_ROLES },
   { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer"], section: "Examinations" },
   { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer"], section: "Examinations" },
+  { label: "Sitting registers", icon: ClipboardPen, to: "/exam-registers", roles: REGISTER_ROLES, section: "Examinations" },
+  { label: "Academic misconduct", icon: ShieldAlert, to: "/academic-misconduct", roles: ["Lecturer", "Examinations Officer", "Head of Department", "Dean", "Registrar"], approvals: ["academic_misconduct"], section: "Examinations" },
   { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, approvals: ["graduation"], section: "Examinations" },
   { label: "Student payments", icon: Landmark, to: "/student-payments", roles: PAYMENT_ROLES, section: "Finance" },
   { label: "Sponsors", icon: HandCoins, to: "/sponsors", roles: SPONSOR_ROLES, section: "Finance" },
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
+  { label: "Fees counter", icon: Receipt, to: "/counter", roles: COUNTER_ROLES, approvals: ["cash_up"], section: "Finance" },
+  { label: "Fee corrections", icon: Scale, to: "/fee-corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"], section: "Finance" },
+  { label: "Bursaries", icon: Award, to: "/bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"], section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
+  { label: "Claims", icon: Coins, to: "/claims", roles: CLAIM_ROLES, approvals: ["staff_claim"], section: "Staff" },
   { label: "Check in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
+  { label: "Post requests", icon: BriefcaseBusiness, to: "/post-requests", roles: POST_REQUEST_ROLES, approvals: ["post_request", "post_request_hr"], section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
+  { label: "Staff access", icon: UserCog, to: "/staff-access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS, section: "Staff" },
   { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff"], approvals: ["facility_booking"], section: "Campus" },
   { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff"], section: "Campus" },
+  { label: "Residences", icon: BedDouble, to: "/residences", roles: RESIDENCE_ROLES, section: "Campus" },
   { label: "Rooms", icon: DoorOpen, to: "/rooms", roles: ROOM_ROLES, section: "Campus" },
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: ["University Staff"], section: "Institution" },
   { label: "Committees", icon: UsersRound, to: "/committees", roles: ["University Staff"], section: "Institution" },
@@ -210,6 +245,7 @@ const NAV: NavItem[] = [
   { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Enquiry categories", icon: ListTree, to: "/enquiry-categories", roles: CATEGORY_ROLES, section: "Setup" },
+  { label: "University rules", icon: SlidersHorizontal, to: "/university-rules", roles: RULE_ROLES, section: "Setup" },
   { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["Registrar", "Bursar"], section: "Setup" },
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
   { label: "View as", icon: Eye, to: "/view-as", roles: ICT_ROLES, section: "Setup" },

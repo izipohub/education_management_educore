@@ -1,0 +1,200 @@
+{
+ "creation": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Cash Up",
+ "autoname": "CSU-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "cashier_name",
+ "description": "A cashier's day at the counter: what was receipted against what was counted, signed off by Finance",
+ "fields": [
+  {
+   "fieldname": "cashier",
+   "fieldtype": "Link",
+   "label": "Cashier",
+   "options": "User",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cashier_name",
+   "fieldtype": "Data",
+   "label": "Cashier name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Day",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus"
+  },
+  {
+   "fieldname": "receipts",
+   "fieldtype": "Int",
+   "label": "Receipts"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Submitted\nSigned off\nReturned",
+   "default": "Submitted",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "expected_section",
+   "fieldtype": "Section Break",
+   "label": "Expected and counted"
+  },
+  {
+   "fieldname": "expected_cash",
+   "fieldtype": "Currency",
+   "label": "Cash receipted",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "expected_card",
+   "fieldtype": "Currency",
+   "label": "Card receipted",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "expected_cheque",
+   "fieldtype": "Currency",
+   "label": "Cheques receipted",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "counted_cash",
+   "fieldtype": "Currency",
+   "label": "Cash counted",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "counted_card",
+   "fieldtype": "Currency",
+   "label": "Card machine total",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "counted_cheque",
+   "fieldtype": "Currency",
+   "label": "Cheques counted",
+   "options": "NAD"
+  },
+  {
+   "fieldname": "variance",
+   "fieldtype": "Currency",
+   "label": "Difference",
+   "options": "NAD",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "Sign-off"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Cashier's explanation"
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted on"
+  },
+  {
+   "fieldname": "signed_off_by",
+   "fieldtype": "Link",
+   "label": "Signed off by",
+   "options": "User"
+  },
+  {
+   "fieldname": "signed_off_on",
+   "fieldtype": "Datetime",
+   "label": "Signed off on"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Finance's note"
+  }
+ ],
+ "field_order": [
+  "cashier",
+  "cashier_name",
+  "date",
+  "campus",
+  "receipts",
+  "status",
+  "expected_section",
+  "expected_cash",
+  "expected_card",
+  "expected_cheque",
+  "column_break_2",
+  "counted_cash",
+  "counted_card",
+  "counted_cheque",
+  "variance",
+  "decision_section",
+  "note",
+  "submitted_on",
+  "signed_off_by",
+  "signed_off_on",
+  "decision_note"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Cashier",
+   "read": 1
+  },
+  {
+   "role": "Student Fees Officer",
+   "read": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1
+  },
+  {
+   "role": "Internal Auditor",
+   "read": 1
+  }
+ ]
+}

@@ -425,13 +425,22 @@ def academic_record(student: str):
 	completed"""
 	from educore.api.v1.student_records import parts_seen
 
+	from educore.finance import sponsor_portal
+
 	doc = frappe.get_doc("Student", student)
-	if doc.user != frappe.session.user:
+	if doc.user != frappe.session.user and not _guardian_of(student) and not sponsor_portal.sees_student(student):
 		# the results part of the student record (an accommodation officer opens the record, not the marks)
 		if "results" not in parts_seen():
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
 		doc.check_permission("read")
 	_send(f"Academic record {doc.name}.pdf", academic_record_html(student))
+
+
+def _guardian_of(student: str) -> bool:
+	"""The signed-in guardian may see this student's records (under 18, or shared with them)"""
+	from educore.academics import guardian_portal
+
+	return any(w["student"] == student for w in guardian_portal.wards())
 
 
 def academic_record_pdf(student: str) -> bytes:
@@ -747,7 +756,9 @@ def sponsor_statement(sponsor: str, academic_year: str):
 	from educore.admissions.fees import bank_details
 	from educore.api.v1.sponsors import SPONSOR_ROLES
 
-	if not set(frappe.get_roles()) & set(SPONSOR_ROLES):
+	from educore.finance import sponsor_portal
+
+	if not set(frappe.get_roles()) & set(SPONSOR_ROLES) and not (sponsor_portal.sponsor_of() == sponsor and sponsor_portal.rules.on("sponsor_logins")):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	doc = frappe.get_doc("Sponsor", sponsor)
 	brand = _brand()
@@ -804,7 +815,11 @@ def _own_or(student: str, part: str):
 	"""The student themselves, or staff whose role sees this part of the student's record (campus scope applies)"""
 	from educore.api.v1.student_records import parts_seen
 
+	from educore.institution import rules
+
 	doc = frappe.get_doc("Student", student)
+	if part == "fees" and rules.on("guardians_see_fees") and _guardian_of(student):
+		return doc
 	if doc.user != frappe.session.user:
 		if part not in parts_seen():
 			frappe.throw(_("Not permitted"), frappe.PermissionError)
