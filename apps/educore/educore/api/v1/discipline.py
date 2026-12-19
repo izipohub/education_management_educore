@@ -93,6 +93,10 @@ def _serialise(doc, for_student: bool = False) -> dict:
 		"status": doc.status,
 		"level": doc.level,
 		"charge": doc.charge,
+		"allegation": doc.get("allegation"),
+		"response_due": str(doc.response_due) if doc.get("response_due") else None,
+		"student_response": doc.get("student_response"),
+		"responded_on": str(doc.responded_on) if doc.get("responded_on") else None,
 		"hearing_on": str(doc.hearing_on) if doc.hearing_on else None,
 		"hearing_venue": doc.hearing_venue,
 		"finding": doc.finding,
@@ -113,7 +117,11 @@ def _serialise(doc, for_student: bool = False) -> dict:
 		"suspended_until": str(doc.suspended_until) if doc.suspended_until else None,
 	}
 	if for_student:
-		return {**shared, "can_appeal": doc.status == d.DECIDED and bool(doc.appeal_until) and frappe.utils.getdate(doc.appeal_until) >= frappe.utils.getdate()}
+		return {
+			**shared,
+			"can_respond": doc.status == d.NOTIFIED and not doc.get("student_response"),
+			"can_appeal": doc.status == d.DECIDED and bool(doc.appeal_until) and frappe.utils.getdate(doc.appeal_until) >= frappe.utils.getdate(),
+		}
 	return {
 		**shared,
 		"student": doc.student,
@@ -132,6 +140,12 @@ def _serialise(doc, for_student: bool = False) -> dict:
 		"appeal_decided_by": frappe.utils.get_fullname(doc.appeal_decided_by) if doc.appeal_decided_by else None,
 		"earlier": frappe.db.count("Disciplinary Case", {"student": doc.student, "name": ("!=", doc.name), "finding": d.RESPONSIBLE}),
 		"can_handle": _has(HANDLE_ROLES),
+		# whoever reported a case does not decide it; a minor case waits for the student's response or its date
+		"reported_by_me": doc.reported_by == frappe.session.user,
+		"can_decide_minor": doc.status == d.NOTIFIED
+		and doc.reported_by != frappe.session.user
+		and (bool(doc.get("student_response")) or frappe.utils.getdate() > frappe.utils.getdate(doc.response_due)),
+		"hearing_from": str(_earliest_hearing()),
 		"can_decide_appeal": approvals.can(APPEAL) and doc.status == d.APPEALED,
 		# who decides appeals, as the university set it: the Registrar records their decision
 		"appeals_decided_by": d.appeal_body(),
@@ -152,7 +166,16 @@ def cases() -> dict:
 	for r in rows:
 		for k in ("incident_date", "reported_on", "hearing_on", "appealed_on"):
 			r[k] = str(r[k]) if r[k] else None
-	return {"rows": rows, "appeal_days": d.appeal_days(), "appeal_body": d.appeal_body(), "can_set_rules": _has(RULES_ROLES), "can_handle": _has(HANDLE_ROLES)}
+	return {
+		"rows": rows,
+		"appeal_days": d.appeal_days(),
+		"appeal_body": d.appeal_body(),
+		"response_days": d.response_days(),
+		"hearing_notice_days": d.hearing_notice_days(),
+		"sanctions_wait_for_appeal": d.sanctions_wait(),
+		"can_set_rules": _has(RULES_ROLES),
+		"can_handle": _has(HANDLE_ROLES),
+	}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -171,6 +194,19 @@ def investigate(name: str) -> dict:
 def dismiss(name: str, note: str) -> dict:
 	doc = _case(name, HANDLE_ROLES)
 	d.dismiss(doc, note)
+	return _serialise(doc)
+
+
+def _earliest_hearing():
+	from educore.institution import working_time
+
+	return working_time.add_working_days(frappe.utils.nowdate(), d.hearing_notice_days())
+
+
+@frappe.whitelist(methods=["POST"])
+def notify_student(name: str, allegation: str) -> dict:
+	doc = _case(name, HANDLE_ROLES)
+	d.notify_student(doc, allegation)
 	return _serialise(doc)
 
 
@@ -203,12 +239,22 @@ def decide_appeal(
 
 
 @frappe.whitelist(methods=["POST"])
-def save_rules(appeal_days: int | str, appeal_body: str | None = None) -> dict:
+def save_rules(
+	appeal_days: int | str, appeal_body: str | None = None, response_days: int | str | None = None,
+	hearing_notice_days: int | str | None = None, sanctions_wait_for_appeal: int | str | None = None,
+) -> dict:
 	_require(RULES_ROLES)
 	days = frappe.utils.cint(appeal_days)
 	if not 1 <= days <= 60:
 		frappe.throw(_("Between 1 and 60 days"))
 	frappe.db.set_single_value("Discipline Settings", "appeal_days", days)
+	for field, value in (("response_days", response_days), ("hearing_notice_days", hearing_notice_days)):
+		if value is not None and value != "":
+			if not 1 <= frappe.utils.cint(value) <= 30:
+				frappe.throw(_("Between 1 and 30 days"))
+			frappe.db.set_single_value("Discipline Settings", field, frappe.utils.cint(value))
+	if sanctions_wait_for_appeal is not None and sanctions_wait_for_appeal != "":
+		frappe.db.set_single_value("Discipline Settings", "sanctions_wait_for_appeal", 1 if frappe.utils.cint(sanctions_wait_for_appeal) else 0)
 	if appeal_body is not None:
 		if not appeal_body.strip():
 			frappe.throw(_("Say who decides appeals"))
@@ -247,6 +293,17 @@ def mine() -> list[dict]:
 		_serialise(frappe.get_doc("Disciplinary Case", n), for_student=True)
 		for n in frappe.get_all("Disciplinary Case", filters={"student": student, "status": ("in", d.SEEN_BY_STUDENT)}, pluck="name", order_by="creation desc")
 	]
+
+
+@frappe.whitelist(methods=["POST"])
+def respond(name: str, response: str) -> list[dict]:
+	"""The student's account of an allegation, before a decision"""
+	student = _student()
+	doc = frappe.get_doc("Disciplinary Case", name)
+	if doc.student != student:
+		frappe.throw(_("This is not your case"), frappe.PermissionError)
+	d.respond(doc, response)
+	return mine()
 
 
 @frappe.whitelist(methods=["POST"])

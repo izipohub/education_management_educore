@@ -66,6 +66,8 @@ scheduler_events = {
 		"educore.academics.ca_deadline.close_due_ca",
 		# a student enquiry newly overdue: its office's head is told (educore.academics.service_requests)
 		"educore.academics.service_requests.escalate_overdue",
+		# where suspensions wait for the appeal: one not appealed in time acts (educore.academics.discipline)
+		"educore.academics.discipline.act_after_appeal_time",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)

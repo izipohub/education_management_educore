@@ -33,6 +33,21 @@ class TestDiscipline(IntegrationTestCase):
 		frappe.set_user(LECTURER_KMP)
 		return api.report(self.student, nowdate(), "Copied answers from a phone during the Test 2 of FIN2511")["name"]
 
+	def _notified(self, name: str):
+		"""A minor case: the student is told the allegation and responds"""
+		frappe.set_user(AFFAIRS_KMP)
+		api.investigate(name)
+		self.assertRaises(frappe.ValidationError, api.notify_student, name, " ")
+		api.notify_student(name, "Copying from a phone during Test 2 of FIN2511")
+		# nothing is decided before the student responds or the response date passes
+		self.assertRaises(frappe.ValidationError, api.decide, name, d.RESPONSIBLE, "Copying", d.WARNING)
+		frappe.set_user(STUDENT)
+		case = api.mine()[0]
+		self.assertEqual((case["status"], case["can_respond"]), (d.NOTIFIED, True))
+		api.respond(name, "I used the calculator app the invigilator allowed")
+		self.assertRaises(frappe.ValidationError, api.respond, name, "Again")
+		frappe.set_user(AFFAIRS_KMP)
+
 	def test_only_staff_who_know_the_student_report_and_only_their_campus_sees_it(self):
 		frappe.set_user(LECTURER_WHK)
 		self.assertRaises(frappe.PermissionError, api.report, self.student, nowdate(), "Something")
@@ -51,8 +66,8 @@ class TestDiscipline(IntegrationTestCase):
 
 	def test_a_minor_case_decided_by_student_affairs_and_overturned_on_appeal(self):
 		name = self._report()
-		frappe.set_user(AFFAIRS_KMP)
-		api.investigate(name)
+		self._notified(name)
+		self.assertEqual(api.case(name)["student_response"], "I used the calculator app the invigilator allowed")
 		# a suspension is the committee's, after a hearing
 		self.assertRaises(frappe.ValidationError, api.decide, name, d.RESPONSIBLE, "Copying", d.SUSPENSION, 0, nowdate(), add_days(nowdate(), 30))
 		case = api.decide(name, d.RESPONSIBLE, "Seen by the invigilator; admitted it", d.WRITTEN_WARNING)
@@ -82,13 +97,16 @@ class TestDiscipline(IntegrationTestCase):
 		frappe.set_user(AFFAIRS_KMP)
 		api.investigate(name)
 		self.assertRaises(frappe.ValidationError, api.schedule_hearing, name, "Cheating", str(add_days(nowdate(), -1)) + " 10:00:00", "Boardroom")
-		api.schedule_hearing(name, "Cheating in a test (rule 4.2)", str(add_days(nowdate(), 3)) + " 10:00:00", "Boardroom, Block A", "Dean of Students, two lecturers, SRC")
+		# at least the notice the university gives (default 5 working days)
+		self.assertRaises(frappe.ValidationError, api.schedule_hearing, name, "Cheating", str(add_days(nowdate(), 1)) + " 10:00:00", "Boardroom")
+		api.schedule_hearing(name, "Cheating in a test (rule 4.2)", str(add_days(nowdate(), 14)) + " 10:00:00", "Boardroom, Block A", "Dean of Students, two lecturers, SRC")
 		frappe.set_user(STUDENT)
 		self.assertEqual(api.mine()[0]["status"], d.HEARING)  # told of the hearing
 		frappe.set_user(AFFAIRS_KMP)
 		self.assertRaises(frappe.ValidationError, api.decide, name, d.RESPONSIBLE, "Proven", d.SUSPENSION, 0, nowdate(), add_days(nowdate(), -5))
 		api.decide(name, d.RESPONSIBLE, "Proven at the hearing", d.SUSPENSION, 0, nowdate(), str(add_days(nowdate(), 180)), "The student attended and admitted it")
 		self.assertTrue(any("Suspended until" in b for b in d.barring(self.student)))
+		self.assertTrue(frappe.db.exists("Student Hold", {"student": self.student, "office": "Student Affairs", "status": "Active"}))
 		from educore.registration import rules
 
 		period = rules.current_period()
@@ -99,8 +117,7 @@ class TestDiscipline(IntegrationTestCase):
 
 	def test_a_fine_is_invoiced_and_cancelled_when_the_appeal_changes_it(self):
 		name = self._report()
-		frappe.set_user(AFFAIRS_KMP)
-		api.investigate(name)
+		self._notified(name)
 		api.decide(name, d.RESPONSIBLE, "Damaged a lab computer", d.FINE, 800)
 		invoice = frappe.db.get_value("Disciplinary Case", name, "fine_invoice")
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "grand_total"), 800)
@@ -116,6 +133,27 @@ class TestDiscipline(IntegrationTestCase):
 		self.assertEqual((resolution.committee, resolution.reference_name), ("Senate", name))
 		self.assertNotIn(case["student_name"], resolution.title)
 		self.assertEqual(case["sanction"], d.WARNING)
+
+	def test_the_reporter_does_not_decide_and_a_sanction_may_wait_for_the_appeal(self):
+		name = self._report()
+		self._notified(name)
+		frappe.db.set_value("Disciplinary Case", name, "reported_by", AFFAIRS_KMP)
+		self.assertRaises(frappe.PermissionError, api.decide, name, d.RESPONSIBLE, "Seen", d.WARNING)
+
+		other = self._report()
+		frappe.set_user(AFFAIRS_KMP)
+		api.investigate(other)
+		frappe.set_user(REGISTRAR)
+		api.save_rules(10, sanctions_wait_for_appeal=1)
+		frappe.set_user(AFFAIRS_KMP)
+		api.schedule_hearing(other, "Cheating", str(add_days(nowdate(), 14)) + " 10:00:00", "Boardroom")
+		api.decide(other, d.RESPONSIBLE, "Proven", d.SUSPENSION, 0, nowdate(), str(add_days(nowdate(), 90)), "Heard")
+		self.assertEqual(d.barring(self.student), [])  # not while the student may appeal
+		self.assertFalse(frappe.db.exists("Student Hold", {"student": self.student, "office": "Student Affairs", "status": "Active", "reason": ("like", f"%{other}%")}))
+		frappe.db.set_value("Disciplinary Case", other, "appeal_until", add_days(nowdate(), -1))
+		d.act_after_appeal_time()
+		self.assertTrue(d.barring(self.student))
+		self.assertTrue(frappe.db.exists("Student Hold", {"student": self.student, "office": "Student Affairs", "status": "Active", "reason": ("like", f"%{other}%")}))
 
 	def test_a_case_with_nothing_to_answer_is_dismissed_quietly(self):
 		name = self._report()

@@ -6,8 +6,9 @@ import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Select from "primevue/select";
+import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { formatDate } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
@@ -44,6 +45,7 @@ async function load() {
     rows.value = page.rows;
     appealDays.value = page.appeal_days;
     appealBody.value = page.appeal_body;
+    Object.assign(rules, { response_days: page.response_days, hearing_notice_days: page.hearing_notice_days, sanctions_wait_for_appeal: page.sanctions_wait_for_appeal });
     canSetRules.value = page.can_set_rules;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -55,7 +57,9 @@ onMounted(load);
 watch(tab, (t) => void router.replace({ query: t === "Reported" ? {} : { tab: t } }));
 
 const closed: CaseStatus[] = ["Closed", "Dismissed"];
-const inTab = (r: CaseRow, t: Tab) => (t === "closed" ? closed.includes(r.status) : r.status === t);
+// a minor case waiting for the student's account stays with those under investigation
+const inTab = (r: CaseRow, t: Tab) =>
+  t === "closed" ? closed.includes(r.status) : t === "Investigating" ? ["Investigating", "Notified"].includes(r.status) : r.status === t;
 const matching = computed(() => {
   const q = search.value.trim().toLowerCase();
   return rows.value.filter((r) => !q || `${r.student_name} ${r.student}`.toLowerCase().includes(q));
@@ -82,13 +86,14 @@ const editing = ref(false);
 const days = ref(10);
 const appealBody = ref("Senate Disciplinary Appeals Committee");
 const body = ref("");
+const rules = reactive({ response_days: 5, hearing_notice_days: 5, sanctions_wait_for_appeal: false });
 const committees = ref<string[]>([]);
 watch(editing, async (open) => {
   if (open && !committees.value.length) committees.value = await committeeNames().catch(() => []);
 });
 async function saveRule() {
   try {
-    const saved = await saveDisciplineRules(days.value, body.value);
+    const saved = await saveDisciplineRules({ appeal_days: days.value, appeal_body: body.value, ...rules });
     appealDays.value = saved.appeal_days;
     appealBody.value = saved.appeal_body;
     editing.value = false;
@@ -142,13 +147,20 @@ async function saveRule() {
     </DataTable>
   </section>
 
-  <EcModal v-model:open="editing" title="Appeals">
+  <EcModal v-model:open="editing" title="Disciplinary rules">
     <EcField label="Days to appeal" for="appeal-days" hint="From the day the student is told of the decision">
       <InputNumber v-model="days" input-id="appeal-days" :min="1" :max="60" show-buttons fluid />
     </EcField>
     <EcField label="Decided by" for="appeal-body" hint="The committee whose decision the Registrar records; committees are kept under Committees">
       <Select v-model="body" input-id="appeal-body" :options="committees" filter fluid />
     </EcField>
+    <EcField label="Days the student has to respond" for="response-days" hint="In a minor case, after being told the allegation and before a decision">
+      <InputNumber v-model="rules.response_days" input-id="response-days" :min="1" :max="30" show-buttons fluid />
+    </EcField>
+    <EcField label="Hearing notice" for="hearing-notice" hint="The least working days between telling the student and the hearing">
+      <InputNumber v-model="rules.hearing_notice_days" input-id="hearing-notice" :min="1" :max="30" show-buttons fluid />
+    </EcField>
+    <label class="toggle"><ToggleSwitch v-model="rules.sanctions_wait_for_appeal" /> A suspension or expulsion waits until the time to appeal passes or the appeal is decided</label>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editing = false" />
       <EcButton label="Save" variant="primary" @click="saveRule" />
@@ -157,6 +169,13 @@ async function saveRule() {
 </template>
 
 <style scoped>
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
 .list-page {
   display: grid;
   gap: 1rem;
