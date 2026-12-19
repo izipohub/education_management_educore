@@ -1,6 +1,6 @@
 {
  "creation": "2026-11-25 12:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -147,6 +147,13 @@
    "options": "Academic Year",
    "depends_on": "eval:doc.request_type=='Campus transfer'",
    "description": "The first year registered at the new campus"
+  },
+  {
+   "fieldname": "courses_withdrawn",
+   "fieldtype": "Small Text",
+   "label": "Modules Withdrawn From",
+   "read_only": 1,
+   "description": "The modules the student came off when the request was approved (their class list places are removed)"
   }
  ],
  "field_order": [
@@ -168,7 +175,8 @@
   "reviewed_on",
   "section_reason",
   "reason",
-  "review_note"
+  "review_note",
+  "courses_withdrawn"
  ],
  "permissions": [
   {

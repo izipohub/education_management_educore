@@ -118,7 +118,12 @@ doc_events = {
 		"validate": "educore.finance.student_fees.validate_fee_structure",
 		"before_submit": "educore.finance.student_fees.before_submit_fee_structure",
 	},
-	"Payment Entry": {"validate": "educore.finance.student_fees.validate_payment"},
+	"Payment Entry": {
+		"validate": "educore.finance.student_fees.validate_payment",
+		# a fee refund is paid once its payment is submitted (educore.finance.refunds)
+		"on_submit": "educore.finance.refunds.on_payment",
+		"on_cancel": "educore.finance.refunds.on_payment",
+	},
 	# no examination or class in a room closed or booked then (educore.facilities.rooms)
 	"Examination Paper": {"validate": "educore.facilities.rooms.check_paper"},
 	"Timetable Slot": {"validate": "educore.facilities.rooms.check_slot"},

@@ -68,11 +68,11 @@ def _state(student: str) -> dict:
 			"courses": _with_states(student, latest.program, year),
 			"max_credits": rules.settings().max_credits or 0,
 			"fees": {
-				"year": rules.year_fees(offering, period.academic_year),
+				"year": rules.year_fees(offering, period.academic_year, student),
 				"outstanding": rules.outstanding(student, period.academic_year),
 				"deposit_required": rules.deposit_required(offering, period.academic_year, student),
 				# the sponsors' share of the year's fees (educore.finance.sponsors)
-				"sponsored": _sponsored(student, period.academic_year, rules.year_fees(offering, period.academic_year)),
+				"sponsored": _sponsored(student, period.academic_year, rules.year_fees(offering, period.academic_year, student)),
 				"paid_in_advance": rules.paid_in_advance(student),
 			},
 			"blockers": rules.blockers(student, offering, period),

@@ -5,7 +5,8 @@ declines.
 The same rules as registration hold for the courses after the change (on the programme, not passed already,
 prerequisites passed, the year's required courses kept, within the credit limit). Approving updates the
 registration's courses and Course Enrollments, so the class lists show as out of date on the Teaching screen until
-the department updates them. The year's fees do not depend on the courses, so no invoice changes.
+the department updates them. Where the year's fees are per credit or module, an extra invoice charges the courses
+added and a credit note takes off those dropped (educore.finance.fee_basis); on fees per year nothing changes.
 """
 
 import frappe
@@ -225,10 +226,15 @@ def _apply(doc):
 	doc.reviewed_by = frappe.session.user
 	doc.reviewed_on = now_datetime()
 	doc.save(ignore_permissions=True)
+	from educore.finance import fee_basis
+
+	fees = fee_basis.describe(fee_basis.course_change(registration, adds, drops, doc.name))
 	notify.send(doc.student, "course_change_approved", doc, changes=_changes(doc))
 	registration.add_comment(
 		"Info",
-		_("Courses changed ({0}): {1}").format(doc.name, ", ".join(f"{i.action.lower()} {i.course_name}" for i in doc.items)),
+		" ".join(
+			filter(None, [_("Courses changed ({0}): {1}.").format(doc.name, ", ".join(f"{i.action.lower()} {i.course_name}" for i in doc.items)), fees])
+		),
 	)
 
 
