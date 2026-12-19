@@ -10,7 +10,7 @@ import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import { useSession } from "@/core/auth/session";
-import { CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, feeStatementUrl, proofOfRegistrationUrl, studentCardUrl } from "@/core/documents";
+import { CERTIFICATE_ROLES, academicRecordUrl, awardCertificateUrl, feeStatementUrl, printStudentCards, proofOfRegistrationUrl } from "@/core/documents";
 import CameraCapture from "@/core/ui/CameraCapture.vue";
 import { resumeStudies } from "./studiesRequests";
 import { formatDate, formatMoney } from "@/core/format";
@@ -274,11 +274,29 @@ async function doReplace() {
     savingCard.value = false;
   }
 }
-/** printing issues the card on the server: show it once the PDF has been made */
-function refreshSoon() {
-  window.setTimeout(async () => {
-    if (record.value) record.value = await getStudent(record.value.name);
-  }, 2500);
+/** printing issues the card on the server; a card printed before is printed again only with a reason */
+const printedBefore = computed(() => !!activeCard.value?.printed);
+const reprinting = ref(false);
+const reprintReason = ref("");
+const printing = ref(false);
+async function printCard(reason?: string) {
+  if (!record.value) return;
+  printing.value = true;
+  try {
+    await printStudentCards([record.value.name], reason);
+    reprinting.value = false;
+    record.value = await getStudent(record.value.name);
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not printed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    printing.value = false;
+  }
+}
+function startPrint() {
+  if (printedBefore.value) {
+    reprintReason.value = "";
+    reprinting.value = true;
+  } else void printCard();
 }
 async function savePhoto(file: File) {
   if (!record.value) return;
@@ -673,6 +691,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
               <td>
                 {{ c.name }}
                 <div class="ec-muted">{{ c.academic_year }} · issued {{ formatDate(c.issued_on) }}<template v-if="c.replacement_reason"> · {{ c.replacement_reason }}</template></div>
+                <div v-for="(p, i) in c.prints.slice(1)" :key="i" class="ec-muted">Printed again {{ formatDate(p.printed_on) }} by {{ p.printed_by }}: {{ p.reason }}<template v-if="p.fee_invoice"> · fee invoiced</template></div>
               </td>
               <td class="num"><span :class="{ fail: c.status === 'Lost' }">{{ c.status }}</span></td>
             </tr>
@@ -681,9 +700,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
         <p v-else class="none ec-muted">No card issued yet</p>
         <template v-if="record.photo && record.enabled && registered" #footer>
           <div class="photo-actions">
-            <a class="link" :href="studentCardUrl(record.name)" target="_blank" rel="noopener" @click="refreshSoon">
-              <IdCard :size="15" aria-hidden="true" /> {{ activeCard ? "Reprint card" : "Issue and print card" }}
-            </a>
+            <EcButton :label="printedBefore ? 'Print again' : 'Issue and print card'" :icon="IdCard" size="sm" variant="ghost" :loading="printing" @click="startPrint" />
             <EcButton v-if="activeCard" label="Replace card" size="sm" variant="ghost" @click="(replacing = true), (replaceReason = ''), (replaceLost = true)" />
           </div>
         </template>
@@ -743,6 +760,15 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="moving = false" />
       <EcButton label="Move" variant="primary" :disabled="!moveTo || !moveReason.trim()" :loading="savingMove" @click="move" />
+    </template>
+  </EcModal>
+  <EcModal :open="reprinting" title="Print the card again" :description="`${activeCard?.name ?? ''} has been printed before. The same card is printed again; a reprint past the free ones is invoiced the replacement fee.`" @update:open="(v: boolean) => (reprinting = v)">
+    <EcField label="Why print it again" for="reprint-reason">
+      <Textarea id="reprint-reason" v-model="reprintReason" rows="2" auto-resize fluid placeholder="Printer jam, faded print" />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="reprinting = false" />
+      <EcButton label="Print again" :loading="printing" :disabled="!reprintReason.trim()" @click="printCard(reprintReason.trim())" />
     </template>
   </EcModal>
   <EcModal :open="replacing" title="Replace the student card" :description="`${activeCard?.name ?? ''} is cancelled; the replacement fee, if any, is invoiced to the student's account.`" @update:open="(v: boolean) => (replacing = v)">

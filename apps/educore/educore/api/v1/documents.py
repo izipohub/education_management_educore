@@ -288,9 +288,12 @@ def _verify_card(card: str):
 	row = frappe.db.get_value("Student Card", card, ["name", "student", "student_name", "status", "valid_until"], as_dict=True)
 	if not row:
 		return _not_confirmed()
+	from educore.academics import discipline
+
 	enabled = frappe.db.get_value("Student", row.student, "enabled")
 	expired = row.valid_until and getdate(row.valid_until) < getdate(nowdate())
-	if row.status != cards.ACTIVE or not enabled or expired:
+	# a suspension or expulsion in force: the card does not verify while it lasts
+	if row.status != cards.ACTIVE or not enabled or expired or discipline.in_force(row.student):
 		frappe.respond_as_web_page(
 			_("Card not valid"),
 			_("Card {0} of {1} is no longer valid.").format(_e(row.name), _e(row.student_name)),
@@ -1085,39 +1088,32 @@ def _cards_pdf(cards: list[tuple]) -> bytes:
 
 
 def _send_cards(filename: str, cards: list[tuple]):
-	from educore.academics import cards as card_rules
-
-	for _doc, card in cards:
-		card_rules.printed(card)
-	frappe.local.flags.commit = True  # the cards issued are kept, though the PDF is fetched with GET
 	frappe.local.response.filename = filename
 	frappe.local.response.filecontent = _cards_pdf(cards)
 	frappe.local.response.type = "pdf"
 
 
-@frappe.whitelist(methods=["GET"])
-def student_card(student: str):
+@frappe.whitelist(methods=["POST"])
+def student_card(student: str, reason: str | None = None):
 	"""The student card, at bank-card size (85.6 × 54 mm): photograph, name, student number, programme, campus, the
 	date it is valid until, the card number and a code that confirms it. Issues the card for the year if there is
-	none yet (educore.academics.cards); printing again reprints the same card."""
+	none yet (educore.academics.cards); printing again reprints the same card, with a reason. POST only, so that
+	opening a link never issues or prints a card."""
 	from educore.academics import cards
 
-	cards.require()
-	card = cards.issue(student)
-	_send_cards(f"Student card {student}.pdf", [(frappe.get_doc("Student", student), card)])
+	_send_cards(f"Student card {student}.pdf", cards.to_print([student], reason))
 
 
-@frappe.whitelist(methods=["GET"])
-def student_cards(students: str):
+@frappe.whitelist(methods=["POST"])
+def student_cards(students: str, reason: str | None = None):
 	"""Cards for several students at once (comma-separated student numbers), one card a page, for the card printer.
-	A student who cannot have a card yet (no photograph) stops the batch with their name."""
+	A student who cannot have a card yet (no photograph) stops the batch with their name, and so does a card
+	already printed when no reason is given."""
 	from educore.academics import cards
 
-	cards.require()
 	names = [n.strip() for n in (students or "").split(",") if n.strip()]
 	if not names:
 		frappe.throw(_("Choose the students"))
 	if len(names) > 200:
 		frappe.throw(_("Print at most 200 cards at a time"))
-	batch = [(frappe.get_doc("Student", n), cards.issue(n)) for n in names]
-	_send_cards(f"Student cards {nowdate()}.pdf", batch)
+	_send_cards(f"Student cards {nowdate()}.pdf", cards.to_print(names, reason))
