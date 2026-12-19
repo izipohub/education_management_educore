@@ -185,6 +185,14 @@
    "description": "Days nobody works, for leave, attendance and payroll, e.g. Friday, Saturday. The staff holiday list is rebuilt when this changes."
   },
   {
+   "fieldname": "stuck_approval_days",
+   "fieldtype": "Int",
+   "label": "Approvals waiting longer than this many working days can be decided by HR or the Bursar",
+   "default": "5",
+   "non_negative": 1,
+   "description": "A leave application waiting on an absent manager (HR decides) or a purchase request waiting on an absent budget holder (the Bursar decides). 0: never. HR can also name someone acting for an absent approver."
+  },
+  {
    "fieldname": "salary_changes_any_day",
    "fieldtype": "Check",
    "label": "A salary change may start on any day",
@@ -515,6 +523,7 @@
   "claim_teaching_own_classes",
   "payroll_section",
   "weekend_days",
+  "stuck_approval_days",
   "salary_changes_any_day",
   "payroll_corrects_paid_months",
   "payroll_off_cycle_runs",
