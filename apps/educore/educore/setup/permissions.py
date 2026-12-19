@@ -4,6 +4,8 @@ Added as Custom DocPerms (Frappe's Role Permission Manager mechanism), so upstre
 What each user then sees is still narrowed by their User Permissions (campus, faculty, department).
 """
 
+import json
+
 import frappe
 from frappe.permissions import add_permission, update_permission_property
 
@@ -112,32 +114,71 @@ PERMLEVEL = (
 OWN_RECORDS_READ = (("Student Applicant", "Applicant"),)
 
 
-def _ensure_row(doctype, role, permlevel=0):
-	if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": permlevel}):
-		add_permission(doctype, role, permlevel)
+#: what EduCore last set for each right (doctype|role|level|right: 0 or 1), so an upgrade changes only what the
+#: university has not changed itself
+SHIPPED = "educore_shipped_permissions"
+
+
+class _Rights:
+	"""Each right EduCore sets is set again on an upgrade only while it still holds what EduCore set last time; one the
+	university changed (a read right taken away, a write right given) is left as it is, unless the university asks
+	EduCore to keep positions and permissions as it ships them (Institution Settings, positions_follow_educore)"""
+
+	def __init__(self):
+		from educore.institution import rules
+
+		self.shipped = json.loads(frappe.db.get_default(SHIPPED) or "{}")
+		self.follow = rules.on("positions_follow_educore")
+		self.kept: list[str] = []
+
+	def row(self, doctype, role, level=0):
+		exists = frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": level})
+		# a row the university removed after EduCore added it stays removed
+		if not exists and (self.follow or not any(k.startswith(f"{doctype}|{role}|{level}|") for k in self.shipped)):
+			add_permission(doctype, role, level)
+			return True
+		return bool(exists)
+
+	def right(self, doctype, role, level, right, value):
+		key = f"{doctype}|{role}|{level}|{right}"
+		current = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": level}, right)
+		before = self.shipped.get(key, current)  # first upgrade with this record: what is there is EduCore's
+		if self.follow or current is None or int(current or 0) == int(before or 0):
+			if int(current or 0) != value:
+				update_permission_property(doctype, role, level, right, value, validate=False)
+		else:
+			self.kept.append(key)
+		self.shipped[key] = value
+
+	def save(self):
+		frappe.db.set_default(SHIPPED, json.dumps(self.shipped, sort_keys=True))
+		if self.kept:
+			frappe.log_error(title="EduCore kept the university's permissions", message="\n".join(sorted(self.kept)))
 
 
 def sync():
+	r = _Rights()
 	for doctype, role in READ_ACCESS:
-		_ensure_row(doctype, role)
-		update_permission_property(doctype, role, 0, "read", 1, validate=False)
-		update_permission_property(doctype, role, 0, "report", 1, validate=False)
+		if r.row(doctype, role):
+			r.right(doctype, role, 0, "read", 1)
+			r.right(doctype, role, 0, "report", 1)
 	for doctype, role in READ_ONLY:
-		_ensure_row(doctype, role)
-		update_permission_property(doctype, role, 0, "read", 1, validate=False)
-		for right in ("write", "create", "delete", "submit", "cancel", "amend"):
-			update_permission_property(doctype, role, 0, right, 0, validate=False)
+		if r.row(doctype, role):
+			r.right(doctype, role, 0, "read", 1)
+			for right in ("write", "create", "delete", "submit", "cancel", "amend"):
+				r.right(doctype, role, 0, right, 0)
 	for doctype, role, rights in WRITE_ACCESS:
-		_ensure_row(doctype, role)
-		for right in rights:
-			update_permission_property(doctype, role, 0, right, 1, validate=False)
+		if r.row(doctype, role):
+			for right in rights:
+				r.right(doctype, role, 0, right, 1)
 	for doctype, level, role, rights in PERMLEVEL:
-		_ensure_row(doctype, role, level)
-		for right in rights:
-			update_permission_property(doctype, role, level, right, 1, validate=False)
+		if r.row(doctype, role, level):
+			for right in rights:
+				r.right(doctype, role, level, right, 1)
 	for doctype, role in OWN_RECORDS_READ:
-		_ensure_row(doctype, role)
-		update_permission_property(doctype, role, 0, "read", 1, validate=False)
-		update_permission_property(doctype, role, 0, "if_owner", 1, validate=False)
-		for right in ("write", "create", "delete", "submit", "cancel", "amend", "report", "export", "print", "email", "share"):
-			update_permission_property(doctype, role, 0, right, 0, validate=False)
+		if r.row(doctype, role):
+			r.right(doctype, role, 0, "read", 1)
+			r.right(doctype, role, 0, "if_owner", 1)
+			for right in ("write", "create", "delete", "submit", "cancel", "amend", "report", "export", "print", "email", "share"):
+				r.right(doctype, role, 0, right, 0)
+	r.save()

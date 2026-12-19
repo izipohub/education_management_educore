@@ -29,6 +29,9 @@ def after_migrate():
 	workload.ensure_defaults()
 	assessment_types.ensure_defaults()
 	service_requests.ensure_defaults()
+	from educore.learning import moodle_sso
+
+	moodle_sso.narrow_scopes()
 	discipline.ensure_defaults()
 	committees.ensure_defaults()
 	policies.ensure_defaults()

@@ -45,6 +45,26 @@ class TestAccessAudit(IntegrationTestCase):
 		self.assertEqual(rows["Position changed"]["detail"], "ICT Administrator → Bursar")
 		self.assertTrue(all(r["own"] and not r["setup"] for r in rows.values()))
 
+	def test_positions_and_scope_are_listed(self):
+		frappe.set_user(ICT)
+		_version("User", REGISTRAR, added=[["role_profiles", {"role_profile": "Bursar"}]], removed=[["role_profiles", {"role_profile": "Registrar"}]])
+		campus = frappe.get_all("Campus", pluck="name", limit=1)[0]
+		perm = frappe.get_doc({"doctype": "User Permission", "user": REGISTRAR, "allow": "Campus", "for_value": campus, "apply_to_all_doctypes": 1}).insert(ignore_permissions=True)
+		left = frappe.db.count("User Permission", {"user": REGISTRAR, "allow": "Campus"}) - 1
+		frappe.delete_doc("User Permission", perm.name, ignore_permissions=True)
+		frappe.set_user(AUDITOR)
+		out = api.events()
+		rows = [r for r in out["rows"] if r["whom"] == REGISTRAR and r["by"] == ICT]
+		whats = {r["what"]: r["detail"] for r in rows}
+		self.assertEqual(whats["Position given"], "Bursar")
+		self.assertEqual(whats["Position taken away"], "Registrar")
+		self.assertEqual(whats["Scope narrowed to campus"], campus)
+		taken = next(r for r in rows if r["kind"] == "Scope" and r["what"].startswith("Scope taken away"))
+		self.assertEqual(taken["detail"], campus)
+		if not left:
+			self.assertIn("every campus", taken["what"])
+		self.assertIn("cut", out)
+
 	def test_approval_matrix_changes_are_listed(self):
 		frappe.set_user(REGISTRAR)
 		_version(

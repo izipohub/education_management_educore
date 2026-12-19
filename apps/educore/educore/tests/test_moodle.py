@@ -158,6 +158,11 @@ class TestSingleSignOn(IntegrationTestCase):
 		client = frappe.get_doc("OAuth Client", sso["client_id"])
 		self.assertTrue(client.skip_authorization)  # the university's own Moodle: no "allow access?" screen
 		self.assertIn("openid", client.scopes.split())
+		self.assertNotIn("all", client.scopes.split())  # Moodle signs people in; it never acts as them in EduCore's API
+		# a client registered with "all" before is narrowed on migrate
+		frappe.db.set_value("OAuth Client", client.name, "scopes", "openid profile email all")
+		moodle_sso.narrow_scopes()
+		self.assertEqual(frappe.db.get_value("OAuth Client", client.name, "scopes"), moodle_sso.SCOPES)
 		self.assertEqual(sso["client_secret"], client.client_secret)
 		# saving again keeps the same client (Moodle keeps its ID and secret)
 		again = integrations.save({"sign_in": "Single sign-on"})

@@ -129,7 +129,12 @@ def all_positions() -> dict[str, tuple[str, ...]]:
 
 
 def sync():
-	"""Creates EduCore's roles and positions, and keeps the positions as defined above"""
+	"""Creates EduCore's roles and positions. A position EduCore ships is set to its roles above on each upgrade only
+	while it still holds what EduCore set last time (Role Profile educore_shipped): one the university changed is left
+	as it is, unless it asks EduCore to keep positions as shipped (Institution Settings, positions_follow_educore)"""
+	from educore.institution import rules
+
+	follow = rules.on("positions_follow_educore")
 	for role, desk_access in ROLES.items():
 		if frappe.db.exists("Role", role):
 			if frappe.db.get_value("Role", role, "desk_access") != desk_access:
@@ -148,9 +153,18 @@ def sync():
 				message=f"Roles missing on this site: {', '.join(missing)}",
 			)
 			continue
+		shipped = ", ".join(sorted(roles))
 		if frappe.db.exists("Role Profile", position):
 			doc = frappe.get_doc("Role Profile", position)
-			if {r.role for r in doc.roles} == set(roles):
+			current = {r.role for r in doc.roles}
+			before = set(filter(None, (doc.get("educore_shipped") or "").split(", "))) or current
+			if current == set(roles):
+				if doc.get("educore_shipped") != shipped:
+					frappe.db.set_value("Role Profile", position, "educore_shipped", shipped, update_modified=False)
+				continue
+			if current != before and not follow:
+				# the university changed this position: theirs, kept as they set it
+				frappe.db.set_value("Role Profile", position, "educore_shipped", shipped, update_modified=False)
 				continue
 			doc.roles = []
 		else:
@@ -158,6 +172,7 @@ def sync():
 			doc.role_profile = position
 		for role in roles:
 			doc.append("roles", {"role": role})
+		doc.educore_shipped = shipped
 		# saving a Role Profile updates the roles of every user who holds it, from a background job; done here too, so
 		# a role taken off a position (Accounts User from the cashiers) has left its holders once migrate ends
 		doc.save(ignore_permissions=True)

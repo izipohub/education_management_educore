@@ -66,8 +66,8 @@ scheduler_events = {
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)
 		"*/10 * * * *": ["educore.finance.online_payments.check_open"],
-		# working mornings: what waits for each member of staff (educore.notifications)
-		"30 6 * * 1-5": ["educore.notifications.morning_summary"],
+		# each morning, on the university's working days: what waits for each member of staff (educore.notifications)
+		"30 6 * * *": ["educore.notifications.morning_summary"],
 	},
 }
 

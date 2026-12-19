@@ -352,6 +352,18 @@
    "fieldtype": "Currency",
    "label": "Fines the library system reports place a hold from (0: any fine)",
    "default": "0"
+  },
+  {
+   "fieldname": "positions_section",
+   "fieldtype": "Section Break",
+   "label": "Positions and permissions"
+  },
+  {
+   "fieldname": "positions_follow_educore",
+   "fieldtype": "Check",
+   "label": "Keep positions and permissions as EduCore ships them on every upgrade",
+   "default": "0",
+   "description": "Off: a position or permission the university changed is kept as it is on an upgrade. On: every upgrade sets them back to EduCore's."
   }
  ],
  "track_changes": 1,
@@ -450,6 +462,8 @@
   "library_section",
   "library_holds_on",
   "library_hold_blocks_cancellation",
-  "library_fine_hold_from"
+  "library_fine_hold_from",
+  "positions_section",
+  "positions_follow_educore"
  ]
 }

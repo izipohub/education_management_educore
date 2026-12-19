@@ -931,6 +931,10 @@ CUSTOM_FIELDS = {
 			"description": "Campuses the lecturer teaches on.",
 		},
 	],
+	# the roles EduCore last set on a position: an upgrade changes only a position the university has not changed
+	"Role Profile": [
+		{"fieldname": "educore_shipped", "label": "Roles EduCore Set", "fieldtype": "Small Text", "read_only": 1, "hidden": 1, "insert_after": "roles"},
+	],
 	"Room": [
 		{
 			"fieldname": "campus",
