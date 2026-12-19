@@ -506,6 +506,8 @@ class TestResidences(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("residences")
+		# fees and holds as charged, without money the student paid ahead set against them (educore.finance.advances)
+		frappe.db.set_single_value("Institution Settings", "allocate_credit_to_new_invoices", 0)
 		frappe.db.set_value("Student", self.student, {"gender": "Female", "educore_disability": 0})
 		frappe.db.set_value("Student", self.student2, {"gender": "Male", "educore_disability": 1})
 		self.campus = frappe.db.get_value("Student", self.student, "campus")
@@ -846,6 +848,8 @@ class TestFeesOffice(IntegrationTestCase):
 		if not (self.student and self.student2 and frappe.db.exists("User", CASHIER) and frappe.db.exists("User", FINANCE_OFFICER)):
 			self.skipTest("run the demo setup first")
 		frappe.db.savepoint("fees_office")
+		# these tests follow one receipt or credit; money the demo student paid ahead is left where it is
+		frappe.db.set_single_value("Institution Settings", "allocate_credit_to_new_invoices", 0)
 		self.campus = frappe.db.get_value("Student", self.student, "campus")
 
 	def tearDown(self):

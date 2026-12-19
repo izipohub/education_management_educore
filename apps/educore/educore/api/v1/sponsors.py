@@ -9,13 +9,14 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from educore.finance import sponsor_portal
+from educore.finance import remittance, sponsor_portal
 from educore.finance import sponsors as sponsorship
 from educore.institution import rules
 
 #: who records sponsors and sponsorships
 SPONSOR_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer")
-SPONSOR_FIELDS = ("sponsor_name", "sponsor_type", "contact_person", "email", "phone", "address", "payment_days", "disabled")
+SPONSOR_FIELDS = ("sponsor_name", "sponsor_type", "contact_person", "email", "phone", "address", "payment_days", "payment_allocation", "disabled")
+ALLOCATIONS = ("", remittance.OLDEST, remittance.BY_REMITTANCE)
 SPONSOR_TYPES = ("Government fund", "Bursary", "Scholarship", "Employer", "Other")
 COVER_TYPES = (sponsorship.FULL, sponsorship.PERCENT, sponsorship.AMOUNT)
 
@@ -155,6 +156,11 @@ def sponsor(name: str, academic_year: str | None = None) -> dict:
 		},
 		"types": list(SPONSOR_TYPES),
 		"cover_types": list(COVER_TYPES),
+		# how its payments are set against its students (educore.finance.remittance)
+		"by_remittance": remittance.by_remittance(name),
+		"remittance_default": rules.on(remittance.SETTING),
+		"can_allocate": remittance.can_record(),
+		"remittances": remittance.recent(name),
 	}
 
 
@@ -167,6 +173,8 @@ def save_sponsor(data: dict | str, name: str | None = None) -> dict:
 	for field in SPONSOR_FIELDS:
 		if field in data:
 			doc.set(field, data[field])
+	if (doc.payment_allocation or "") not in ALLOCATIONS:
+		frappe.throw(_("Choose how the sponsor's payments are set against its students"))
 	if doc.sponsor_type not in SPONSOR_TYPES:
 		frappe.throw(_("Choose the kind of sponsor"))
 	if not (doc.sponsor_name or "").strip():
@@ -255,3 +263,18 @@ def give_login(name: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def take_login(name: str) -> dict:
 	return sponsor_portal.take_login(name)
+
+
+@frappe.whitelist(methods=["GET"])
+def remittance_options(name: str) -> dict:
+	"""For recording a remittance: the sponsor's payments with money not yet set, and its invoices still owing"""
+	_require()
+	return {"payments": remittance.open_payments(name), "invoices": remittance.open_invoices(name)}
+
+
+@frappe.whitelist(methods=["POST"])
+def record_remittance(name: str, payment_entry: str, rows: list | str, reference: str | None = None, note: str | None = None) -> dict:
+	"""The sponsor's remittance: set the payment against the students (or invoices) and amounts it lists"""
+	_require()
+	remittance.record(name, payment_entry, rows, reference, note)
+	return sponsor(name)
