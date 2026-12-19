@@ -34,8 +34,11 @@ const props = withDefaults(
     /** nationality is a country: the application fee follows it (home, regional, international) */
     countries: string[];
     staff?: boolean;
+    /** the university's lists (Admission Settings); empty: the form does not ask */
+    regions?: string[];
+    equityGroups?: string[];
   }>(),
-  { staff: false },
+  { staff: false, regions: () => REGIONS, equityGroups: () => MINORITY_GROUPS.filter((g) => g !== "None") },
 );
 const form = defineModel<DetailsForm>({ required: true });
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -77,8 +80,8 @@ const routeHint = computed(() => {
         </EcField>
         <template v-if="!international">
           <EcField label="National ID number" for="d-id"><InputText id="d-id" v-model="form.educore_national_id" inputmode="numeric" fluid /></EcField>
-          <EcField label="Region of origin" for="d-region" hint="Where born and grew up">
-            <Select v-model="form.educore_region_of_origin" input-id="d-region" :options="REGIONS" show-clear fluid />
+          <EcField v-if="props.regions.length" label="Region of origin" for="d-region" hint="Where born and grew up">
+            <Select v-model="form.educore_region_of_origin" input-id="d-region" :options="props.regions" show-clear fluid />
           </EcField>
         </template>
         <template v-else>
@@ -89,8 +92,8 @@ const routeHint = computed(() => {
           <EcField label="Study permit number" for="d-permit" hint="Once issued"><InputText id="d-permit" v-model="form.educore_study_permit" fluid /></EcField>
         </template>
         <EcField label="Home town" for="d-town"><InputText id="d-town" v-model="form.educore_home_town" fluid /></EcField>
-        <EcField v-if="!international" label="Designated minority group" for="d-minority" hint="For equity statistics">
-          <Select v-model="form.educore_minority_group" input-id="d-minority" :options="MINORITY_GROUPS" show-clear fluid />
+        <EcField v-if="!international && props.equityGroups.length" label="Designated minority group" for="d-minority" hint="For equity statistics">
+          <Select v-model="form.educore_minority_group" input-id="d-minority" :options="['None', ...props.equityGroups]" show-clear fluid />
         </EcField>
       </div>
     </section>

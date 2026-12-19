@@ -21,6 +21,11 @@ export interface Settings {
   fee_bank_account: string | null;
   fee_income_account: string | null;
   best_subjects: number;
+  /** the application form (educore.admissions.form_settings): lists one a line; empty regions or groups: not asked */
+  school_levels: string[];
+  results_statement: string;
+  regions: string[];
+  equity_groups: string[];
 }
 
 /** one of the university's bank accounts in ERPNext, with what applicants are shown */
