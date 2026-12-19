@@ -17,22 +17,68 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
-#: a student number in free text, e.g. "EDU-STU-2026-00003" (Education's naming series)
-STUDENT_NUMBER = re.compile(r"\b[A-Z][A-Z0-9]*-STU-\d{4}-\d{3,}\b", re.IGNORECASE)
+#: a student number in free text, e.g. "EDU-STU-2026-00003" (Education's naming series); banks often drop the hyphens
+STUDENT_NUMBER = re.compile(r"\b[A-Z][A-Z0-9]*-?STU-?\d{4}-?\d{3,}\b", re.IGNORECASE)
+#: Institution Settings (fees office): the university's own student number format, as a regular expression
+PATTERN_SETTING = "student_number_pattern"
 
 
-def student_numbers_in(*texts) -> list[str]:
-	found = []
+def pattern(setting: str, default: re.Pattern) -> re.Pattern:
+	"""The university's own number format where it set one (a regular expression), else Education's"""
+	from educore.institution import rules
+
+	text = rules.text(setting).strip()
+	if not text:
+		return default
+	try:
+		return re.compile(text, re.IGNORECASE)
+	except re.error:
+		frappe.log_error(title=f"Institution Settings: {setting} is not a valid pattern")
+		return default
+
+
+def _compact(text: str) -> str:
+	return re.sub(r"[^A-Za-z0-9]", "", text or "").upper()
+
+
+def numbers_in(doctype: str, number: re.Pattern, *texts) -> list[str]:
+	"""Record names (students, applicants) found in free text, as written or with the bank's punctuation and spaces
+	taken out; each checked to exist, and a number written without its hyphens found by its compact form"""
+	found: list[str] = []
 	for text in texts:
-		for match in STUDENT_NUMBER.findall(text or ""):
-			number = match.upper()
-			if number not in found:
-				found.append(number)
+		for candidate in [*number.findall(text or ""), *number.findall(_compact(text))]:
+			name = candidate if isinstance(candidate, str) else candidate[0]
+			real = _resolve(doctype, name)
+			if real and real not in found:
+				found.append(real)
 	return found
 
 
+def _resolve(doctype: str, name: str) -> str | None:
+	if frappe.db.exists(doctype, name.upper()):
+		return name.upper()
+	compact = _compact(name)
+	if len(compact) < 6:
+		return None
+	# the bank ran the number into the words before it ("PAYMENTEDUSTU202600003"): the record whose compact
+	# name ends the text
+	rows = frappe.db.sql(
+		f"""select name from `tab{doctype}` where %(c)s like concat('%%', replace(replace(upper(name), '-', ''), ' ', ''))
+		order by length(name) desc limit 2""",
+		{"c": compact},
+	)
+	return rows[0][0] if len(rows) == 1 else None
+
+
+def student_numbers_in(*texts) -> list[str]:
+	return numbers_in("Student", pattern(PATTERN_SETTING, STUDENT_NUMBER), *texts)
+
+
 def _university_bank_accounts() -> list[str]:
-	return frappe.get_all("Bank Account", filters={"is_company_account": 1, "disabled": 0}, pluck="name")
+	"""The university's bank accounts deposits are matched on: not the online payment (DPO) account, whose money is
+	booked from DPO itself, so a statement line there would be booked twice"""
+	dpo = frappe.db.get_single_value("Online Payment Settings", "bank_account")
+	return [a for a in frappe.get_all("Bank Account", filters={"is_company_account": 1, "disabled": 0}, pluck="name") if a != dpo]
 
 
 def unallocated_deposits(limit: int | None = 500, mentioning: str | None = None, bank_accounts: list[str] | None = None) -> list:
@@ -76,6 +122,21 @@ def book_each(deposits: list, book) -> int:
 	return matched
 
 
+def note_assignment(entry: str | None, doctype: str, name: str, bank_transaction: str, reason: str):
+	"""Who assigned a deposit by hand, and why: on the payment's remarks and as a comment on the student or sponsor"""
+	if not entry:
+		return
+	from frappe.utils import get_fullname
+
+	user = frappe.session.user
+	line = _("Assigned by {0} ({1}): {2}").format(get_fullname(user), user, reason[:500])
+	remarks = frappe.db.get_value("Payment Entry", entry, "remarks") or ""
+	frappe.db.set_value("Payment Entry", entry, "remarks", f"{remarks}\n{line}".strip(), update_modified=False)
+	frappe.get_doc(doctype, name).add_comment(
+		"Info", _("Bank deposit {0} recorded as this payment ({1}). {2}").format(bank_transaction, entry, line)
+	)
+
+
 def match_bank_transactions() -> int:
 	"""Scheduled hourly: record the payments of students whose number appears on an unallocated deposit"""
 	from educore.finance.sponsors import sponsor_numbers_in
@@ -87,7 +148,9 @@ def match_bank_transactions() -> int:
 		# one student per deposit: a line naming two students is left for Finance to split
 		return len(numbers) == 1 and record_payment(numbers[0], deposit.name)
 
-	return book_each(unallocated_deposits(mentioning="-STU-"), book)
+	# Education's numbers: only lines mentioning STU are read; the university's own format: every open line
+	own = bool(pattern(PATTERN_SETTING, STUDENT_NUMBER) is not STUDENT_NUMBER)
+	return book_each(unallocated_deposits(limit=2000) if own else unallocated_deposits(mentioning="STU"), book)
 
 
 def record_payment(student: str, bank_transaction: str) -> str | None:
@@ -136,6 +199,12 @@ def receive(customer: str, amount: float, on, bank_gl: str, company: str, refere
 	from educore.finance.student_fees import ensure_fiscal_year
 
 	ensure_fiscal_year(on, company)
+	# one currency: money into an account in another currency would be booked one-for-one against fees; it is left
+	# for Finance to book in Desk with the day's rate
+	account_currency = frappe.db.get_value("Account", bank_gl, "account_currency")
+	company_currency = frappe.get_cached_value("Company", company, "default_currency")
+	if account_currency and company_currency and account_currency != company_currency:
+		frappe.throw(_("{0} is in {1}, not {2}: book this payment in Desk with the exchange rate").format(bank_gl, account_currency, company_currency))
 	entry = frappe.new_doc("Payment Entry")
 	entry.update(
 		{

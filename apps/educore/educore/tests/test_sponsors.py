@@ -153,6 +153,16 @@ class TestSponsors(IntegrationTestCase):
 		row = api.add_student(self._sponsor(), self.student, "2026", sponsors.FULL)["students"][0]
 		self.assertEqual(row["status"], sponsors.INVOICED)
 
+	def test_a_second_full_sponsor_on_registration_is_marked_not_refused(self):
+		self._add(self._sponsor(), "2026", sponsors.FULL)
+		frappe.set_user("Administrator")
+		other = frappe.get_doc(
+			{"doctype": "Sponsorship", "sponsor": self._sponsor("Test Employer Holdings", "Employer"), "student": self.student, "academic_year": "2026", "cover_type": sponsors.FULL}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("Sponsorship", other.name, "status", sponsors.RECORDED)
+		sponsors.apply_for(self.student, "2026")  # as registration approval does: no error
+		self.assertEqual(frappe.db.get_value("Sponsorship", other.name, "status"), sponsors.NOTHING)
+
 	def test_sponsors_are_finance_and_financial_aid_only(self):
 		frappe.set_user("registrar@educore.localhost")
 		self.assertRaises(frappe.PermissionError, api.sponsors)

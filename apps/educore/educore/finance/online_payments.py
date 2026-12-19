@@ -33,6 +33,13 @@ LIVE = "https://secure.3gdirectpay.com"
 SANDBOX = "https://secure1.sandbox.directpay.online"
 FEES, APPLICATION = "Student fees", "Application fee"
 STARTED, PAID, NOT_PAID, CANCELLED, EXPIRED = "Started", "Paid", "Not paid", "Cancelled", "Expired"
+#: DPO answered something EduCore cannot act on by itself (another amount or currency, an unknown code): Finance
+#: books it as received or closes it, with a reason; the poller leaves it alone
+ATTENTION, CLOSED = "Needs attention", "Closed"
+#: who resolves a payment that needs attention
+FINANCE_ROLES = ("Bursar", "Finance Officer", "Accounts Manager")
+#: expired payments still waiting at DPO (pending at the bank) are asked about again for this many days
+RECHECK_DAYS = 7
 #: paid on DPO's test (sandbox) system: no money moved, so nothing is booked
 TEST = "Test"
 PAID_CODE = "000"
@@ -98,6 +105,7 @@ def start(purpose: str, amount: float, user: str, student: str | None = None, ap
 	if not enabled():
 		frappe.throw(_("Paying online is not available yet"))
 	s = settings()
+	check_currency(s)
 	amount = round(flt(amount), 2)
 	if amount < LOWEST or amount > HIGHEST:
 		frappe.throw(_("Pay between N$ {0} and N$ {1} at a time").format(int(LOWEST), int(HIGHEST)))
@@ -167,10 +175,27 @@ def _close(name: str, status: str, code: str | None, text: str | None):
 # --- finding out what happened ---------------------------------------------------------------------------
 
 
-def check(name: str) -> str:
-	"""Ask DPO about a payment still open and act on the answer; its status after"""
+def check_currency(s=None):
+	"""DPO's currency is the currency of the account its money is booked to: a payment in another currency would be
+	booked one-for-one against fees in the company's currency"""
+	s = s or settings()
+	if not s.bank_account:
+		return
+	gl = frappe.db.get_value("Bank Account", s.bank_account, "account")
+	currency = frappe.db.get_value("Account", gl, "account_currency") if gl else None
+	if currency and (s.currency or "").upper() != currency.upper():
+		frappe.throw(
+			_("Online payments are set up in {0}, but the bank account they are booked to is in {1}: Finance sets them to match").format(
+				s.currency, currency
+			)
+		)
+
+
+def check(name: str, again: bool = False) -> str:
+	"""Ask DPO about a payment still open and act on the answer; its status after. again: an expired payment that was
+	still waiting at DPO (pending at the bank), asked once more"""
 	row = frappe.db.get_value(DOCTYPE, name, ["status", "trans_token", "test_mode", "creation"], as_dict=True)
-	if not row or row.status != STARTED or not row.trans_token:
+	if not row or row.status not in ((STARTED, EXPIRED) if again else (STARTED,)) or not row.trans_token:
 		return row.status if row else None
 	try:
 		reply = call("verifyToken", _tag("TransactionToken", row.trans_token), test=bool(row.test_mode))
@@ -185,7 +210,14 @@ def check(name: str) -> str:
 		return OUTCOME[code]
 	values = {"result_code": code, "result_text": reply.get("ResultExplanation"), "checked_on": now_datetime()}
 	if code not in WAITING_CODES:
-		values["note"] = _("DPO answered {0}: {1}. Check it in DPO's portal.").format(code, reply.get("ResultExplanation") or "")
+		# neither paid, failed nor waiting: Finance looks at it in DPO's portal; no longer asked every ten minutes
+		values["status"] = ATTENTION
+		values["note"] = _("DPO answered {0}: {1}. Check it in DPO's portal, then book it as received or close it.").format(
+			code, reply.get("ResultExplanation") or ""
+		)
+	elif row.status == EXPIRED:
+		frappe.db.set_value(DOCTYPE, name, {"checked_on": now_datetime()}, update_modified=False)
+		return EXPIRED  # still waiting at the bank: asked again tomorrow, for a week
 	limit = (settings().time_limit_hours or 5) + 1
 	if code in WAITING_CODES and get_datetime(row.creation) < add_to_date(now_datetime(), hours=-max(limit, 24)):
 		values["status"] = EXPIRED  # long past DPO's own time limit: given up
@@ -197,12 +229,13 @@ def _paid(name: str, reply: dict) -> str:
 	from educore.finance.student_fees import _as_system
 
 	doc = frappe.get_doc(DOCTYPE, name, for_update=True)
-	if doc.status == PAID:
-		return PAID
+	if doc.status in (PAID, CLOSED):
+		return doc.status
 	amount, currency = reply.get("TransactionAmount"), reply.get("TransactionCurrency")
 	if (amount and abs(flt(amount) - flt(doc.amount)) > 0.009) or (currency and currency != doc.currency):
 		doc.db_set(
 			{
+				"status": ATTENTION,
 				"result_code": PAID_CODE,
 				"result_text": reply.get("ResultExplanation"),
 				"checked_on": now_datetime(),
@@ -210,7 +243,7 @@ def _paid(name: str, reply: dict) -> str:
 			},
 			update_modified=False,
 		)
-		return STARTED
+		return ATTENTION
 	if doc.test_mode:
 		# DPO's sandbox: no money moved, so nothing is booked and the person's balance stays as it was
 		doc.db_set(
@@ -293,3 +326,59 @@ def check_open():
 		except Exception:
 			frappe.db.rollback()
 			frappe.log_error(title=f"DPO check {name}")
+
+
+def recheck_expired():
+	"""Daily: a payment given up while still waiting at DPO (pending at the bank) is asked about once a day for a week,
+	because some settle late: the money would otherwise reach the university and never be booked"""
+	since = add_to_date(now_datetime(), days=-RECHECK_DAYS)
+	for name in frappe.get_all(
+		DOCTYPE,
+		filters={"status": EXPIRED, "result_code": ("in", WAITING_CODES), "creation": (">=", since), "trans_token": ("is", "set")},
+		pluck="name",
+	):
+		try:
+			check(name, again=True)
+			if not frappe.flags.in_test:
+				frappe.db.commit()
+		except Exception:
+			frappe.db.rollback()
+			frappe.log_error(title=f"DPO re-check {name}")
+
+
+def resolve(name: str, book: bool, reason: str) -> str:
+	"""Finance, after checking DPO's portal: book a payment that needs attention (or expired) as received, or close
+	it. Who and why are kept on the payment."""
+	from frappe.utils import get_fullname
+
+	from educore.finance.student_fees import _as_system
+
+	if not set(frappe.get_roles()) & set(FINANCE_ROLES):
+		frappe.throw(_("Finance resolves an online payment"), frappe.PermissionError)
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Say what DPO's portal shows"))
+	doc = frappe.get_doc(DOCTYPE, name, for_update=True)
+	if doc.status not in (ATTENTION, EXPIRED):
+		frappe.throw(_("{0} is {1}: only a payment that needs attention or expired is resolved here").format(name, _(doc.status).lower()))
+	who = _("{0} by {1}: {2}").format(_("Booked as received") if book else _("Closed"), get_fullname(frappe.session.user), reason[:500])
+	if not book:
+		doc.db_set({"status": CLOSED, "note": f"{doc.note or ''}\n{who}".strip(), "checked_on": now_datetime()}, update_modified=False)
+		return CLOSED
+	if doc.test_mode:
+		frappe.throw(_("A test payment moved no money: close it instead"))
+	with _as_system():
+		voucher_type, voucher, note = _book(doc)
+	doc.db_set(
+		{
+			"status": PAID,
+			"paid_on": now_datetime(),
+			"voucher_type": voucher_type,
+			"voucher": voucher,
+			"note": "\n".join(x for x in (doc.note, who, note) if x),
+			"checked_on": now_datetime(),
+		},
+		update_modified=False,
+	)
+	_tell(doc)
+	return PAID

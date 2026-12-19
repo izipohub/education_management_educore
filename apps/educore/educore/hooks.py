@@ -56,6 +56,8 @@ scheduler_events = {
 		"educore.admissions.offers.daily",
 		# annual leave carried over: a written warning a month before it lapses (Labour Act s23(5))
 		"educore.staff.leave.warn_carried_leave",
+		# online payments given up while still pending at the bank: asked about again for a week
+		"educore.finance.online_payments.recheck_expired",
 		# leavers' logins close on their relieving date (educore.staff.access)
 		"educore.staff.access.close_leavers",
 		"educore.facilities.residences.lift_paid_damage_holds",

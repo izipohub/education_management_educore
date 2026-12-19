@@ -3,7 +3,7 @@ import { get, post } from "@/core/api/client";
 /** who records sponsors and the students they pay for (educore.api.v1.sponsors.SPONSOR_ROLES) */
 export const SPONSOR_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer"];
 
-export type SponsorshipStatus = "Waiting for approval" | "Recorded" | "Invoiced" | "Withdrawn";
+export type SponsorshipStatus = "Waiting for approval" | "Recorded" | "Invoiced" | "Nothing to invoice" | "Withdrawn";
 export type CoverType = "Full fees" | "Percent of fees" | "Amount";
 
 export interface SponsorRow {

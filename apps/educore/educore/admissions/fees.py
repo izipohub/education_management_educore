@@ -25,8 +25,9 @@ from frappe.utils import flt, getdate, now_datetime, nowdate
 from educore.admissions import application as rules
 from educore.admissions import pathways
 
-#: An application number in free text, e.g. "EDU-APP-2026-00016" (Education's naming series)
-REFERENCE = re.compile(r"\b[A-Z][A-Z0-9]*-APP-\d{4}-\d{3,}\b", re.IGNORECASE)
+#: An application number in free text, e.g. "EDU-APP-2026-00016" (Education's naming series); banks often drop
+#: the hyphens. The university's own format: Institution Settings, application_number_pattern.
+REFERENCE = re.compile(r"\b[A-Z][A-Z0-9]*-?APP-?\d{4}-?\d{3,}\b", re.IGNORECASE)
 
 
 def is_international(doc) -> bool:
@@ -97,13 +98,9 @@ def settled(doc) -> bool:
 
 
 def references_in(*texts) -> list[str]:
-	found = []
-	for text in texts:
-		for match in REFERENCE.findall(text or ""):
-			reference = match.upper()
-			if reference not in found:
-				found.append(reference)
-	return found
+	from educore.finance.student_payments import numbers_in, pattern
+
+	return numbers_in("Student Applicant", pattern("application_number_pattern", REFERENCE), *texts)
 
 
 def match_bank_transactions() -> int:
@@ -120,7 +117,11 @@ def match_bank_transactions() -> int:
 				booked = record_payment(reference, deposit.name) or booked
 		return booked
 
-	matched = book_each(unallocated_deposits(mentioning="-APP-", bank_accounts=[settings.fee_bank_account]), book)
+	from educore.finance.student_payments import pattern
+
+	own = pattern("application_number_pattern", REFERENCE) is not REFERENCE
+	accounts = [settings.fee_bank_account]
+	matched = book_each(unallocated_deposits(limit=2000, bank_accounts=accounts) if own else unallocated_deposits(mentioning="APP", bank_accounts=accounts), book)
 	# no commit here: a scheduled job and a web request each commit when they finish (and a test rolls back)
 	return matched
 

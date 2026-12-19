@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 15:30:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -175,6 +175,18 @@
    "fieldname": "fees_office_section",
    "fieldtype": "Section Break",
    "label": "Fees office"
+  },
+  {
+   "fieldname": "student_number_pattern",
+   "fieldtype": "Data",
+   "label": "Student number format on bank statements",
+   "description": "A regular expression for the university's own student numbers, e.g. \\d{9}. Blank: Education's (EDU-STU-2026-00003), found with or without hyphens."
+  },
+  {
+   "fieldname": "application_number_pattern",
+   "fieldtype": "Data",
+   "label": "Application number format on bank statements",
+   "description": "A regular expression for application numbers. Blank: Education's (EDU-APP-2026-00016), found with or without hyphens."
   },
   {
    "fieldname": "counter_card",
@@ -427,6 +439,8 @@
   "claim_max_teaching_hours",
   "claim_teaching_own_classes",
   "fees_office_section",
+  "student_number_pattern",
+  "application_number_pattern",
   "counter_card",
   "counter_cheque",
   "cash_up_note_over",

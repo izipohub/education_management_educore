@@ -113,10 +113,39 @@ class TestOnlinePayments(IntegrationTestCase):
 	def test_a_different_amount_is_not_booked_and_finance_is_told(self):
 		started = self._start()
 		self.replies.append(reply(Result="000", TransactionAmount="12.00", TransactionCurrency="NAD"))
-		self.assertEqual(self._result(started["name"])["status"], dpo.STARTED)
+		self.assertEqual(self._result(started["name"])["status"], dpo.ATTENTION)
 		doc = frappe.get_doc(dpo.DOCTYPE, started["name"])
 		self.assertFalse(doc.voucher)
 		self.assertIn("not booked", doc.note)
+		# no longer asked every ten minutes; Finance books it once DPO's portal shows what came in
+		calls = len(self.requests)
+		dpo.check_open()
+		self.assertEqual(len(self.requests), calls)
+		self.assertRaises(frappe.ValidationError, dpo.resolve, started["name"], True, " ")
+		frappe.set_user("bursar@educore.localhost")
+		self.assertEqual(dpo.resolve(started["name"], True, "DPO portal shows N$ 1,200 settled"), dpo.PAID)
+		frappe.set_user("Administrator")
+		doc.reload()
+		self.assertTrue(doc.voucher)
+		self.assertIn("DPO portal shows", doc.note)
+
+	def test_an_unknown_answer_needs_attention_and_finance_can_close_it(self):
+		started = self._start()
+		self.replies.append(reply(Result="002", ResultExplanation="Over-paid"))
+		self.assertEqual(self._result(started["name"])["status"], dpo.ATTENTION)
+		frappe.set_user("bursar@educore.localhost")
+		self.assertEqual(dpo.resolve(started["name"], False, "Refunded by DPO"), dpo.CLOSED)
+		self.assertRaises(frappe.ValidationError, dpo.resolve, started["name"], True, "again")
+
+	def test_an_expired_payment_still_pending_is_asked_again_and_booked(self):
+		started = self._start()
+		frappe.db.set_value(dpo.DOCTYPE, started["name"], {"status": dpo.EXPIRED, "result_code": "003"})
+		self.replies.append(reply(Result="000", TransactionAmount="1200.00", TransactionCurrency="NAD", ResultExplanation="Paid"))
+		dpo.recheck_expired()
+		self.assertEqual(frappe.db.get_value(dpo.DOCTYPE, started["name"], "status"), dpo.PAID)
+
+	def test_the_currency_must_match_the_bank_account(self):
+		self.assertRaises(frappe.ValidationError, integrations.save_payments, {"currency": "USD"})
 
 	def test_declined_and_cancelled_book_nothing(self):
 		for code, status in (("901", dpo.NOT_PAID), ("904", dpo.CANCELLED)):
