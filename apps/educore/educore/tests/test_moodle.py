@@ -252,6 +252,7 @@ class TestSingleSignOnAccounts(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("sso_accounts")
+		moodle.forget_user_ids()
 
 	def tearDown(self):
 		frappe.db.rollback(save_point="sso_accounts")

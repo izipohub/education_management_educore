@@ -175,6 +175,15 @@ def _student_users(client: MoodleClient, students: list[str]) -> dict[str, int]:
 	return out
 
 
+def _check_kept_ids():
+	"""Kept user ids were found under one sign-in choice; under another the accounts need checking again (with
+	single sign-on, an account made with a Moodle password is switched to sign in with EduCore when it is found)"""
+	s = settings()
+	if (s.get("kept_ids_sign_in") or "") != (s.sign_in or ""):
+		forget_user_ids()
+		frappe.db.set_single_value("Learning Platform Settings", "kept_ids_sign_in", s.sign_in or "")
+
+
 def forget_user_ids():
 	"""Another Moodle site: the user ids kept from the old one mean nothing there"""
 	for doctype in ("Student", "Instructor"):
@@ -245,6 +254,7 @@ def _ensure_course(client: MoodleClient, group) -> int:
 def sync_class(group_name: str, client: MoodleClient | None = None) -> dict:
 	"""One class in Moodle: its course, its users, their enrolments. Records the outcome on the class."""
 	client = client or MoodleClient.from_settings()
+	_check_kept_ids()
 	group = frappe.get_doc("Student Group", group_name)
 	s = settings()
 	try:

@@ -16,7 +16,8 @@
   "keep_leavers_active",
   "status_section",
   "last_sync_on",
-  "last_sync_result"
+  "last_sync_result",
+  "kept_ids_sign_in"
  ],
  "fields": [
   {
@@ -96,6 +97,13 @@
    "fieldtype": "Small Text",
    "label": "Result",
    "read_only": 1
+  },
+  {
+   "fieldname": "kept_ids_sign_in",
+   "fieldtype": "Data",
+   "label": "Kept Moodle ids found under",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "issingle": 1,
