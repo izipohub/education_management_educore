@@ -625,6 +625,10 @@ def _fill(doc, period, employees: list[str] | None, note: str | None = None):
 	name = doc.name
 	# adjustments this draft held go back to waiting, and are taken again below where they still fit
 	frappe.db.sql("update `tabPayroll Adjustment` set status = %s, payroll_run = null where payroll_run = %s and status = %s", (PENDING, name, IN_PAYROLL))
+	# a leaver whose last day falls in this month is owed their leave (educore.staff.final_pay)
+	from educore.staff import final_pay
+
+	final_pay.ensure_payouts(staff_for(period) if employees is None else _employee_rows(employees), period)
 	pending = _pending(employees, name)
 	claimed = staff_claims.for_payroll(period, name)
 	if employees is None:
@@ -787,7 +791,7 @@ def leave_changed(doc, method=None):
 def add_adjustment(employee: str, amount, reason: str, kind: str = "Correction", basic_amount=0, for_period=None):
 	"""The Payroll Officer's own adjustment for the next payroll; the payroll approver sees it on the line"""
 	_require_prepare()
-	if kind not in ("Arrears", "Final pay", "Correction", "Other"):
+	if kind not in ("Arrears", "Final pay", "Correction", "Other"):  # leave paid on leaving: educore.staff.final_pay
 		frappe.throw(_("Choose arrears, final pay, a correction or other"))
 	if not flt(amount):
 		frappe.throw(_("Enter the amount: negative to deduct"))
@@ -839,6 +843,11 @@ def submit(name: str):
 		frappe.throw(_("This payroll is already {0}").format(_(doc.status).lower()))
 	if not doc.lines:
 		frappe.throw(_("Nobody is paid in this payroll"))
+	from educore.staff import final_pay
+
+	waiting = final_pay.unconfirmed(doc.name)
+	if waiting:
+		frappe.throw(_("HR has not yet confirmed the leave days owed to {0}").format(", ".join(waiting)))
 	if not confirmed():
 		frappe.throw(_("Finance has not yet confirmed the tax tables (PAYE, Social Security, pension): payroll cannot go for approval until it has"))
 	doc.status, doc.submitted_on = SUBMITTED, now_datetime()

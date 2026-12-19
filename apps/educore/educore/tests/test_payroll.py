@@ -8,7 +8,7 @@ from frappe.utils import flt
 
 from educore.api.v1 import my_hr
 from educore.api.v1 import payroll as api
-from educore.staff import leave, payroll
+from educore.staff import final_pay, leave, payroll
 
 D = "@educore.localhost"
 PAYROLL = "payroll-officer" + D
@@ -387,3 +387,68 @@ class TestSalaryChanges(IntegrationTestCase):
 		frappe.db.set_single_value("Institution Settings", "payroll_change_flag_percent", 0)
 		frappe.set_user(PAYROLL)
 		self.assertFalse(any(c["kind"] == "net" for c in api.run(run["name"])["changes"]))
+
+
+class TestFinalPay(IntegrationTestCase):
+	"""A leaver's annual leave paid with their last payroll (educore.staff.final_pay)"""
+
+	def setUp(self):
+		if not frappe.db.exists("Payroll Run", "PAY-2026-11"):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("final_pay_test")
+		self.addCleanup(frappe.clear_document_cache, payroll.SETTINGS, payroll.SETTINGS)
+		if frappe.db.exists("Payroll Run", payroll.run_name(DECEMBER)):
+			frappe.delete_doc("Payroll Run", payroll.run_name(DECEMBER), force=True)
+		self.lecturer = frappe.db.get_value("Employee", {"user_id": LECTURER})
+		frappe.db.set_value("Employee", self.lecturer, {"status": "Left", "relieving_date": "2026-12-15"})
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="final_pay_test")
+
+	def test_a_leaver_is_paid_their_leave_once_hr_confirms_the_days(self):
+		days = final_pay.leave_owed(self.lecturer, "2026-12-15")
+		rate = final_pay.day_rate(self.lecturer, "2026-12-15")
+		if days <= 0 or rate <= 0:
+			self.skipTest("the demo lecturer has no leave left")
+		frappe.set_user(PAYROLL)
+		run = payroll.prepare(DECEMBER)
+		name = final_pay.existing(self.lecturer)
+		adjustment = frappe.get_doc("Payroll Adjustment", name)
+		self.assertEqual((adjustment.kind, adjustment.status, adjustment.payroll_run), (final_pay.KIND, payroll.IN_PAYROLL, run.name))
+		self.assertEqual(flt(adjustment.amount), flt(days * rate, 2))
+		line = next(l for l in run.lines if l.employee == self.lecturer)
+		self.assertGreaterEqual(flt(line.adjustments), flt(adjustment.amount))
+
+		# the payroll waits for HR, and the Payroll Officer is not HR
+		self.assertRaisesRegex(frappe.ValidationError, "leave days", payroll.submit, run.name)
+		self.assertRaises(frappe.PermissionError, final_pay.confirm, name, 1)
+		frappe.set_user(HR_MANAGER)
+		final_pay.confirm(name, 2)
+		self.assertEqual(flt(frappe.db.get_value("Payroll Adjustment", name, "amount")), flt(2 * rate, 2))
+		self.assertEqual(final_pay.unconfirmed(run.name), [])
+		line = next(l for l in frappe.get_doc("Payroll Run", run.name).lines if l.employee == self.lecturer)
+		self.assertIn("2 days", line.adjustments_note)
+
+		# worked out again: still one payout
+		frappe.set_user(PAYROLL)
+		payroll.prepare(DECEMBER)
+		self.assertEqual(frappe.db.count("Payroll Adjustment", {"employee": self.lecturer, "kind": final_pay.KIND, "status": ("!=", payroll.CANCELLED)}), 1)
+
+	def test_the_day_rate_cap_and_payout_are_the_universitys_rules(self):
+		basic = flt(payroll.salary_of(self.lecturer, "2026-12-15").basic)
+		frappe.db.set_single_value("Institution Settings", final_pay.DAY_RATE, "30 days a month")
+		self.assertEqual(final_pay.day_rate(self.lecturer, "2026-12-15"), flt(basic / 30, 2))
+		frappe.db.set_single_value("Institution Settings", final_pay.CAP, 1)
+		self.assertLessEqual(final_pay.leave_owed(self.lecturer, "2026-12-15"), 1)
+		frappe.db.set_single_value("Institution Settings", final_pay.PRO_RATA, 0)
+		frappe.db.set_single_value("Institution Settings", final_pay.CAP, 0)
+		whole = final_pay.leave_owed(self.lecturer, "2026-12-15")
+		frappe.db.set_single_value("Institution Settings", final_pay.PRO_RATA, 1)
+		self.assertLessEqual(final_pay.leave_owed(self.lecturer, "2026-12-15"), whole)
+
+		frappe.db.set_single_value("Institution Settings", final_pay.PAY, 0)
+		frappe.set_user(PAYROLL)
+		payroll.prepare(DECEMBER)
+		self.assertIsNone(final_pay.existing(self.lecturer))
