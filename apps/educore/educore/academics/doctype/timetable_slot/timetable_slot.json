@@ -53,11 +53,11 @@
   },
   {
    "fieldname": "semester",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "label": "Semester",
-   "options": "Semester 1\nSemester 2",
    "reqd": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "A term of the academic year on the calendar"
   },
   {
    "fieldname": "column_when",
@@ -67,7 +67,7 @@
    "fieldname": "day",
    "fieldtype": "Select",
    "label": "Day",
-   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday",
+   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
    "reqd": 1,
    "in_list_view": 1
   },
@@ -98,6 +98,12 @@
    "label": "Kind",
    "options": "Lecture\nPractical\nTutorial",
    "default": "Lecture"
+  },
+  {
+   "fieldname": "weeks",
+   "fieldtype": "Data",
+   "label": "Weeks",
+   "description": "Teaching weeks of the semester it meets: e.g. 1-7, 2, 4, 6 or odd or even. Blank: every week"
   }
  ],
  "field_order": [
@@ -111,7 +117,8 @@
   "start_time",
   "end_time",
   "room",
-  "kind"
+  "kind",
+  "weeks"
  ],
  "permissions": [
   {

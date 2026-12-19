@@ -82,6 +82,35 @@ class TestTimetable(IntegrationTestCase):
 		for values in bad:
 			self.assertRaises(frappe.ValidationError, _slot(student_group=s.student_group, semester=s.semester, day="Saturday", **values).insert)
 
+	def test_odd_and_even_weeks_do_not_clash_and_the_university_sets_days_and_room_kinds(self):
+		from educore.institution import rules
+
+		s = self.slot
+		group = next(g for g in self._other_groups() if not (timetable.students(g) & timetable.students(s.student_group)))
+		frappe.db.set_value("Timetable Slot", s.name, "weeks", "odd")
+		# the same room at the same time, in the even weeks
+		self._same_time(group, s.room).update({"weeks": "even"}).insert()
+		self.assertRaises(frappe.ValidationError, self._same_time(group, s.room).update({"weeks": "1-3"}).insert)  # week 1 and 3 are odd
+		self.assertRaises(frappe.ValidationError, self._same_time(group, self._free_room()).update({"weeks": "1, x"}).insert)
+		self.assertEqual(timetable.weeks_of("1-3, 7"), {1, 2, 3, 7})
+		# Sunday only where the university holds classes then
+		sunday = _slot(student_group=group, semester=s.semester, day="Sunday", start_time="10:00", end_time="11:00", room=self._free_room())
+		self.assertRaises(frappe.ValidationError, sunday.insert)
+		frappe.db.set_single_value(rules.DOCTYPE, "teaching_days", "Sunday, Monday, Tuesday, Wednesday, Thursday")
+		self.assertEqual(timetable.teaching_days()[0], "Monday")  # week order
+		sunday.insert()
+		# a semester not on the calendar is refused
+		self.assertRaises(frappe.ValidationError, _slot(student_group=group, semester="Trimester 9", day="Monday", start_time="10:00", end_time="11:00", room=self._free_room()).insert)
+		# a practical in a lecture room: refused where the university says so
+		lecture_room = frappe.db.get_value("Room", {"campus": "Windhoek Campus", "educore_room_type": "Lecture room", "name": ("!=", s.room)})
+		if lecture_room:
+			frappe.db.set_single_value(rules.DOCTYPE, "room_type_check", "Refuse")
+			practical = _slot(student_group=group, semester=s.semester, day="Monday", start_time="07:00", end_time="08:00", room=lecture_room)
+			practical.kind = "Practical"
+			with self.assertRaises(frappe.ValidationError) as caught:
+				practical.insert()
+			self.assertIn("needs a", str(caught.exception))
+
 	def test_the_officer_places_a_class_on_their_campus_and_is_warned_of_a_small_room(self):
 		s = self.slot
 		group = frappe.get_doc("Student Group", s.student_group)
@@ -117,7 +146,7 @@ class TestTimetable(IntegrationTestCase):
 	def test_between_semesters_the_one_just_ended_or_the_next_once_set(self):
 		from unittest.mock import patch
 
-		terms = frappe.get_all("Academic Term", filters={"term_name": ("in", timetable.SEMESTERS)}, fields=["academic_year", "term_name", "term_start_date", "term_end_date"], order_by="term_start_date asc")
+		terms = frappe.get_all("Academic Term", fields=["academic_year", "term_name", "term_start_date", "term_end_date"], order_by="term_start_date asc")
 		gaps = [(a, b) for a, b in zip(terms, terms[1:]) if frappe.utils.add_days(a.term_end_date, 1) < b.term_start_date]
 		if not gaps:
 			self.skipTest("no holiday between two semesters")

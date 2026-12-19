@@ -88,7 +88,7 @@ def page(campus: str | None = None, academic_year: str | None = None, semester: 
 	years = _years()
 	current_year, current_semester = timetable.current_semester()
 	academic_year = academic_year or (current_year if current_year in years else (years[0] if years else None))
-	semester = semester if semester in timetable.SEMESTERS else current_semester
+	semester = semester if semester in timetable.semesters_of(academic_year) else current_semester
 	placed = timetable.slots({"campus": campus, "academic_year": academic_year, "semester": semester}) if campus and academic_year else []
 	return {
 		"campus": campus,
@@ -96,8 +96,9 @@ def page(campus: str | None = None, academic_year: str | None = None, semester: 
 		"academic_year": academic_year,
 		"academic_years": years,
 		"semester": semester,
-		"semesters": timetable.SEMESTERS,
-		"days": timetable.DAYS,
+		"semesters": timetable.semesters_of(academic_year),
+		"days": timetable.teaching_days(),
+		"hours": timetable.hours(),
 		"kinds": timetable.KINDS,
 		"room_types": timetable.ROOM_TYPES,
 		"slots": placed,
@@ -116,7 +117,7 @@ def save_slot(slot: dict | str) -> dict:
 	campus = frappe.db.get_value("Student Group", data.get("student_group"), "campus")
 	_in_scope(campus)
 	doc = frappe.get_doc("Timetable Slot", data["name"]) if data.get("name") else frappe.new_doc("Timetable Slot")
-	for field in ("student_group", "semester", "day", "start_time", "end_time", "room", "kind"):
+	for field in ("student_group", "semester", "day", "start_time", "end_time", "room", "kind", "weeks"):
 		if field in data:
 			doc.set(field, data[field])
 	doc.save(ignore_permissions=True)

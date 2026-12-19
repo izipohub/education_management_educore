@@ -352,6 +352,36 @@
    "fieldtype": "Currency",
    "label": "Fines the library system reports place a hold from (0: any fine)",
    "default": "0"
+  },
+  {
+   "fieldname": "timetable_section",
+   "fieldtype": "Section Break",
+   "label": "Timetable"
+  },
+  {
+   "fieldname": "teaching_days",
+   "fieldtype": "Data",
+   "label": "Days classes are held (comma-separated)",
+   "default": "Monday, Tuesday, Wednesday, Thursday, Friday, Saturday"
+  },
+  {
+   "fieldname": "classes_from",
+   "fieldtype": "Data",
+   "label": "Classes start no earlier than (24-hour)",
+   "default": "07:00"
+  },
+  {
+   "fieldname": "classes_until",
+   "fieldtype": "Data",
+   "label": "Classes end no later than (24-hour)",
+   "default": "21:00"
+  },
+  {
+   "fieldname": "room_type_check",
+   "fieldtype": "Select",
+   "label": "A class in a room of the wrong kind (a practical in a lecture room)",
+   "options": "Warn\nRefuse\nNot checked",
+   "default": "Warn"
   }
  ],
  "track_changes": 1,
@@ -450,6 +480,11 @@
   "library_section",
   "library_holds_on",
   "library_hold_blocks_cancellation",
-  "library_fine_hold_from"
+  "library_fine_hold_from",
+  "timetable_section",
+  "teaching_days",
+  "classes_from",
+  "classes_until",
+  "room_type_check"
  ]
 }

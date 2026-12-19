@@ -188,6 +188,14 @@ CUSTOM_FIELDS = {
 			"description": "e.g. CMP1511.",
 		},
 		{
+			"fieldname": "educore_practical_room",
+			"label": "Practicals In",
+			"fieldtype": "Select",
+			"options": "\nLaboratory\nComputer laboratory\nLecture room\nHall",
+			"insert_after": "educore_course_code",
+			"description": "The kind of room the course's practicals need (the timetable checks it). Blank: a laboratory or computer laboratory.",
+		},
+		{
 			"fieldname": "educore_credits",
 			"label": "Credits",
 			"fieldtype": "Int",

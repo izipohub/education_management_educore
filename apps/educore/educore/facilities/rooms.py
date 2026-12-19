@@ -14,6 +14,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, get_datetime, getdate, now_datetime
 
+from educore.academics.timetable import meets_on
+
 FACILITIES = {
 	"educore_projector": "Projector",
 	"educore_computers": "Computers",
@@ -107,8 +109,10 @@ def clashes(room: str, start, end, exclude: str | None = None, statuses=BUSY) ->
 					"room": room, "academic_year": term.academic_year, "semester": term.term_name, "day": DAYS[day.weekday()],
 					"start_time": ("<", to_t), "end_time": (">", from_t),
 				},
-				fields=["student_group", "start_time", "end_time"],
+				fields=["student_group", "start_time", "end_time", "weeks", "academic_year", "semester"],
 			):
+				if not meets_on(s, day):
+					continue
 				found.append(_("{0} {1} to {2}: class {3}").format(frappe.format(day, "Date"), _t(s.start_time), _t(s.end_time), s.student_group))
 		for p in frappe.db.sql(
 			"""select p.student_group, p.start_time, p.end_time from `tabExamination Paper` p
@@ -172,8 +176,10 @@ def close_affecting(room: str, from_date, to_date, reason: str) -> list[str]:
 		for s in frappe.get_all(
 			"Timetable Slot",
 			filters={"room": room, "academic_year": term.academic_year, "semester": term.term_name, "day": DAYS[day.weekday()]},
-			fields=["student_group", "start_time", "end_time"],
+			fields=["student_group", "start_time", "end_time", "weeks", "academic_year", "semester"],
 		):
+			if not meets_on(s, day):
+				continue
 			line = _("Class to move: {0}, {1} {2} to {3}").format(s.student_group, _(DAYS[day.weekday()]), _t(s.start_time), _t(s.end_time))
 			if line not in out:
 				out.append(line)
@@ -199,7 +205,7 @@ def check_slot(doc, method=None):
 	start = max(getdate(term.term_start_date), getdate(now_datetime()))
 	weekday = DAYS.index(doc.day)
 	# a closure of the room: refused when it covers every week left, a warning when only some
-	weeks = [d for d in _days(start, term.term_end_date) if d.weekday() == weekday]
+	weeks = [d for d in _days(start, term.term_end_date) if d.weekday() == weekday and meets_on(doc, d)]
 	closed = [d for d in weeks if closures(doc.room, d, d)]
 	if weeks and len(closed) == len(weeks):
 		frappe.throw(_("{0} is closed for the rest of the semester").format(frappe.db.get_value("Room", doc.room, "room_name")))
@@ -216,7 +222,7 @@ def check_slot(doc, method=None):
 		fields=["title", "starts_on", "ends_on", "booker_name", "organisation"],
 	):
 		for day in _days(max(getdate(b.starts_on), start), min(getdate(b.ends_on), getdate(term.term_end_date))):
-			if day.weekday() != weekday or _no_classes(day, doc.room):
+			if day.weekday() != weekday or _no_classes(day, doc.room) or not meets_on(doc, day):
 				continue
 			from_t, to_t = _window(day, b.starts_on, b.ends_on)
 			if f"{_t(doc.start_time)}:00" < to_t and f"{_t(doc.end_time)}:00" > from_t:
