@@ -16,7 +16,7 @@ from frappe.utils import flt, now_datetime
 
 from educore import notifications
 from educore.access import approvals
-from educore.academics import gradebook, notify, results
+from educore.academics import exam_permits, gradebook, notify, results
 from educore.api.v1.external_examiners import supp_verdict_of, verdict_of
 from educore.api.v1.teaching import _instructors
 from educore.api.v1.teaching_allocation import _courses
@@ -38,6 +38,8 @@ RULE_FIELDS = (
 	"ca_weight", "exam_admission_ca", "exam_subminimum", "rounding", "min_attendance", "attendance_bars_exam", "pass_mark", "supplementary_from",
 	"supplementary_cap", "supplementary_after_special", "remark_days", "ca_close_days", "supp_moderation", "recognition_cap", "probation_share", "grading_scale", "students_see_scores",
 	"award_measure", "award_years", "award_counts_fails",
+	# sitting: fee clearance and permits (educore.academics.exam_permits)
+	"sitting_clearance", "exam_permits", "permit_days_before",
 )
 #: rules that are a share of 100
 PERCENT_FIELDS = ("ca_weight", "exam_admission_ca", "exam_subminimum", "min_attendance", "pass_mark", "supplementary_from", "supplementary_cap", "probation_share", "recognition_cap")
@@ -58,6 +60,9 @@ def _rules(doc=None) -> dict:
 	rules = results.rules_for(doc)
 	return {
 		**{f: results.rule(rules, f) if f in results.DEFAULTS else s.get(f) for f in RULE_FIELDS},
+		# not yet saved by this university: the defaults (educore.academics.exam_permits)
+		"sitting_clearance": exam_permits.rule(),
+		"permit_days_before": exam_permits.days_before(),
 		"own_scheme": bool(doc and doc.get("own_scheme")),
 		"bands": [{"grade": g, "from": t} for g, t in results.grade_bands()],
 		"award_bands": [{"class_name": b.class_name, "lowest": flt(b.lowest)} for b in sorted(s.get("award_bands") or [], key=lambda b: -flt(b.lowest))],
