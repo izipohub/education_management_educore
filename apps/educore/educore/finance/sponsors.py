@@ -264,13 +264,17 @@ def sponsor_numbers_in(*texts) -> list[str]:
 
 
 def record_payment(sponsor: str, bank_transaction: str) -> str | None:
+	from educore.finance import remittance
 	from educore.finance.student_fees import _as_system
 	from educore.finance.student_payments import book_receipt
 
 	sponsor_doc = frappe.get_doc("Sponsor", sponsor)
 	with _as_system():
 		customer = ensure_customer(sponsor_doc)
-		return book_receipt(customer, bank_transaction, _("Sponsor payment, {0}").format(sponsor_doc.sponsor_name))
+		# a sponsor that pays by remittance: the money waits as an advance for Finance to set against its students
+		return book_receipt(
+			customer, bank_transaction, _("Sponsor payment, {0}").format(sponsor_doc.sponsor_name), allocate=not remittance.by_remittance(sponsor)
+		)
 
 
 def match_bank_transactions() -> int:

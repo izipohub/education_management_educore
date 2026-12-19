@@ -21,12 +21,16 @@ import {
   giveSponsorLogin,
   takeSponsorLogin,
   type CoverType,
+  type PaymentAllocation,
+  type RemittanceOptions,
   type Sponsor,
   type SponsorDetails,
   type SponsoredStudent,
   addSponsoredStudent,
   findSponsorStudents,
+  getRemittanceOptions,
   getSponsor,
+  recordRemittance,
   saveSponsor,
   withdrawSponsorship,
 } from "./sponsors";
@@ -46,7 +50,7 @@ const editing = ref(false);
 const year = ref<string | undefined>((route.query.year as string) || undefined);
 const isNew = computed(() => props.name === "new");
 
-const blank = (): SponsorDetails => ({ sponsor_name: "", sponsor_type: "Government fund", contact_person: null, email: null, phone: null, address: null, payment_days: 60, disabled: 0 });
+const blank = (): SponsorDetails => ({ sponsor_name: "", sponsor_type: "Government fund", contact_person: null, email: null, phone: null, address: null, payment_days: 60, payment_allocation: "", disabled: 0 });
 const form = ref<SponsorDetails>(blank());
 
 async function load() {
@@ -117,7 +121,7 @@ async function act(run: () => Promise<Sponsor>, done: string) {
 // the sponsor's details
 function edit() {
   const s = sponsor.value!;
-  form.value = { sponsor_name: s.sponsor_name, sponsor_type: s.sponsor_type, contact_person: s.contact_person, email: s.email, phone: s.phone, address: s.address, payment_days: s.payment_days, disabled: s.disabled };
+  form.value = { sponsor_name: s.sponsor_name, sponsor_type: s.sponsor_type, contact_person: s.contact_person, email: s.email, phone: s.phone, address: s.address, payment_days: s.payment_days, payment_allocation: s.payment_allocation ?? "", disabled: s.disabled };
   editing.value = true;
 }
 async function save() {
@@ -139,6 +143,88 @@ async function save() {
 function cancel() {
   if (isNew.value) void router.push(back.value.to);
   else editing.value = false;
+}
+
+// how its payments are set against its students
+const ALLOCATIONS = computed<{ label: string; value: "" | PaymentAllocation }[]>(() => {
+  const fallback = sponsor.value ? (sponsor.value.remittance_default ? "by remittance" : "oldest invoices first") : null;
+  return [
+    { label: fallback ? `The university's setting (${fallback})` : "The university's setting", value: "" },
+    { label: "Oldest invoices first", value: "Oldest invoices first" },
+    { label: "By remittance: Finance names the students", value: "By remittance" },
+  ];
+});
+
+// a remittance: the students a payment is for
+type RemittanceLine = RemittanceOptions["invoices"][number] & { ticked: boolean; amount: number | null };
+const remitting = ref(false);
+const remitOptions = ref<RemittanceOptions | null>(null);
+const remitPayment = ref<string | null>(null);
+const remitLines = ref<RemittanceLine[]>([]);
+const remitReference = ref("");
+const remitNote = ref("");
+const remitCsv = ref("");
+const remitError = ref("");
+async function openRemittance(payment?: string) {
+  if (!sponsor.value) return;
+  remitError.value = "";
+  remitReference.value = "";
+  remitNote.value = "";
+  remitCsv.value = "";
+  try {
+    const options = await getRemittanceOptions(sponsor.value.name);
+    remitOptions.value = options;
+    remitPayment.value = payment ?? options.payments[0]?.name ?? null;
+    remitLines.value = options.invoices.map((i) => ({ ...i, ticked: false, amount: null }));
+    remitting.value = true;
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Could not open", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  }
+}
+const remitAvailable = computed(() => remitOptions.value?.payments.find((p) => p.name === remitPayment.value)?.unallocated_amount ?? 0);
+const remitTotal = computed(() => Math.round(remitLines.value.reduce((sum, l) => sum + (l.ticked ? (l.amount ?? 0) : 0), 0) * 100) / 100);
+const remitOver = computed(() => remitTotal.value - remitAvailable.value > 0.005);
+const canRemit = computed(() => !!remitPayment.value && remitTotal.value > 0 && !remitOver.value && remitLines.value.every((l) => !l.ticked || ((l.amount ?? 0) > 0 && (l.amount ?? 0) - l.owing <= 0.005)));
+function tick(line: RemittanceLine) {
+  if (line.ticked && !line.amount) line.amount = line.owing;
+}
+/** a pasted list from the sponsor: a student number and an amount on each line (comma, semicolon or tab) */
+function readList() {
+  remitError.value = "";
+  const missing: string[] = [];
+  for (const l of remitLines.value) {
+    l.ticked = false;
+    l.amount = null;
+  }
+  for (const raw of remitCsv.value.split(/\r?\n/)) {
+    const cells = raw.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
+    if (!cells[0]) continue;
+    const number = cells[0].toUpperCase();
+    let amount = Number((cells[1] ?? "").replace(/[^0-9.]/g, ""));
+    const lines = remitLines.value.filter((l) => (l.student ?? "").toUpperCase() === number);
+    if (!lines.length) {
+      if (!/^(student|number)/i.test(cells[0])) missing.push(cells[0]);
+      continue;
+    }
+    // oldest invoice first; no amount: what is owing
+    for (const l of lines) {
+      const part = cells[1] ? Math.min(amount, l.owing - (l.amount ?? 0)) : l.owing;
+      if (part <= 0) continue;
+      l.ticked = true;
+      l.amount = Math.round(((l.amount ?? 0) + part) * 100) / 100;
+      amount -= part;
+    }
+  }
+  if (missing.length) remitError.value = `Nothing owing by this sponsor for ${missing.join(", ")}`;
+}
+async function saveRemittance() {
+  if (!sponsor.value || !remitPayment.value || !canRemit.value) return;
+  const rows = remitLines.value.filter((l) => l.ticked && (l.amount ?? 0) > 0).map((l) => ({ invoice: l.invoice, amount: l.amount! }));
+  const ok = await act(
+    () => recordRemittance({ name: sponsor.value!.name, payment_entry: remitPayment.value!, rows, reference: remitReference.value || undefined, note: remitNote.value || undefined }),
+    `${formatMoney(remitTotal.value)} set against ${rows.length} ${rows.length === 1 ? "student" : "students"}`,
+  );
+  if (ok) remitting.value = false;
 }
 
 // a student the sponsor pays for
@@ -219,6 +305,9 @@ async function withdraw() {
         <EcField label="Pays within (days)" for="sponsor-days" hint="Due date of its invoices">
           <InputNumber v-model="form.payment_days" input-id="sponsor-days" :min="0" fluid />
         </EcField>
+        <EcField label="Its payments are set against" for="sponsor-allocation" hint="By remittance: a payment waits until Finance names the students it is for">
+          <Select v-model="form.payment_allocation" input-id="sponsor-allocation" :options="ALLOCATIONS" option-label="label" option-value="value" fluid />
+        </EcField>
         <EcField label="Postal address" for="sponsor-address" class="wide">
           <Textarea id="sponsor-address" v-model="form.address" rows="3" auto-resize fluid />
         </EcField>
@@ -277,10 +366,10 @@ async function withdraw() {
         </table>
       </EcPanel>
 
-      <EcPanel title="Payments" :flush="sponsor.payments.length > 0">
+      <EcPanel title="Payments" :note="sponsor.by_remittance ? 'Each waits until Finance names the students it is for' : undefined" :flush="sponsor.payments.length > 0">
         <table v-if="sponsor.payments.length" class="ec-table">
           <thead>
-            <tr><th>Date</th><th>Bank reference</th><th class="num">Amount</th><th class="num">In advance</th></tr>
+            <tr><th>Date</th><th>Bank reference</th><th class="num">Amount</th><th class="num">Not yet set</th><th v-if="sponsor.can_allocate"></th></tr>
           </thead>
           <tbody>
             <tr v-for="p in sponsor.payments" :key="p.name">
@@ -288,10 +377,30 @@ async function withdraw() {
               <td>{{ p.reference_no }}</td>
               <td class="num ec-nowrap">{{ formatMoney(p.paid_amount) }}</td>
               <td class="num ec-nowrap">{{ p.unallocated_amount ? formatMoney(p.unallocated_amount) : "" }}</td>
+              <td v-if="sponsor.can_allocate" class="num">
+                <EcButton v-if="p.unallocated_amount > 0" label="Set against students" variant="ghost" size="sm" @click="openRemittance(p.name)" />
+              </td>
             </tr>
           </tbody>
         </table>
         <p v-else class="none ec-muted">No payments yet</p>
+      </EcPanel>
+
+      <EcPanel v-if="sponsor.remittances.length" title="Remittances" note="The students each payment was for" flush>
+        <table class="ec-table">
+          <thead>
+            <tr><th>Recorded</th><th>Sponsor's reference</th><th class="num">Students</th><th class="num">Amount</th><th>By</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in sponsor.remittances" :key="r.name">
+              <td class="ec-nowrap">{{ r.recorded_on ? formatDate(r.recorded_on) : "" }}</td>
+              <td>{{ r.reference }}</td>
+              <td class="num">{{ r.students }}</td>
+              <td class="num ec-nowrap">{{ formatMoney(r.total) }}</td>
+              <td>{{ r.recorded_by_name }}</td>
+            </tr>
+          </tbody>
+        </table>
       </EcPanel>
     </template>
 
@@ -302,6 +411,7 @@ async function withdraw() {
           <div v-if="sponsor.totals.owing_year !== sponsor.totals.owing"><dt>Owing for {{ sponsor.academic_year }}</dt><dd>{{ formatMoney(sponsor.totals.owing_year) }}</dd></div>
           <div><dt>Pays by EFT with the reference</dt><dd class="reference">{{ sponsor.name }}</dd></div>
           <div><dt>Pays within</dt><dd>{{ sponsor.payment_days }} days</dd></div>
+          <div><dt>Its payments are set against</dt><dd>{{ sponsor.by_remittance ? "The students it names (remittance)" : "Its oldest invoices first" }}</dd></div>
         </dl>
       </EcPanel>
 
@@ -350,6 +460,56 @@ async function withdraw() {
     </template>
   </EcModal>
 
+  <EcModal :open="remitting" title="Set a payment against students" :description="sponsor?.sponsor_name" size="lg" @update:open="(v: boolean) => (remitting = v)">
+    <div v-if="remitOptions" class="modal-form">
+      <EcField label="Payment" for="remit-payment">
+        <Select
+          v-model="remitPayment"
+          input-id="remit-payment"
+          :options="remitOptions.payments.map((p) => ({ value: p.name, label: `${formatDate(p.posting_date)} · ${p.reference_no ?? p.name} · ${formatMoney(p.unallocated_amount)} not yet set` }))"
+          option-label="label"
+          option-value="value"
+          fluid
+        />
+      </EcField>
+      <EcField label="Sponsor's remittance reference" for="remit-reference" hint="On its list of students">
+        <InputText id="remit-reference" v-model="remitReference" fluid />
+      </EcField>
+      <EcField label="Paste the sponsor's list" for="remit-csv" hint="One student per line: student number, amount. No amount: what the sponsor owes for them.">
+        <Textarea id="remit-csv" v-model="remitCsv" rows="3" auto-resize fluid />
+      </EcField>
+      <div class="remit-read">
+        <EcButton label="Read the list" variant="ghost" size="sm" :disabled="!remitCsv.trim()" @click="readList" />
+        <span v-if="remitError" class="remit-warn">{{ remitError }}</span>
+      </div>
+      <table v-if="remitLines.length" class="ec-table remit-table">
+        <thead>
+          <tr><th></th><th>Student</th><th>Year</th><th class="num">Owing</th><th class="num">Paid for</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="l in remitLines" :key="l.invoice">
+            <td><Checkbox v-model="l.ticked" binary :input-id="`remit-${l.invoice}`" @update:model-value="tick(l)" /></td>
+            <td><label :for="`remit-${l.invoice}`">{{ l.student_name ?? l.invoice }}</label> <span class="ec-muted">{{ l.student }}</span></td>
+            <td>{{ l.academic_year }}</td>
+            <td class="num ec-nowrap">{{ formatMoney(l.owing) }}</td>
+            <td class="num"><InputNumber v-model="l.amount" :disabled="!l.ticked" :min="0" :max="l.owing" :max-fraction-digits="2" size="small" /></td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="none ec-muted">The sponsor owes nothing</p>
+      <EcField label="Note" for="remit-note">
+        <InputText id="remit-note" v-model="remitNote" fluid />
+      </EcField>
+      <p class="none" :class="{ 'remit-warn': remitOver }">
+        {{ formatMoney(remitTotal) }} of {{ formatMoney(remitAvailable) }}{{ remitOver ? ": more than the payment has left" : `; ${formatMoney(Math.max(remitAvailable - remitTotal, 0))} stays as money paid ahead` }}
+      </p>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="remitting = false" />
+      <EcButton label="Set against students" variant="primary" :loading="busy" :disabled="!canRemit" @click="saveRemittance" />
+    </template>
+  </EcModal>
+
   <EcModal
     :open="withdrawing !== null"
     title="Withdraw sponsorship"
@@ -366,6 +526,18 @@ async function withdraw() {
 <style scoped>
 .none {
   margin: 0;
+}
+.remit-read {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.remit-warn {
+  color: var(--ec-danger, #b42318);
+}
+.remit-table :deep(.p-inputnumber input) {
+  width: 8rem;
+  text-align: right;
 }
 
 .left {
