@@ -8,7 +8,8 @@ counts the same money as both a debt and a deposit.
 
 allocate() sets every open advance and credit of one customer against their open invoices, oldest first, with
 ERPNext's own Payment Reconciliation. It runs when a student's year, a one-off charge or a sponsor's bill is
-invoiced, and once a day for any account where both are still open. Finance can turn it off (Institution Settings,
+invoiced, and once a day for any account where both are still open. A sponsor that pays by remittance is left alone:
+its money waits for Finance to set it against the students it names (educore.finance.remittance). Finance can turn it off (Institution Settings,
 fees office) where it reconciles in Desk by hand.
 """
 
@@ -26,7 +27,11 @@ def allocate(customer: str | None, company: str | None) -> int:
 	credit could not be set against it, and Finance can still reconcile it in Desk."""
 	if not customer or not company or not rules.on(SETTING):
 		return 0
+	from educore.finance import remittance
 	from educore.finance.student_fees import _as_system
+
+	if remittance.customer_waits(customer):
+		return 0  # a sponsor paying by remittance: Finance sets its money against the students it names
 
 	savepoint = "educore_allocate_advances"
 	frappe.db.savepoint(savepoint)

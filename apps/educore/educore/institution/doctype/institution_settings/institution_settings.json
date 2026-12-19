@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -221,6 +221,13 @@
    "description": "A deposit, an overpayment or a credit pays the next invoice, oldest first. Turn off only where Finance reconciles accounts by hand."
   },
   {
+   "fieldname": "sponsor_payments_by_remittance",
+   "fieldtype": "Check",
+   "label": "A sponsor's payment waits for its list of students (remittance)",
+   "default": "1",
+   "description": "A sponsor's payment stays as money paid ahead until Finance records which students it is for, on the sponsor's page. Off: it pays the sponsor's oldest invoices first. Each sponsor can choose otherwise."
+  },
+  {
    "fieldname": "academic_integrity_section",
    "fieldtype": "Section Break",
    "label": "Examination rooms and academic misconduct"
@@ -435,6 +442,7 @@
   "arrangement_max_months",
   "arrangement_clears",
   "allocate_credit_to_new_invoices",
+  "sponsor_payments_by_remittance",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",

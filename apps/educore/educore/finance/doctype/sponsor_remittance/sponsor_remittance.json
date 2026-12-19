@@ -1,0 +1,152 @@
+{
+ "creation": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Finance",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Sponsor Remittance",
+ "autoname": "SREM-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "sponsor_name",
+ "description": "A sponsor's payment set against the students its remittance advice lists (educore.finance.remittance)",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1
+  },
+  {
+   "role": "Student Fees Officer",
+   "read": 1
+  },
+  {
+   "role": "Financial Aid Officer",
+   "read": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1
+  },
+  {
+   "role": "Internal Auditor",
+   "read": 1
+  }
+ ],
+ "field_order": [
+  "sponsor",
+  "sponsor_name",
+  "payment_entry",
+  "payment_date",
+  "paid_amount",
+  "reference",
+  "column_break_recorded",
+  "total",
+  "recorded_by",
+  "recorded_on",
+  "note",
+  "students_section",
+  "students"
+ ],
+ "fields": [
+  {
+   "fieldname": "sponsor",
+   "fieldtype": "Link",
+   "label": "Sponsor",
+   "options": "Sponsor",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sponsor_name",
+   "fieldtype": "Data",
+   "label": "Sponsor name",
+   "fetch_from": "sponsor.sponsor_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "payment_entry",
+   "fieldtype": "Link",
+   "label": "Payment",
+   "options": "Payment Entry",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payment_date",
+   "fieldtype": "Date",
+   "label": "Paid on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Payment amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference",
+   "fieldtype": "Data",
+   "label": "Sponsor's remittance reference",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_recorded",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "label": "Set against students",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "recorded_by",
+   "fieldtype": "Link",
+   "label": "Recorded by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recorded_on",
+   "fieldtype": "Date",
+   "label": "Recorded on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note"
+  },
+  {
+   "fieldname": "students_section",
+   "fieldtype": "Section Break",
+   "label": "Students"
+  },
+  {
+   "fieldname": "students",
+   "fieldtype": "Table",
+   "label": "Students",
+   "options": "Sponsor Remittance Student",
+   "reqd": 1
+  }
+ ]
+}

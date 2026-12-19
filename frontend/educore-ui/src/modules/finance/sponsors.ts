@@ -24,7 +24,27 @@ export interface SponsorDetails {
   phone: string | null;
   address: string | null;
   payment_days: number;
+  /** blank: the university's setting (educore.finance.remittance) */
+  payment_allocation: "" | PaymentAllocation | null;
   disabled: 0 | 1;
+}
+
+export type PaymentAllocation = "Oldest invoices first" | "By remittance";
+
+export interface Remittance {
+  name: string;
+  payment_entry: string;
+  payment_date: string | null;
+  reference: string | null;
+  total: number;
+  students: number;
+  recorded_on: string | null;
+  recorded_by_name: string | null;
+}
+
+export interface RemittanceOptions {
+  payments: { name: string; posting_date: string; paid_amount: number; unallocated_amount: number; reference_no: string | null }[];
+  invoices: { invoice: string; posting_date: string; total: number; owing: number; student: string | null; student_name: string | null; academic_year: string | null }[];
 }
 
 export interface SponsoredStudent {
@@ -64,6 +84,11 @@ export interface Sponsor extends SponsorDetails {
   /** the university gives sponsors logins (Institution Settings) */
   logins_on: boolean;
   can_give_login: boolean;
+  /** its payments wait for Finance to set them against the students it names */
+  by_remittance: boolean;
+  remittance_default: boolean;
+  can_allocate: boolean;
+  remittances: Remittance[];
 }
 
 const API = "educore.api.v1.sponsors";
@@ -78,3 +103,6 @@ export const findSponsorStudents = (search: string) =>
   get<{ name: string; student_name: string; campus: string | null }[]>(`${API}.find_students`, { search });
 export const giveSponsorLogin = (name: string) => post<{ user: string; already: boolean }>(`${API}.give_login`, { name });
 export const takeSponsorLogin = (name: string) => post<{ user: null }>(`${API}.take_login`, { name });
+export const getRemittanceOptions = (name: string) => get<RemittanceOptions>(`${API}.remittance_options`, { name });
+export const recordRemittance = (args: { name: string; payment_entry: string; rows: { invoice?: string; student?: string; amount: number }[]; reference?: string; note?: string }) =>
+  post<Sponsor>(`${API}.record_remittance`, args);

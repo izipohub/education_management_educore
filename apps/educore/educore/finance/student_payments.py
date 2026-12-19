@@ -78,7 +78,7 @@ def _record_payment(student: str, bank_transaction: str) -> str | None:
 	return book_receipt(customer, bank_transaction, _("Student fees, {0}").format(student))
 
 
-def book_receipt(customer: str, bank_transaction: str, what: str) -> str | None:
+def book_receipt(customer: str, bank_transaction: str, what: str, allocate: bool = True) -> str | None:
 	"""A deposit on the bank statement as a Payment Entry from this customer (a student or a sponsor), set against
 	their oldest unpaid invoices first, the bank line reconciled against it. Runs as the caller's user: callers
 	switch to the system first (student_fees._as_system)."""
@@ -97,14 +97,16 @@ def book_receipt(customer: str, bank_transaction: str, what: str) -> str | None:
 		company,
 		txn.reference_number or txn.name,
 		_("{0}: from the bank statement ({1})").format(what, txn.name),
+		allocate=allocate,
 	)
 	_reconcile_vouchers(txn.name, [{"payment_doctype": "Payment Entry", "payment_name": entry.name, "amount": amount}])
 	return entry.name
 
 
-def receive(customer: str, amount: float, on, bank_gl: str, company: str, reference: str, remarks: str):
+def receive(customer: str, amount: float, on, bank_gl: str, company: str, reference: str, remarks: str, allocate: bool = True):
 	"""A submitted Payment Entry from this customer into bank_gl, set against their oldest unpaid invoices first;
-	what is left stays as an advance (the deposit towards a new year). From the bank statement or from DPO."""
+	what is left stays as an advance (the deposit towards a new year). From the bank statement or from DPO.
+	allocate=False keeps it all as an advance (a sponsor's payment waiting for its remittance)."""
 	from erpnext.accounts.party import get_party_account
 
 	from educore.finance.student_fees import ensure_fiscal_year
@@ -130,7 +132,7 @@ def receive(customer: str, amount: float, on, bank_gl: str, company: str, refere
 			"remarks": remarks,
 		}
 	)
-	left = amount
+	left = amount if allocate else 0
 	for invoice in frappe.get_all(
 		"Sales Invoice",
 		filters={"customer": customer, "docstatus": 1, "outstanding_amount": (">", 0), "company": company},
