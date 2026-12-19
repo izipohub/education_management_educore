@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Checkbox from "primevue/checkbox";
 import InputNumber from "primevue/inputnumber";
 import Message from "primevue/message";
 import Textarea from "primevue/textarea";
@@ -62,6 +63,7 @@ async function load() {
       carried.value = (await getCarried()).rows;
       entitlements.value = await getEntitlements();
       Object.assign(days, Object.fromEntries(entitlements.value.types.map((t) => [t.setting, t.days])));
+      perConfinement.value = entitlements.value.per_event.maternity_per_confinement ?? true;
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -143,11 +145,14 @@ async function extend() {
 
 // --- entitlements ---------------------------------------------------------------------------------------
 const days = reactive<Record<string, number>>({});
-const changed = computed(() => (entitlements.value?.types ?? []).some((t) => days[t.setting] !== t.days));
+const perConfinement = ref(true);
+const changed = computed(
+  () => (entitlements.value?.types ?? []).some((t) => days[t.setting] !== t.days) || perConfinement.value !== (entitlements.value?.per_event.maternity_per_confinement ?? true),
+);
 async function saveDays() {
   busy.value = true;
   try {
-    entitlements.value = await saveEntitlements({ ...days });
+    entitlements.value = await saveEntitlements({ ...days, maternity_per_confinement: perConfinement.value });
     toast.add({ severity: "success", summary: "Entitlements saved", life: 3000 });
   } catch (e) {
     toast.add({ severity: "error", summary: e instanceof Error ? e.message : String(e), life: 6000 });
@@ -258,10 +263,17 @@ async function saveDays() {
           v-for="t in entitlements.types"
           :key="t.setting"
           :label="t.leave_type"
-          :help="`${t.calendar_days ? 'Calendar days' : 'Working days'} ${t.cycle_years === 1 ? 'a year' : `in each ${t.cycle_years}-year cycle`}; at least ${t.minimum}`"
+          :help="`${t.calendar_days ? 'Calendar days' : 'Working days'} ${t.setting === 'maternity_days' && perConfinement ? 'for each confinement' : t.cycle_years === 1 ? 'a year' : `in each ${t.cycle_years}-year cycle`}; at least ${t.minimum}`"
           :for="`ent-${t.setting}`"
         >
           <InputNumber v-model="days[t.setting]" :input-id="`ent-${t.setting}`" :min="t.minimum" :disabled="!entitlements.can_edit" suffix=" days" fluid />
+        </SettingRow>
+        <SettingRow
+          label="Maternity leave per confinement"
+          help="The full leave for each confinement, taken within twelve months, and it may run into the next year. Off: by calendar year."
+          for="ent-maternity-event"
+        >
+          <Checkbox v-model="perConfinement" binary input-id="ent-maternity-event" :disabled="!entitlements.can_edit" />
         </SettingRow>
         <template v-if="entitlements.can_edit" #footer>
           <EcButton label="Save" variant="primary" size="sm" :disabled="!changed" :loading="busy" @click="saveDays" />

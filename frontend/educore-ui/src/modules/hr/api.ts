@@ -14,8 +14,9 @@ export type ChangeStatus = "Requested" | "Approved" | "Rejected" | "Withdrawn";
 export interface Balance {
   leave_type: string;
   unpaid: boolean;
-  from: string;
-  to: string;
+  /** none for leave given per event (a confinement) when no event is under way */
+  from: string | null;
+  to: string | null;
   allocated: number | null;
   taken: number;
   pending: number;
@@ -23,6 +24,7 @@ export interface Balance {
   /** annual leave carried from the last cycle, still to take, and by when (Labour Act s23(5)) */
   carried: number | null;
   carried_until: string | null;
+  per_event?: boolean;
 }
 export interface LeaveApplication {
   name: string;
@@ -121,6 +123,8 @@ export interface TeamLeave {
 export interface Entitlements {
   types: { leave_type: string; setting: string; days: number; minimum: number; cycle_years: number; calendar_days: boolean }[];
   can_edit: boolean;
+  /** leave given per event (maternity_per_confinement), not per year */
+  per_event: Record<string, boolean>;
 }
 
 export const getMyHr = () => get<MyHr>(`${MINE}.overview`);
@@ -179,7 +183,7 @@ export async function extendCarry(name: string, file: File): Promise<{ rows: Car
   }
 }
 export const getEntitlements = () => get<Entitlements>(`${TEAM}.settings`);
-export const saveEntitlements = (values: Record<string, number>) => post<Entitlements>(`${TEAM}.save_settings`, { values });
+export const saveEntitlements = (values: Record<string, number | boolean>) => post<Entitlements>(`${TEAM}.save_settings`, { values });
 
 /** the field labels of a detail change */
 export const FIELD_LABELS: Record<string, string> = {

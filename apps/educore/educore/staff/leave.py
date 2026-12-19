@@ -5,8 +5,10 @@
   maternity leave of twelve weeks (84 calendar days), and unpaid leave. HR may raise the days, never below the Act
   (Staff Leave Settings).
 - Annual and sick leave run in cycles from the date of joining (the Act's "annual leave cycle": 12 months from
-  joining, then from the end of each cycle); compassionate and maternity leave by calendar year. Each staff
-  member's allocation for a cycle is made when it is first needed.
+  joining, then from the end of each cycle); compassionate leave by calendar year. Maternity leave is per
+  confinement (Staff Leave Settings, default): the full leave for each confinement, taken within twelve months of
+  its first day and free to cross 31 December, so splitting it never gives a second allocation; the university can
+  choose the calendar year instead. Each staff member's allocation for a cycle is made when it is first needed.
 - Annual leave not taken in its cycle is carried into the next, to be taken within four months of the cycle's end,
   or six if the staff member agrees in writing before the four months are up (s23(5)); it is never paid out
   while they are employed (s23(10)). A month before the deadline the staff member and their line manager are
@@ -41,6 +43,11 @@ CARRY_MONTHS, CARRY_MONTHS_AGREED = 4, 6
 #: the written warning comes this many days before carried leave lapses
 WARN_DAYS = 30
 OPEN, APPROVED, REJECTED, CANCELLED = "Open", "Approved", "Rejected", "Cancelled"
+#: leave given per event (a confinement), not per year, where the university chooses it (Staff Leave Settings)
+PER_EVENT = {MATERNITY: "maternity_per_confinement"}
+#: an event's allocation is taken within this many days of its first day
+EVENT_DAYS = 365
+EVENT_NOTE = "per confinement"
 
 
 # --- setup ----------------------------------------------------------------------------------------------
@@ -186,9 +193,40 @@ def can_decide(doc, user: str | None = None) -> bool:
 # --- allocations ----------------------------------------------------------------------------------------
 
 
+def per_event(leave_type: str) -> bool:
+	"""Given per event (a confinement), not per year: the university's choice, on by default"""
+	setting = PER_EVENT.get(leave_type)
+	if not setting:
+		return False
+	row = frappe.db.sql("select value from tabSingles where doctype = 'Staff Leave Settings' and field = %s", setting)
+	return cint(row[0][0] if row else 1) == 1
+
+
+def _event_allocation(employee: str, leave_type: str, on):
+	"""The per-event allocation covering this day, if any"""
+	return frappe.db.get_value(
+		"Leave Allocation",
+		{
+			"employee": employee,
+			"leave_type": leave_type,
+			"docstatus": 1,
+			"from_date": ("<=", getdate(on)),
+			"to_date": (">=", getdate(on)),
+			"description": ("like", f"%{EVENT_NOTE}%"),
+		},
+		["name", "from_date", "to_date"],
+		as_dict=True,
+	)
+
+
 def cycle(employee: str, leave_type: str, on) -> tuple:
 	on = getdate(on)
 	years = TYPES[leave_type][2]
+	if per_event(leave_type):
+		event = _event_allocation(employee, leave_type, on)
+		if event:
+			return getdate(event.from_date), getdate(event.to_date)
+		return on, add_days(on, EVENT_DAYS - 1)  # a new event starts on its first day
 	if leave_type not in FROM_JOINING:
 		return getdate(f"{on.year}-01-01"), getdate(f"{on.year}-12-31")
 	start = getdate(frappe.db.get_value("Employee", employee, "date_of_joining") or "2020-01-01")
@@ -209,6 +247,11 @@ def ensure_allocation(employee: str, leave_type: str, on) -> str | None:
 	if TYPES[leave_type][4] or not applies_to(employee, leave_type):
 		return None
 	start, end = cycle(employee, leave_type, on)
+	if per_event(leave_type):
+		event = _event_allocation(employee, leave_type, on)
+		if event:
+			return event.name
+		_drop_unused_yearly(employee, leave_type, start, end)
 	existing = frappe.db.get_value(
 		"Leave Allocation",
 		{"employee": employee, "leave_type": leave_type, "docstatus": 1, "from_date": ("<=", getdate(on)), "to_date": (">=", getdate(on))},
@@ -244,7 +287,7 @@ def ensure_allocation(employee: str, leave_type: str, on) -> str | None:
 			"from_date": begin,
 			"to_date": end,
 			"new_leaves_allocated": days,
-			"description": _("{0} under the university's leave rules").format(_(leave_type)),
+			"description": _("{0} under the university's leave rules").format(_(leave_type)) + (f", {EVENT_NOTE}" if per_event(leave_type) else ""),
 		}
 	)
 	doc.flags.ignore_permissions = True
@@ -253,6 +296,30 @@ def ensure_allocation(employee: str, leave_type: str, on) -> str | None:
 	if leave_type == ANNUAL:
 		carry_into(doc.name)
 	return doc.name
+
+
+def _drop_unused_yearly(employee: str, leave_type: str, start, end):
+	"""A calendar-year allocation made before the university chose per-event leave, overlapping a new event and
+	never used, is cancelled so the event can have its own"""
+	for name in frappe.get_all(
+		"Leave Allocation",
+		filters={
+			"employee": employee,
+			"leave_type": leave_type,
+			"docstatus": 1,
+			"to_date": (">=", start),
+			"from_date": ("<=", end),
+			"description": ("not like", f"%{EVENT_NOTE}%"),
+		},
+		pluck="name",
+	):
+		used = frappe.db.exists(
+			"Leave Application", {"employee": employee, "leave_type": leave_type, "docstatus": ("<", 2), "status": ("!=", CANCELLED), "to_date": (">=", start), "from_date": ("<=", end)}
+		)
+		if not used:
+			doc = frappe.get_doc("Leave Allocation", name)
+			doc.flags.ignore_permissions = True
+			doc.cancel()
 
 
 def _previous(employee: str, leave_type: str, before):
@@ -406,6 +473,8 @@ def _warn(a):
 
 def ensure_allocations(employee: str, on=None):
 	for leave_type in TYPES:
+		if per_event(leave_type):
+			continue  # made when leave for an event is applied for, never by looking at the balance
 		ensure_allocation(employee, leave_type, on or nowdate())
 
 
@@ -431,6 +500,11 @@ def balances(employee: str, on=None) -> list[dict]:
 				)
 			)
 			out.append({"leave_type": leave_type, "unpaid": True, "from": str(start), "to": str(end), "allocated": None, "taken": taken, "pending": 0, "left": None, "carried": None, "carried_until": None})
+			continue
+		if per_event(leave_type) and not _event_allocation(employee, leave_type, on):
+			# no event under way: the full leave for the next one
+			days = entitlement(leave_type)
+			out.append({"leave_type": leave_type, "unpaid": False, "from": None, "to": None, "allocated": days, "taken": 0, "pending": 0, "left": days, "carried": None, "carried_until": None, "per_event": True})
 			continue
 		allocation = frappe.db.get_value(
 			"Leave Allocation",
@@ -468,7 +542,10 @@ def apply(employee: str, leave_type: str, from_date, to_date, reason: str, half_
 	if half_day and from_date != to_date:
 		frappe.throw(_("A half day is a single day"))
 	if not TYPES[leave_type][4]:
-		if cycle(employee, leave_type, from_date) != cycle(employee, leave_type, to_date):
+		if per_event(leave_type):
+			if to_date > cycle(employee, leave_type, from_date)[1]:
+				frappe.throw(_("{0} is taken within twelve months of its first day").format(_(leave_type)))
+		elif cycle(employee, leave_type, from_date) != cycle(employee, leave_type, to_date):
 			frappe.throw(_("The leave runs into the next leave year: apply for each year separately"))
 		ensure_allocation(employee, leave_type, from_date)
 	doc = frappe.get_doc(
