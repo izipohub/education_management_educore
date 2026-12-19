@@ -9,7 +9,8 @@ from frappe import _
 from frappe.utils import flt, get_first_day, get_fullname, getdate, nowdate
 
 from educore.access import approvals
-from educore.staff import payroll
+from educore.institution import rules
+from educore.staff import final_pay, payroll
 
 LINE_FIELDS = (
 	"name", "employee", "employee_name", "designation", "department", "bank_name", "bank_ac_no", "working_days", "paid_days",
@@ -130,7 +131,10 @@ def prepare_off_cycle(period: str, employees: list | str, note: str) -> dict:
 
 # --- adjustments --------------------------------------------------------------------------------------------
 
-ADJUSTMENT_FIELDS = ("name", "employee", "employee_name", "kind", "for_period", "reason", "amount", "basic_amount", "status", "payroll_run", "source", "added_by", "added_on")
+ADJUSTMENT_FIELDS = (
+	"name", "employee", "employee_name", "kind", "for_period", "reason", "amount", "basic_amount", "status", "payroll_run", "source", "added_by", "added_on",
+	"leave_days", "daily_rate", "confirmed_by",
+)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -148,6 +152,10 @@ def adjustments(status: str | None = None) -> dict:
 				"added_on": _str(r.added_on),
 				"added_by_name": get_fullname(r.added_by) if r.added_by else None,
 				"can_cancel": payroll.can_prepare() and r.status in (payroll.PENDING, payroll.IN_PAYROLL),
+				# a leaver's leave paid on leaving: HR confirms the days (educore.staff.final_pay)
+				"confirmed_by_name": get_fullname(r.confirmed_by) if r.confirmed_by else None,
+				"needs_confirmation": r.kind == final_pay.KIND and not r.confirmed_by and rules.on(final_pay.NEEDS_HR),
+				"can_confirm": final_pay.can_confirm(r),
 			}
 			for r in rows
 		],
@@ -161,6 +169,14 @@ def adjustments(status: str | None = None) -> dict:
 @frappe.whitelist(methods=["POST"])
 def add_adjustment(employee: str, amount: float | str, reason: str, kind: str = "Correction", basic_amount: float | str = 0, for_period: str | None = None) -> dict:
 	payroll.add_adjustment(employee, flt(amount), reason, kind, flt(basic_amount), for_period or None)
+	return adjustments()
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_leave_payout(name: str, days: float | str | None = None) -> dict:
+	"""HR confirms or corrects the leave days a leaver is paid on leaving"""
+	_require()
+	final_pay.confirm(name, None if days in (None, "") else flt(days))
 	return adjustments()
 
 

@@ -22,6 +22,7 @@ import SettingRow from "@/core/ui/SettingRow.vue";
 import StatTile from "@/core/ui/StatTile.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  type Adjustment,
   type Adjustments,
   type NewAdjustment,
   type PayrollOverview,
@@ -32,6 +33,7 @@ import {
   type TaxTables,
   addAdjustment,
   cancelAdjustment,
+  confirmLeavePayout,
   confirmTaxTables,
   decideRun,
   decideSalaryChange,
@@ -174,6 +176,22 @@ async function saveAdjustment() {
   if (out) {
     adjustments.value = out;
     adding.value = false;
+    overview.value = await getPayroll();
+  }
+}
+// a leaver's leave paid on leaving: HR confirms the days
+const confirming = ref<Adjustment | null>(null);
+const confirmDays = ref<number | null>(null);
+function openConfirm(a: Adjustment) {
+  confirming.value = a;
+  confirmDays.value = a.leave_days;
+}
+async function saveConfirm() {
+  if (!confirming.value || confirmDays.value === null) return;
+  const out = await act(() => confirmLeavePayout(confirming.value!.name, confirmDays.value!), "Leave days confirmed");
+  if (out) {
+    adjustments.value = out;
+    confirming.value = null;
     overview.value = await getPayroll();
   }
 }
@@ -455,10 +473,26 @@ async function confirmTables() {
           <tbody>
             <tr v-for="a in adjustments.rows" :key="a.name">
               <td>{{ a.employee_name }}<span class="sub">{{ a.kind }}{{ a.for_month ? `, ${a.for_month}` : "" }}</span></td>
-              <td>{{ a.reason }}<span class="sub">{{ a.source === "Recalculation" ? "Worked out by the payroll" : a.added_by_name }}</span></td>
+              <td>
+                {{ a.reason }}
+                <span class="sub">{{
+                  a.source === "Recalculation"
+                    ? "Worked out by the payroll"
+                    : a.source === "Leave payout"
+                      ? a.confirmed_by_name
+                        ? `Days confirmed by ${a.confirmed_by_name}`
+                        : a.needs_confirmation
+                          ? "Waiting for HR to confirm the days"
+                          : "Worked out from the leave balance"
+                      : a.added_by_name
+                }}</span>
+              </td>
               <td class="num">{{ formatMoney(a.amount) }}</td>
               <td><StatusTag kind="adjustment" :value="a.status" /><span v-if="a.payroll_run" class="sub">{{ a.payroll_run }}</span></td>
-              <td class="act"><EcButton v-if="a.can_cancel" label="Cancel" variant="ghost" size="sm" :loading="busy" @click="cancelAdj(a.name)" /></td>
+              <td class="act">
+                <EcButton v-if="a.can_confirm" label="Confirm days" variant="ghost" size="sm" :loading="busy" @click="openConfirm(a)" />
+                <EcButton v-if="a.can_cancel" label="Cancel" variant="ghost" size="sm" :loading="busy" @click="cancelAdj(a.name)" />
+              </td>
             </tr>
           </tbody>
         </table>
@@ -726,6 +760,24 @@ async function confirmTables() {
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editing = null" />
       <EcButton label="Save" variant="primary" :disabled="!form.from || !form.basic" :loading="busy" @click="saveSalary" />
+    </template>
+  </EcModal>
+
+  <EcModal
+    :open="confirming !== null"
+    :title="`Leave owed: ${confirming?.employee_name ?? ''}`"
+    description="Annual leave not taken by the last day, paid with the last payroll. Correct the days if the balance is wrong."
+    @update:open="(v: boolean) => !v && (confirming = null)"
+  >
+    <div class="form">
+      <EcField label="Leave days owed" for="leave-owed" :hint="confirming?.daily_rate ? `${formatMoney(confirming.daily_rate)} a day` : undefined">
+        <InputNumber v-model="confirmDays" input-id="leave-owed" :min="0" :max-fraction-digits="1" fluid />
+      </EcField>
+      <p v-if="confirming?.daily_rate && confirmDays !== null" class="ec-muted">Paid: {{ formatMoney(confirmDays * confirming.daily_rate) }}</p>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="confirming = null" />
+      <EcButton label="Confirm days" variant="primary" :disabled="confirmDays === null" :loading="busy" @click="saveConfirm" />
     </template>
   </EcModal>
 </template>

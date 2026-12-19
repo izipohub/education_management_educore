@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-18 12:00:00.000000",
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -32,7 +32,7 @@
    "fieldname": "kind",
    "fieldtype": "Select",
    "label": "Kind",
-   "options": "Recalculation\nArrears\nFinal pay\nCorrection\nOther",
+   "options": "Recalculation\nArrears\nFinal pay\nCorrection\nOther\nLeave paid on leaving",
    "default": "Correction",
    "in_list_view": 1
   },
@@ -90,7 +90,7 @@
    "fieldname": "source",
    "fieldtype": "Select",
    "label": "Made by",
-   "options": "Recalculation\nPayroll Officer",
+   "options": "Recalculation\nPayroll Officer\nLeave payout",
    "default": "Payroll Officer",
    "read_only": 1
   },
@@ -113,6 +113,37 @@
    "label": "Cancelled By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "fieldname": "leave_section",
+   "fieldtype": "Section Break",
+   "label": "Leave paid on leaving",
+   "depends_on": "eval:doc.kind=='Leave paid on leaving'"
+  },
+  {
+   "fieldname": "leave_days",
+   "fieldtype": "Float",
+   "label": "Leave days owed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_rate",
+   "fieldtype": "Currency",
+   "label": "Daily rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_by",
+   "fieldtype": "Link",
+   "label": "Days confirmed by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Confirmed on",
+   "read_only": 1
   }
  ],
  "field_order": [
@@ -129,7 +160,12 @@
   "source",
   "added_by",
   "added_on",
-  "cancelled_by"
+  "cancelled_by",
+  "leave_section",
+  "leave_days",
+  "daily_rate",
+  "confirmed_by",
+  "confirmed_on"
  ],
  "permissions": [
   {

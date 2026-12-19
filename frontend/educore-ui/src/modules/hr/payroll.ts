@@ -16,7 +16,7 @@ export interface TablesStatus {
 }
 export type RunType = "Regular" | "Off-cycle";
 export type AdjustmentStatus = "Pending" | "In payroll" | "Paid" | "Cancelled";
-export type AdjustmentKind = "Recalculation" | "Arrears" | "Final pay" | "Correction" | "Other";
+export type AdjustmentKind = "Recalculation" | "Arrears" | "Final pay" | "Correction" | "Other" | "Leave paid on leaving";
 
 export interface RunSummary {
   name: string;
@@ -114,10 +114,16 @@ export interface Adjustment {
   basic_amount: number;
   status: AdjustmentStatus;
   payroll_run: string | null;
-  source: "Recalculation" | "Payroll Officer";
+  source: "Recalculation" | "Payroll Officer" | "Leave payout";
   added_by_name: string | null;
   added_on: string | null;
   can_cancel: boolean;
+  /** leave paid on leaving (educore.staff.final_pay): the days, the day's pay, and HR's confirmation */
+  leave_days: number | null;
+  daily_rate: number | null;
+  confirmed_by_name: string | null;
+  needs_confirmation: boolean;
+  can_confirm: boolean;
 }
 export interface Adjustments {
   rows: Adjustment[];
@@ -128,7 +134,7 @@ export interface NewAdjustment {
   employee: string;
   amount: number;
   basic_amount: number;
-  kind: Exclude<AdjustmentKind, "Recalculation">;
+  kind: Exclude<AdjustmentKind, "Recalculation" | "Leave paid on leaving">;
   reason: string;
   for_period?: string | null;
 }
@@ -196,6 +202,7 @@ export const prepareOffCycle = (period: string, employees: string[], note: strin
 export const getAdjustments = (status?: "all") => get<Adjustments>(`${API}.adjustments`, status ? { status } : {});
 export const addAdjustment = (values: NewAdjustment) => post<Adjustments>(`${API}.add_adjustment`, { ...values });
 export const cancelAdjustment = (name: string) => post<Adjustments>(`${API}.cancel_adjustment`, { name });
+export const confirmLeavePayout = (name: string, days: number) => post<Adjustments>(`${API}.confirm_leave_payout`, { name, days });
 export const submitRun = (name: string) => post<Run>(`${API}.submit`, { name });
 export const decideRun = (name: string, approve: boolean, note?: string) => post<Run>(`${API}.decide`, { name, approve: approve ? 1 : 0, note });
 export const paymentListUrl = (name: string, format: "csv" | "xlsx", bank?: string) =>
