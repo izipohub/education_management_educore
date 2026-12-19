@@ -76,6 +76,13 @@
    "label": "Due"
   },
   {
+   "fieldname": "escalated",
+   "fieldtype": "Check",
+   "label": "Head Told It Is Overdue",
+   "default": "0",
+   "read_only": 1
+  },
+  {
    "fieldname": "assigned_to",
    "fieldtype": "Link",
    "label": "Handled By (Person)",
@@ -154,6 +161,7 @@
   "status",
   "submitted_on",
   "due_on",
+  "escalated",
   "assigned_to",
   "details_section",
   "details",

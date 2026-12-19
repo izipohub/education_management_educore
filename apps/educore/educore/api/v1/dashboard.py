@@ -874,12 +874,12 @@ def _lessons_today() -> list[dict]:
 def _service_work() -> list:
 	from educore.api.v1 import service_requests
 
-	from educore.academics.service_requests import OFFICES
+	from educore.academics.service_requests import offices
 
 	rows = [r for r in service_requests.queue()["rows"] if r["status"] in ("Submitted", "In progress")]
 	overdue = _item(_("Student enquiries overdue"), sum(1 for r in rows if r["overdue"]), "/enquiries", {"tab": "overdue"})
 	# the Registrar oversees the offices: only what is late; those who answer see everything waiting
-	if not set(frappe.get_roles()) & set(OFFICES.values()):
+	if not set(frappe.get_roles()) & set(offices().values()):
 		return [overdue]
 	return [overdue, _item(_("Student enquiries to answer"), len(rows), "/enquiries")]
 

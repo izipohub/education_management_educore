@@ -84,7 +84,7 @@ def issue(student: str) -> "frappe.Document":
 	return _new(doc, pe)
 
 
-def replace(student: str, reason: str, lost: bool = True) -> "frappe.Document":
+def replace(student: str, reason: str, lost: bool = True, charge: bool = True) -> "frappe.Document":
 	"""A new card for a lost or damaged one; the replacement fee is invoiced"""
 	reason = (reason or "").strip()
 	if not reason:
@@ -95,7 +95,7 @@ def replace(student: str, reason: str, lost: bool = True) -> "frappe.Document":
 		frappe.throw(_("{0} has no card to replace; issue one instead").format(doc.student_name))
 	old.db_set({"status": LOST if lost else REPLACED, "replacement_reason": reason})
 	card = _new(doc, pe, replaces=old.name, reason=reason)
-	fee = flt(frappe.db.get_single_value("Registration Settings", "card_replacement_fee"))
+	fee = flt(frappe.db.get_single_value("Registration Settings", "card_replacement_fee")) if charge else 0
 	if fee > 0:
 		from educore.finance import charges
 

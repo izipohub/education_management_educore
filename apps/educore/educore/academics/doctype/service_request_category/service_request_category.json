@@ -24,11 +24,18 @@
   },
   {
    "fieldname": "office",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "label": "Handled By",
-   "options": "Registry\nStudent Affairs\nFaculty\nExaminations\nStudent fees\nFinancial aid\nAccommodation\nICT",
+   "options": "Service Office",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "replaces_card",
+   "fieldtype": "Check",
+   "label": "Replaces the Student Card",
+   "default": "0",
+   "description": "Resolving the enquiry replaces the student's card (the Registry's card replacement); its replacement fee is not charged again when this category has a fee"
   },
   {
    "fieldname": "response_days",
@@ -75,6 +82,7 @@
  "field_order": [
   "category_name",
   "office",
+  "replaces_card",
   "response_days",
   "column_fee",
   "fee",

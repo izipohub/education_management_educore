@@ -64,6 +64,8 @@ scheduler_events = {
 		"educore.finance.corrections.review_arrangements",
 		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
 		"educore.academics.ca_deadline.close_due_ca",
+		# a student enquiry newly overdue: its office's head is told (educore.academics.service_requests)
+		"educore.academics.service_requests.escalate_overdue",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)
