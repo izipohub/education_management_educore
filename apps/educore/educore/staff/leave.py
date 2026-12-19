@@ -46,8 +46,6 @@ OPEN, APPROVED, REJECTED, CANCELLED = "Open", "Approved", "Rejected", "Cancelled
 #: leave given per event (a confinement), not per year, unless the university chooses the calendar year (Staff Leave
 #: Settings: the setting that turns it off, stored so that an unsaved setting means per event)
 PER_EVENT = {MATERNITY: "maternity_by_calendar_year"}
-#: an event's allocation is taken within this many days of its first day
-EVENT_DAYS = 365
 EVENT_NOTE = "per confinement"
 
 
@@ -226,7 +224,7 @@ def cycle(employee: str, leave_type: str, on) -> tuple:
 		event = _event_allocation(employee, leave_type, on)
 		if event:
 			return getdate(event.from_date), getdate(event.to_date)
-		return on, add_days(on, EVENT_DAYS - 1)  # a new event starts on its first day
+		return on, add_days(add_years(on, 1), -1)  # a new event starts on its first day, for twelve months
 	if leave_type not in FROM_JOINING:
 		return getdate(f"{on.year}-01-01"), getdate(f"{on.year}-12-31")
 	start = getdate(frappe.db.get_value("Employee", employee, "date_of_joining") or "2020-01-01")
