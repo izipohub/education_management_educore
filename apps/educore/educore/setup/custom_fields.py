@@ -961,6 +961,8 @@ CUSTOM_FIELDS = {
 		{"fieldname": "educore_moodle_course_id", "label": "Moodle Course ID", "fieldtype": "Int", "read_only": 1, "insert_after": "educore_moodle_section"},
 		{"fieldname": "educore_moodle_synced_on", "label": "Synced With Moodle", "fieldtype": "Datetime", "read_only": 1, "insert_after": "educore_moodle_course_id"},
 		{"fieldname": "educore_moodle_error", "label": "Moodle Error", "fieldtype": "Small Text", "read_only": 1, "insert_after": "educore_moodle_synced_on"},
+		# who was on the class at the last sync: unchanged classes are not synced again every hour
+		{"fieldname": "educore_moodle_signature", "label": "Moodle Sync Signature", "fieldtype": "Data", "read_only": 1, "hidden": 1, "insert_after": "educore_moodle_error"},
 	],
 	# lecturers: made automatically for every login with the Lecturer position (educore.academics.lecturers)
 	"Instructor": [
@@ -1269,3 +1271,13 @@ def _fee_payer_select_to_link():
 		if frappe.db.get_value("Custom Field", name, "fieldtype") == "Select":
 			frappe.db.set_value("Custom Field", name, {"fieldtype": "Link", "options": "Funding Route", "default": None})
 			frappe.clear_cache(doctype=doctype)
+
+# each person's Moodle user, kept once found so the hourly sync does not look them up again, and whether their
+# account is suspended as a leaver (educore.learning.moodle)
+for _doctype, _after in (("Student", "student_email_id"), ("Instructor", "employee")):
+	CUSTOM_FIELDS.setdefault(_doctype, []).extend(
+		[
+			{"fieldname": "educore_moodle_user_id", "label": "Moodle User ID", "fieldtype": "Int", "read_only": 1, "hidden": 1, "insert_after": _after},
+			{"fieldname": "educore_moodle_suspended", "label": "Moodle Account Suspended", "fieldtype": "Check", "read_only": 1, "hidden": 1, "insert_after": "educore_moodle_user_id"},
+		]
+	)
