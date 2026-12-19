@@ -763,10 +763,11 @@ router.beforeEach(async (to) => {
   if (to.name === "home" && session.hasRole("Applicant") && !session.hasRole("University Staff")) {
     return { name: "application" };
   }
-  // a guardian's home is their wards; a sponsor's, its students
+  // a guardian's home is their wards; a sponsor's, its students; an external examiner's, the modules to review
   if (to.name === "home" && !session.hasRole("University Staff")) {
     if (session.hasRole("Guardian")) return { name: "my-wards" };
     if (session.hasRole("Sponsor")) return { name: "my-sponsorships" };
+    if (session.hasRole("External Examiner")) return { name: "examiner" };
   }
   return true;
 });
