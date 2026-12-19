@@ -9,8 +9,9 @@ from educore import notifications
 
 
 @frappe.whitelist(methods=["GET"])
-def inbox() -> dict:
-	return notifications.inbox()
+def inbox(start: int = 0, view: str = "all", limit: int = 30) -> dict:
+	"""The signed-in person's notices, newest first; at most 100 a page"""
+	return notifications.inbox(start=max(int(start), 0), view=view, limit=min(max(int(limit), 1), 100))
 
 
 @frappe.whitelist(methods=["GET"])

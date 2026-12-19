@@ -499,6 +499,12 @@ export const router = createRouter({
           meta: { title: "Payment" },
         },
         {
+          path: "notifications",
+          name: "notifications",
+          component: () => import("@/core/notifications/NotificationsView.vue"),
+          meta: { title: "Notifications" },
+        },
+        {
           path: "profile",
           name: "profile",
           component: () => import("@/modules/profile/ProfileView.vue"),

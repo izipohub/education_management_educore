@@ -15,9 +15,13 @@ export interface Notice {
 export interface Inbox {
   rows: Notice[];
   unread: number;
+  /** unread notices that wait on the person (an approval, a decision) */
+  waiting: number;
 }
+/** the inbox's views: everything, what is not yet read, what waits on the person */
+export type InboxView = "all" | "unread" | "waiting";
 
-export const getInbox = () => get<Inbox>(`${API}.inbox`);
+export const getInbox = (params: { start?: number; view?: InboxView; limit?: number } = {}) => get<Inbox>(`${API}.inbox`, params);
 export const getUnread = () => get<{ unread: number }>(`${API}.unread`);
 export const markRead = (name?: string) => post<Inbox>(`${API}.mark_read`, name ? { name } : {});
 

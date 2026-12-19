@@ -39,6 +39,10 @@ async function open(n: Notice) {
   if (n.link?.startsWith("/app/")) window.location.assign(n.link);
   else if (n.link) await router.push(n.link);
 }
+function seeAll() {
+  panel.value?.hide();
+  void router.push({ name: "notifications" });
+}
 async function readAll() {
   const inbox = await markRead();
   rows.value = inbox.rows;
@@ -73,13 +77,16 @@ onBeforeUnmount(() => {
     <section class="notices" role="dialog" aria-label="Notifications">
       <header>
         <h2>Notifications</h2>
-        <button v-if="unread" type="button" class="link" @click="readAll">Mark all as read</button>
+        <span class="head-actions">
+          <button v-if="unread" type="button" class="link" @click="readAll">Mark all as read</button>
+          <button type="button" class="link" @click="seeAll">See all</button>
+        </span>
       </header>
       <p v-if="rows && !rows.length" class="empty">Nothing yet. Decisions about you and what waits for you appear here.</p>
       <ul v-else-if="rows">
         <li v-for="n in rows" :key="n.name">
           <button type="button" class="notice" :class="{ unread: !n.read }" @click="open(n)">
-            <span class="subject">{{ n.subject }}</span>
+            <span class="subject">{{ n.subject }}<span v-if="n.kind === 'Waiting' && !n.read" class="needs">Needs you</span></span>
             <span v-if="n.message" class="message">{{ n.message }}</span>
             <span class="when">{{ ago(n.creation) }}</span>
           </button>
@@ -125,6 +132,22 @@ onBeforeUnmount(() => {
 
 .notices {
   width: min(24rem, calc(100vw - 2rem));
+}
+
+.head-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.needs {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--ec-loud-soft);
+  color: var(--ec-ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  vertical-align: middle;
 }
 
 header {
