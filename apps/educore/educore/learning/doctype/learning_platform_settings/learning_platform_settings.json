@@ -13,6 +13,7 @@
   "campus_categories",
   "student_role_id",
   "teacher_role_id",
+  "keep_leavers_active",
   "status_section",
   "last_sync_on",
   "last_sync_result"
@@ -73,6 +74,13 @@
    "default": "3"
   },
   {
+   "fieldname": "keep_leavers_active",
+   "fieldtype": "Check",
+   "label": "Leave leavers' Moodle accounts active",
+   "default": "0",
+   "description": "Off (usual): once a day, a student whose record is disabled or a member of staff who has left has their Moodle account suspended, and unsuspended if they come back."
+  },
+  {
    "fieldname": "status_section",
    "fieldtype": "Section Break",
    "label": "Last Sync"
@@ -94,7 +102,7 @@
  "track_changes": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-23 18:00:00.000000",
+ "modified": "2026-12-19 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Learning",
  "name": "Learning Platform Settings",
