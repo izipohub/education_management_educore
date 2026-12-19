@@ -382,6 +382,27 @@
    "label": "A class in a room of the wrong kind (a practical in a lecture room)",
    "options": "Warn\nRefuse\nNot checked",
    "default": "Warn"
+  },
+  {
+   "fieldname": "returns_section",
+   "fieldtype": "Section Break",
+   "label": "Regulator returns"
+  },
+  {
+   "fieldname": "returns_period",
+   "fieldtype": "Select",
+   "label": "Completions in a return are counted over",
+   "options": "Calendar year\nAcademic year",
+   "default": "Calendar year",
+   "description": "Calendar year: January to December of the year the academic year starts in, so completions confirmed in December or January count."
+  },
+  {
+   "fieldname": "returns_census",
+   "fieldtype": "Select",
+   "label": "Students are counted as enrolled on",
+   "options": "The last day of late registration\nThe last day of registration\nThe end of the academic year",
+   "default": "The last day of late registration",
+   "description": "The census date: a student registered by then and still studying on it is counted."
   }
  ],
  "track_changes": 1,
@@ -485,6 +506,9 @@
   "teaching_days",
   "classes_from",
   "classes_until",
-  "room_type_check"
+  "room_type_check",
+  "returns_section",
+  "returns_period",
+  "returns_census"
  ]
 }

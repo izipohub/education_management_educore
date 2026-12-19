@@ -86,14 +86,19 @@ REPORTS = {
 			"enrolled": "Enrolled",
 			"enrolled_women": "Enrolled, women",
 			"enrolled_men": "Enrolled, men",
+			"enrolled_other": "Enrolled, other or not stated",
 			"new_entrants": "New entrants",
 			"completed": "Completed",
 			"completed_women": "Completed, women",
 			"completed_men": "Completed, men",
+			"completed_other": "Completed, other or not stated",
+			"census_date": "Census date",
+			"period": "Completions counted",
 		},
 		"default": (
 			"programme", "programme_code", "qualification", "nqf_level", "accreditation_reference", "enrolled",
-			"enrolled_women", "enrolled_men", "new_entrants", "completed", "completed_women", "completed_men",
+			"enrolled_women", "enrolled_men", "enrolled_other", "new_entrants", "completed", "completed_women", "completed_men",
+			"completed_other",
 		),
 	},
 	"nta_return": {
@@ -217,16 +222,67 @@ def _progress(student: str, academic_year: str) -> dict:
 	}
 
 
-def _accreditation(program: str, body: tuple[str, ...]) -> frappe._dict | None:
-	for a in frappe.get_all(
-		"Programme Accreditation",
-		filters={"programme": program, "entered_in_error": 0},
-		fields=["body", "status", "reference", "valid_until"],
-		order_by="valid_from desc",
-	):
-		if any(b in (a.body or "").lower() for b in body):
-			return a
-	return None
+def _accreditation(program: str, body: tuple[str, ...], on=None) -> frappe._dict | None:
+	"""The body's accreditation of the programme in force on the day (the census date), else the latest"""
+	rows = [
+		a
+		for a in frappe.get_all(
+			"Programme Accreditation",
+			filters={"programme": program, "entered_in_error": 0},
+			fields=["body", "status", "reference", "valid_from", "valid_until"],
+			order_by="valid_from desc",
+		)
+		if any(b in (a.body or "").lower() for b in body)
+	]
+	if on:
+		on = getdate(on)
+		for a in rows:
+			if (not a.valid_from or getdate(a.valid_from) <= on) and (not a.valid_until or getdate(a.valid_until) >= on):
+				return a
+	return rows[0] if rows else None
+
+
+def _period(academic_year: str) -> tuple:
+	"""Where completions are counted: the calendar year the academic year starts in (default), or the academic year"""
+	from educore.institution import rules
+
+	start, end = _year_bounds(academic_year)
+	if start and rules.text("returns_period") != "Academic year":
+		return getdate(f"{start.year}-01-01"), getdate(f"{start.year}-12-31")
+	return start, end
+
+
+def census_date(academic_year: str):
+	"""The day students are counted as enrolled (Institution Settings): by default the last day of late registration"""
+	from educore.institution import rules
+
+	start, end = _year_bounds(academic_year)
+	rule = rules.text("returns_census")
+	if rule == "The end of the academic year":
+		return end
+	period = frappe.db.get_value("Registration Period", {"academic_year": academic_year}, ["closes_on", "late_until"], as_dict=True)
+	if period:
+		day = period.closes_on if rule == "The last day of registration" else (period.late_until or period.closes_on)
+		if day:
+			return getdate(day)
+	return end
+
+
+def _counted(students: set, on) -> set:
+	"""The students still studying on the census date: not left (cancelled or interrupted) by then"""
+	if not on or not students:
+		return students
+	left = {
+		r.name
+		for r in frappe.get_all("Student", filters={"name": ("in", list(students)), "educore_left_on": ("<", on)}, fields=["name"])
+	}
+	return students - left
+
+
+def _gendered(people, gender_of) -> tuple[int, int, int]:
+	women = sum(1 for p in people if gender_of(p) == "Female")
+	men = sum(1 for p in people if gender_of(p) == "Male")
+	return women, men, len(people) - women - men
 
 
 def rows(report: str, academic_year: str, sponsor: str | None = None) -> list[dict]:
@@ -272,27 +328,31 @@ def _year_bounds(academic_year: str) -> tuple:
 
 def _nqa_rows(academic_year: str) -> list[dict]:
 	start, end = _year_bounds(academic_year)
+	census = census_date(academic_year)
+	from_day, to_day = _period(academic_year)
 	enrolments = frappe.get_all(
 		"Program Enrollment",
-		filters={"academic_year": academic_year, "docstatus": 1},
+		filters={"academic_year": academic_year, "docstatus": 1, **({"enrollment_date": ("<=", census)} if census else {})},
 		fields=["student", "program"],
 	)
 	genders = dict(frappe.get_all("Student", filters={"name": ("in", list({e.student for e in enrolments}) or [""])}, fields=["name", "gender"], as_list=True))
 	completed = frappe.get_all(
 		"Student",
-		filters={"educore_completed_on": ("between", (start, end))} if start and end else {"name": ""},
+		filters={"educore_completed_on": ("between", (from_day, to_day))} if from_day and to_day else {"name": ""},
 		fields=["name", "gender", "educore_completed_programme"],
 	)
 	programmes = sorted({e.program for e in enrolments} | {c.educore_completed_programme for c in completed if c.educore_completed_programme})
 	out = []
 	for program in programmes:
-		mine = {e.student for e in enrolments if e.program == program}
+		mine = _counted({e.student for e in enrolments if e.program == program}, census)
 		new = {
 			s for s in mine
 			if not frappe.db.exists("Program Enrollment", {"student": s, "program": program, "docstatus": 1, "academic_year": ("!=", academic_year), "enrollment_date": ("<", start)})
 		} if start else set()
 		done = [c for c in completed if c.educore_completed_programme == program]
-		a = _accreditation(program, NQA_BODY)
+		a = _accreditation(program, NQA_BODY, census)
+		women, men, other = _gendered(mine, genders.get)
+		done_women, done_men, done_other = _gendered(done, lambda c: c.gender)
 		out.append(
 			{
 				**_programme(program),
@@ -300,12 +360,16 @@ def _nqa_rows(academic_year: str) -> list[dict]:
 				"accreditation_status": a.status if a else _("No NQA accreditation recorded"),
 				"accredited_until": a.valid_until if a else None,
 				"enrolled": len(mine),
-				"enrolled_women": sum(1 for s in mine if genders.get(s) == "Female"),
-				"enrolled_men": sum(1 for s in mine if genders.get(s) == "Male"),
+				"enrolled_women": women,
+				"enrolled_men": men,
+				"enrolled_other": other,
 				"new_entrants": len(new),
 				"completed": len(done),
-				"completed_women": sum(1 for c in done if c.gender == "Female"),
-				"completed_men": sum(1 for c in done if c.gender == "Male"),
+				"completed_women": done_women,
+				"completed_men": done_men,
+				"completed_other": done_other,
+				"census_date": census,
+				"period": f"{frappe.format(from_day, 'Date')} to {frappe.format(to_day, 'Date')}" if from_day and to_day else None,
 			}
 		)
 	return out

@@ -26,6 +26,7 @@ SECTIONS = {
 	"library_section": ("Librarian",),
 	"announcements_section": ("Student Affairs Officer",),
 	"timetable_section": ("Timetable Officer",),
+	"returns_section": ("Quality Assurance Officer",),
 }
 KEEPERS = ("Registrar",)
 
