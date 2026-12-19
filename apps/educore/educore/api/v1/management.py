@@ -357,13 +357,14 @@ def _collected(campuses: list[str], start: str, end: str, by_month: bool = False
 
 
 def _owed(campuses: list[str], as_of: str, students: bool | None = None) -> dict:
-	"""What the campuses' invoices still owed on the date"""
+	"""What the campuses' invoices still owed on the date. From ERPNext's Payment Ledger, not the GL: a payment set
+	against an invoice later (Payment Reconciliation: money paid ahead, a sponsor's remittance) moves only there."""
 	who = "" if students is None else ("and si.student is not null and si.student != ''" if students else "and (si.student is null or si.student = '')")
 	rows = frappe.db.sql(
-		f"""select si.campus, sum(gl.debit - gl.credit)
-		from `tabGL Entry` gl join `tabSales Invoice` si on si.name = gl.against_voucher
-		where gl.against_voucher_type = 'Sales Invoice' and gl.is_cancelled = 0 and gl.party_type = 'Customer'
-		and si.docstatus = 1 and si.campus in %(campuses)s and gl.posting_date <= %(as_of)s {who}
+		f"""select si.campus, sum(ple.amount)
+		from `tabPayment Ledger Entry` ple join `tabSales Invoice` si on si.name = ple.against_voucher_no
+		where ple.against_voucher_type = 'Sales Invoice' and ple.delinked = 0 and ple.party_type = 'Customer'
+		and si.docstatus = 1 and si.campus in %(campuses)s and ple.posting_date <= %(as_of)s {who}
 		group by si.campus""",
 		{"campuses": campuses or [""], "as_of": as_of},
 	)

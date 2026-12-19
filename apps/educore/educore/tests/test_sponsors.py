@@ -12,7 +12,6 @@ from educore.tests.test_student_payments import _deposit
 
 FINANCIAL_AID = "financial-aid-officer@educore.localhost"
 NDAPEWA = "student1.whk@educore.localhost"  # Windhoek, registered for 2026, not yet for 2027
-OSHAKATI = "student1.osh@educore.localhost"
 FEES_OFFICER = "student-fees-officer@educore.localhost"
 
 
@@ -117,8 +116,15 @@ class TestSponsors(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, api.save_sponsor, {"sponsor_name": "X", "sponsor_type": "Other"})
 
 	def test_a_sponsor_paying_by_remittance_pays_the_students_it_names(self):
-		other = frappe.db.get_value("Student", {"user": OSHAKATI}, "name")
-		if not other or not sponsors.year_invoice(other, "2026"):
+		other = next(
+			(
+				s
+				for s in frappe.get_all("Student", filters={"enabled": 1, "name": ("!=", self.student)}, pluck="name", order_by="name", limit=200)
+				if sponsors.year_invoice(s, "2026") and not frappe.db.exists("Sponsorship", {"student": s, "academic_year": "2026"})
+			),
+			None,
+		)
+		if not other:
 			self.skipTest("run the demo setup first")
 		frappe.db.set_single_value("Institution Settings", advances.SETTING, 1)
 		sponsor = self._sponsor()  # the university's default: by remittance
