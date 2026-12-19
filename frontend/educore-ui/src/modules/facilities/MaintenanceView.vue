@@ -18,6 +18,7 @@ import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  type ClockSettings,
   type Fault,
   type Maintenance,
   type Places,
@@ -26,10 +27,12 @@ import {
   faultDone,
   getMaintenance,
   getPlaces,
+  holdFault,
   hoursText,
   photoUrl,
   reopenFault,
   reportFault,
+  resumeFault,
   saveResponseTimes,
   withdrawFault,
 } from "./maintenance";
@@ -90,6 +93,7 @@ const status = (f: Fault) => (f.overdue ? "Overdue" : f.status);
 function step(f: Fault): string {
   if (f.status === "Assigned") return `${f.technician_name ?? f.contractor}${f.due_by ? `, by ${formatDate(f.due_by)} ${f.due_by.slice(11, 16)}` : ""}`;
   if (f.status === "Done") return f.done_note ?? "";
+  if (f.status === "On hold") return f.hold_reason ?? "";
   if (f.status === "Reported") return f.due_by ? `To be fixed by ${formatDate(f.due_by)} ${f.due_by.slice(11, 16)}` : "";
   return "";
 }
@@ -153,7 +157,7 @@ async function confirmAssign() {
 }
 
 // --- done, reopen, withdraw -----------------------------------------------------------------------------
-const noting = ref<{ fault: Fault; action: "done" | "reopen" } | null>(null);
+const noting = ref<{ fault: Fault; action: "done" | "reopen" | "hold" } | null>(null);
 const note = ref("");
 async function confirmNote() {
   const n = noting.value;
@@ -161,24 +165,33 @@ async function confirmNote() {
   const ok =
     n.action === "done"
       ? await run(() => faultDone(n.fault.name, note.value.trim()), "Marked fixed; the reporter is told")
-      : await run(() => reopenFault(n.fault.name, note.value.trim()), "Reopened");
+      : n.action === "hold"
+        ? await run(() => holdFault(n.fault.name, note.value.trim()), "On hold; the clock is stopped")
+        : await run(() => reopenFault(n.fault.name, note.value.trim()), "Reopened");
   if (ok) {
     noting.value = null;
     viewing.value = null;
   }
+}
+async function resume(f: Fault) {
+  if (await run(() => resumeFault(f.name), "Back to work; the target moves on by the time it was held")) viewing.value = null;
 }
 async function withdraw(f: Fault) {
   if (await run(() => withdrawFault(f.name), "Withdrawn")) viewing.value = null;
 }
 
 // --- response times -------------------------------------------------------------------------------------
-const times = reactive<Record<Priority | "reopen_days", number>>({ Urgent: 4, High: 24, Normal: 72, Low: 336, reopen_days: 7 });
+const times = reactive<Record<Priority | "reopen_days", number> & ClockSettings>({
+  Urgent: 4, High: 24, Normal: 72, Low: 336, reopen_days: 7,
+  fault_clock: "Working hours", work_day_starts: "08:00", work_day_ends: "17:00", escalate_after: 2,
+});
 watch(
   () => tab.value === "times" && data.value,
   (d) => {
     if (!d) return;
     for (const p of d.priorities) times[p.value] = p.hours;
     times.reopen_days = d.reopen_days;
+    Object.assign(times, d.clock);
   },
   { immediate: true },
 );
@@ -235,6 +248,8 @@ watch(
               <td class="act">
                 <EcButton v-if="f.can_assign" :label="f.status === 'Reported' ? 'Assign' : 'Reassign'" :variant="f.status === 'Reported' ? 'primary' : 'ghost'" size="sm" @click="openAssign(f)" />
                 <EcButton v-if="f.can_done" label="Fixed" variant="ghost" size="sm" @click="(noting = { fault: f, action: 'done' }), (note = '')" />
+                <EcButton v-if="f.can_hold" label="On hold" variant="ghost" size="sm" @click="(noting = { fault: f, action: 'hold' }), (note = '')" />
+                <EcButton v-if="f.can_resume" label="Resume" variant="ghost" size="sm" @click="resume(f)" />
               </td>
             </tr>
           </tbody>
@@ -256,9 +271,14 @@ watch(
               <td><StatusTag kind="fault" :value="f.priority" /></td>
               <td>
                 <StatusTag v-if="f.overdue" kind="fault" value="Overdue" />
-                <span class="sub">{{ f.due_by ? `${formatDate(f.due_by)} ${f.due_by.slice(11, 16)}` : "" }}</span>
+                <StatusTag v-else-if="f.status === 'On hold'" kind="fault" value="On hold" />
+                <span class="sub">{{ f.status === "On hold" ? f.hold_reason : f.due_by ? `${formatDate(f.due_by)} ${f.due_by.slice(11, 16)}` : "" }}</span>
               </td>
-              <td class="act"><EcButton label="Fixed" variant="primary" size="sm" @click="(noting = { fault: f, action: 'done' }), (note = '')" /></td>
+              <td class="act">
+                <EcButton v-if="f.can_done" label="Fixed" variant="primary" size="sm" @click="(noting = { fault: f, action: 'done' }), (note = '')" />
+                <EcButton v-if="f.can_hold" label="On hold" variant="ghost" size="sm" @click="(noting = { fault: f, action: 'hold' }), (note = '')" />
+                <EcButton v-if="f.can_resume" label="Resume" variant="primary" size="sm" @click="resume(f)" />
+              </td>
             </tr>
           </tbody>
         </table>
@@ -271,6 +291,22 @@ watch(
           </EcField>
           <EcField label="Reopen within" for="rt-reopen" hint="Days after it is fixed">
             <InputNumber v-model="times.reopen_days" input-id="rt-reopen" :min="1" fluid />
+          </EcField>
+        </div>
+        <div class="times">
+          <EcField label="Hours count" for="rt-clock" hint="Working hours skip nights, weekends and holidays">
+            <Select v-model="times.fault_clock" input-id="rt-clock" :options="['Working hours', 'All hours']" fluid />
+          </EcField>
+          <template v-if="times.fault_clock === 'Working hours'">
+            <EcField label="Working day starts" for="rt-starts" hint="24-hour, e.g. 08:00">
+              <InputText id="rt-starts" v-model="times.work_day_starts" fluid />
+            </EcField>
+            <EcField label="Working day ends" for="rt-ends" hint="24-hour, e.g. 17:00">
+              <InputText id="rt-ends" v-model="times.work_day_ends" fluid />
+            </EcField>
+          </template>
+          <EcField label="Escalate further after" for="rt-escalate" hint="Times the target: then the managers' line managers are told">
+            <InputNumber v-model="times.escalate_after" input-id="rt-escalate" :min="1.1" :max="10" :min-fraction-digits="0" :max-fraction-digits="1" fluid />
           </EcField>
         </div>
         <template #footer>
@@ -355,16 +391,22 @@ watch(
 
   <EcModal
     :open="noting !== null"
-    :title="noting ? `${noting.action === 'done' ? 'Fixed' : 'Still not right'}: ${noting.fault.title}` : ''"
-    :description="noting?.action === 'done' ? 'The reporter is told and may reopen it if it is not right.' : 'It goes back to whoever fixed it.'"
+    :title="noting ? `${noting.action === 'done' ? 'Fixed' : noting.action === 'hold' ? 'On hold' : 'Still not right'}: ${noting.fault.title}` : ''"
+    :description="
+      noting?.action === 'done'
+        ? 'The reporter is told and may reopen it if it is not right.'
+        : noting?.action === 'hold'
+          ? 'The clock stops while it waits; the target moves on by the time it was held.'
+          : 'It goes back to whoever fixed it, with a new target from now.'
+    "
     @update:open="(v: boolean) => !v && (noting = null)"
   >
-    <EcField :label="noting?.action === 'done' ? 'What was done' : 'What is still wrong'" for="mt-note">
+    <EcField :label="noting?.action === 'done' ? 'What was done' : noting?.action === 'hold' ? 'What it waits for' : 'What is still wrong'" for="mt-note">
       <Textarea id="mt-note" v-model="note" rows="2" auto-resize fluid />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="noting = null" />
-      <EcButton :label="noting?.action === 'done' ? 'Mark fixed' : 'Reopen'" variant="primary" :disabled="!note.trim()" :loading="busy" @click="confirmNote" />
+      <EcButton :label="noting?.action === 'done' ? 'Mark fixed' : noting?.action === 'hold' ? 'Put on hold' : 'Reopen'" variant="primary" :disabled="!note.trim()" :loading="busy" @click="confirmNote" />
     </template>
   </EcModal>
 </template>

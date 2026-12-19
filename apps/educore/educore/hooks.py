@@ -50,6 +50,8 @@ scheduler_events = {
 		"educore.finance.sponsors.match_bank_transactions",
 		# classes, students and lecturers kept in Moodle, once ICT connects it
 		"educore.learning.moodle.sync_all",
+		# faults past their target: the Facilities Managers, then their line managers (educore.facilities.maintenance)
+		"educore.facilities.maintenance.escalate",
 	],
 	# offers: reminders before the deadline, and unanswered offers lapse
 	"daily": [

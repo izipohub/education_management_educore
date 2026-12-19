@@ -807,6 +807,14 @@ def _facilities_work() -> list:
 		)
 		items.append(_item(_("Vehicles and equipment not returned"), len(bookings.overdue(mine)), "/bookings", {"tab": "campus"}))
 		items.append(_item(_("Faults to assign"), frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": maintenance.REPORTED}), "/maintenance", {"tab": "campus"}))
+		items.append(
+			_item(
+				_("Faults overdue"),
+				frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": ("in", maintenance.OPEN), "due_by": ("<", frappe.utils.now_datetime())}),
+				"/maintenance",
+				{"tab": "campus"},
+			)
+		)
 	items.append(_item(_("Faults to fix"), frappe.db.count("Maintenance Request", {"technician_user": user, "status": maintenance.ASSIGNED}), "/maintenance", {"tab": "jobs"}))
 	return items
 

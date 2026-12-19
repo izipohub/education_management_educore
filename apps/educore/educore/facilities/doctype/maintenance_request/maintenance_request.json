@@ -53,7 +53,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Reported\nAssigned\nDone\nWithdrawn",
+   "options": "Reported\nAssigned\nOn hold\nDone\nWithdrawn",
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -70,6 +70,26 @@
    "fieldname": "due_by",
    "fieldtype": "Datetime",
    "label": "Fixed By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hold_reason",
+   "fieldtype": "Small Text",
+   "label": "On Hold For",
+   "read_only": 1
+  },
+  {
+   "fieldname": "held_since",
+   "fieldtype": "Datetime",
+   "label": "On Hold Since",
+   "read_only": 1
+  },
+  {
+   "fieldname": "escalated",
+   "fieldtype": "Int",
+   "label": "Escalated",
+   "description": "1: the Facilities Managers were told it is overdue; 2: their line managers too",
+   "default": "0",
    "read_only": 1
   },
   {

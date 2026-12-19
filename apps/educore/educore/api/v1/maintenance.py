@@ -5,13 +5,14 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, now_datetime
+from frappe.utils import add_days, cint, flt, now_datetime
 
 from educore.facilities import bookings, maintenance
 
 FIELDS = [
 	"name", "title", "campus", "room", "asset", "status", "priority", "due_by", "description", "photo", "reported_by", "reporter_name",
 	"reporter_kind", "technician", "technician_user", "contractor", "assigned_on", "done_on", "done_note", "reopened", "reopen_note", "creation",
+	"hold_reason", "held_since", "escalated",
 ]
 
 
@@ -27,6 +28,7 @@ def _row(r, user: str) -> dict:
 		"due_by": str(r.due_by) if r.due_by else None,
 		"assigned_on": str(r.assigned_on) if r.assigned_on else None,
 		"done_on": str(r.done_on) if r.done_on else None,
+		"held_since": str(r.held_since) if r.get("held_since") else None,
 		"creation": str(r.creation),
 		"photo": bool(r.photo),
 		"room_name": frappe.db.get_value("Room", r.room, "room_name") if r.room else None,
@@ -36,6 +38,8 @@ def _row(r, user: str) -> dict:
 		"can_assign": r.status in maintenance.OPEN and maintenance.is_manager(doc, user),
 		"can_done": r.status == maintenance.ASSIGNED and (r.technician_user == user or maintenance.is_manager(doc, user)),
 		"can_reopen": maintenance.can_reopen(doc, user),
+		"can_hold": r.status == maintenance.ASSIGNED and maintenance.can_hold(doc, user),
+		"can_resume": r.status == maintenance.ON_HOLD and maintenance.can_hold(doc, user),
 		"can_withdraw": r.status == maintenance.REPORTED and r.reported_by == user,
 	}
 
@@ -53,14 +57,16 @@ def overview() -> dict:
 	mine = frappe.get_all("Maintenance Request", filters={"reported_by": user}, fields=FIELDS, order_by="creation desc", limit=50)
 	managed = _managed(user)
 	campus = (
-		frappe.get_all("Maintenance Request", filters={"campus": ("in", managed), "status": ("in", maintenance.OPEN)}, fields=FIELDS, order_by="due_by asc", limit=300)
+		frappe.get_all("Maintenance Request", filters={"campus": ("in", managed), "status": ("in", (*maintenance.OPEN, maintenance.ON_HOLD))}, fields=FIELDS, order_by="due_by asc", limit=300)
 		+ frappe.get_all(
 			"Maintenance Request", filters={"campus": ("in", managed), "status": maintenance.DONE, "done_on": (">=", add_days(now_datetime(), -14))}, fields=FIELDS, order_by="done_on desc", limit=100
 		)
 		if managed
 		else []
 	)
-	assigned = frappe.get_all("Maintenance Request", filters={"technician_user": user, "status": maintenance.ASSIGNED}, fields=FIELDS, order_by="due_by asc", limit=100)
+	assigned = frappe.get_all(
+		"Maintenance Request", filters={"technician_user": user, "status": ("in", (maintenance.ASSIGNED, maintenance.ON_HOLD))}, fields=FIELDS, order_by="due_by asc", limit=100
+	)
 	settings = frappe.get_cached_doc(maintenance.SETTINGS)
 	return {
 		"mine": [_row(r, user) for r in mine],
@@ -70,6 +76,12 @@ def overview() -> dict:
 		"campuses": frappe.get_all("Campus", filters={"disabled": 0}, pluck="name", order_by="campus_name asc"),
 		"priorities": [{"value": p, "hours": maintenance.hours_for(p)} for p in maintenance.PRIORITIES],
 		"reopen_days": cint(settings.reopen_days) or 7,
+		"clock": {
+			"fault_clock": maintenance._setting("fault_clock"),
+			"work_day_starts": str(maintenance._setting("work_day_starts"))[:5],
+			"work_day_ends": str(maintenance._setting("work_day_ends"))[:5],
+			"escalate_after": flt(maintenance._setting("escalate_after")),
+		},
 		"technicians": frappe.get_all("Employee", filters={"status": "Active", "user_id": ("is", "set")}, fields=["name", "employee_name"], order_by="employee_name asc", limit=0) if managed else [],
 		"contractors": frappe.get_all("Supplier", filters={"disabled": 0}, pluck="name", order_by="name asc") if managed else [],
 		"can_edit_settings": bool({"Facilities Manager"} & set(frappe.get_roles(user))),
@@ -125,6 +137,18 @@ def reopen(name: str, note: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+def hold(name: str, reason: str) -> dict:
+	maintenance.hold(name, reason)
+	return overview()
+
+
+@frappe.whitelist(methods=["POST"])
+def resume(name: str) -> dict:
+	maintenance.resume(name)
+	return overview()
+
+
+@frappe.whitelist(methods=["POST"])
 def withdraw(name: str) -> dict:
 	maintenance.withdraw(name)
 	return overview()
@@ -153,6 +177,16 @@ def save_settings(values: str | dict) -> dict:
 	for p in maintenance.PRIORITIES:
 		doc.set(f"{p.lower()}_hours", cint(values.get(p)))
 	doc.reopen_days = cint(values.get("reopen_days")) or doc.reopen_days
+	if values.get("fault_clock") in (maintenance.WORKING_HOURS, maintenance.ALL_HOURS):
+		doc.fault_clock = values["fault_clock"]
+	for field in ("work_day_starts", "work_day_ends"):
+		if values.get(field):
+			doc.set(field, values[field] if len(values[field]) > 5 else f"{values[field]}:00")
+	if values.get("escalate_after"):
+		doc.escalate_after = flt(values["escalate_after"])
+	for field, value in maintenance.CLOCK_DEFAULTS.items():  # a setting never saved keeps its default
+		if not doc.get(field):
+			doc.set(field, value)
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return overview()

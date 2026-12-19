@@ -96,6 +96,19 @@ def fault_done(doc):
 	)
 
 
+def fault_overdue(doc, users: list[str], further: bool = False):
+	where = frappe.db.get_value("Room", doc.room, "room_name") if doc.room else doc.campus
+	who = frappe.db.get_value("Employee", doc.technician, "employee_name") if doc.technician else (doc.contractor or _("no one yet"))
+	lines = [
+		_("{0}: {1}").format(where, doc.description),
+		_("Priority {0}: it was to be fixed by {1}. Assigned to {2}.").format(_(doc.priority or "Normal").lower(), frappe.format(doc.due_by, "Datetime")[:-3], who),
+	]
+	if further:
+		lines.append(_("The campus's Facilities Manager was told when it first became overdue."))
+	for user in users:
+		notifications.email(user, _("Fault overdue: {0}").format(doc.title), lines, "maintenance?tab=campus", doc, SIGNED)
+
+
 def fault_reopened(doc):
 	for user in set(_managers(doc.campus) + [u for u in [doc.technician_user] if u]):
 		notifications.post(user, _("Fault reopened: {0}").format(doc.title), _("{0}: {1}").format(doc.reporter_name, doc.reopen_note), "/maintenance?tab=campus", doc)
