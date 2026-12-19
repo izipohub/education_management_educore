@@ -66,11 +66,12 @@ def _term(day):
 	)
 
 
-def _no_classes(day) -> bool:
-	return bool(
-		frappe.db.exists("Calendar Event", {"no_classes": 1, "cancelled": 0, "starts_on": ("<=", day), "ends_on": (">=", day)})
-		or frappe.db.exists("Calendar Event", {"no_classes": 1, "cancelled": 0, "starts_on": day, "ends_on": ("is", "not set")})
-	)
+def _no_classes(day, room: str | None = None) -> bool:
+	"""No classes that day on the university calendar, for everyone or the room's campus"""
+	from educore.institution.calendar import no_classes_on
+
+	campus = frappe.get_cached_value("Room", room, "campus") if room else None
+	return bool(no_classes_on(day, campus))
 
 
 def _days(start, end):
@@ -99,7 +100,7 @@ def clashes(room: str, start, end, exclude: str | None = None, statuses=BUSY) ->
 	for day in _days(start, end):
 		from_t, to_t = _window(day, start, end)
 		term = _term(day)
-		if term and not _no_classes(day):
+		if term and not _no_classes(day, room):
 			for s in frappe.get_all(
 				"Timetable Slot",
 				filters={
@@ -166,7 +167,7 @@ def close_affecting(room: str, from_date, to_date, reason: str) -> list[str]:
 			out.append(_("Booking cancelled, {0} told: {1}, {2}").format(b.booker_name, b.title, frappe.format(b.starts_on, "Datetime")))
 	for day in _days(from_date, to_date):
 		term = _term(day)
-		if not term or _no_classes(day):
+		if not term or _no_classes(day, room):
 			continue
 		for s in frappe.get_all(
 			"Timetable Slot",
@@ -215,7 +216,7 @@ def check_slot(doc, method=None):
 		fields=["title", "starts_on", "ends_on", "booker_name", "organisation"],
 	):
 		for day in _days(max(getdate(b.starts_on), start), min(getdate(b.ends_on), getdate(term.term_end_date))):
-			if day.weekday() != weekday or _no_classes(day):
+			if day.weekday() != weekday or _no_classes(day, doc.room):
 				continue
 			from_t, to_t = _window(day, b.starts_on, b.ends_on)
 			if f"{_t(doc.start_time)}:00" < to_t and f"{_t(doc.end_time)}:00" > from_t:

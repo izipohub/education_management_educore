@@ -84,6 +84,26 @@ class TestInstitution(IntegrationTestCase):
 		# a holiday never has classes
 		self.assertEqual(cal.no_classes_on("2027-08-26"), "Heroes' Day")
 
+	def test_a_date_for_one_campus_or_mode_and_public_holidays_added(self):
+		frappe.set_user(REGISTRAR)
+		campus = frappe.get_all("Campus", pluck="name", limit=2)
+		calendar.save_date("2027", title="Regional holiday", category="Other", starts_on="2027-06-15", no_classes=True, campus=campus[0])
+		self.assertEqual(cal.no_classes_on("2027-06-15", campus[0]), "Regional holiday")
+		if len(campus) > 1:
+			self.assertIsNone(cal.no_classes_on("2027-06-15", campus[1]))
+		calendar.save_date("2027", title="Contact week", category="Other", starts_on="2027-06-16", no_classes=True, mode_of_study="Distance")
+		self.assertIsNone(cal.no_classes_on("2027-06-16", campus[0], "Full-time"))
+		self.assertEqual(cal.no_classes_on("2027-06-16", campus[0], "Distance"), "Contact week")
+		try:
+			import holidays  # noqa: F401
+		except ImportError:
+			return
+		before = frappe.db.count("Calendar Event", {"category": cal.HOLIDAY})
+		out = calendar.import_holidays("2027", "NA")
+		self.assertEqual(frappe.db.count("Calendar Event", {"category": cal.HOLIDAY}), before + out["holidays_added"])
+		# each once: again adds nothing
+		self.assertEqual(calendar.import_holidays("2027", "NA")["holidays_added"], 0)
+
 	# --- committees ------------------------------------------------------------------------------------
 
 	def test_staff_read_committees_students_do_not(self):

@@ -62,6 +62,20 @@
    "default": "1"
   },
   {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "description": "Only this campus; blank: every campus"
+  },
+  {
+   "fieldname": "mode_of_study",
+   "fieldtype": "Select",
+   "label": "Mode of Study",
+   "options": "\nFull-time\nPart-time\nDistance\nBlended",
+   "description": "Only students in this mode (a distance programme's contact week); blank: everyone"
+  },
+  {
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"

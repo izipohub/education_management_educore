@@ -14,6 +14,9 @@ export interface CalendarDate {
   no_classes?: boolean;
   for_students?: boolean;
   notes?: string | null;
+  /** a date for one campus or mode of study only (blank: everyone) */
+  campus?: string | null;
+  mode_of_study?: string | null;
   committee?: string;
   /** an examination session not yet published (staff only) */
   draft?: boolean;
@@ -38,6 +41,8 @@ export interface CalendarYear {
   /** the Registrar */
   can_edit: boolean;
   staff: boolean;
+  /** for the Registrar: a date may be for one campus */
+  campuses: string[];
 }
 
 export interface DateInput {
@@ -48,6 +53,8 @@ export interface DateInput {
   no_classes: boolean;
   for_students: boolean;
   notes: string;
+  campus: string | null;
+  mode_of_study: string | null;
 }
 
 const API = "educore.api.v1.calendar";
@@ -56,6 +63,10 @@ export const saveYear = (academic_year: string, starts_on: string, ends_on: stri
   post<CalendarYear>(`${API}.save_year`, { academic_year, starts_on, ends_on, semesters });
 export const saveDate = (academic_year: string, name: string | null, values: DateInput) =>
   post<CalendarYear>(`${API}.save_date`, { academic_year, ...(name ? { name } : {}), ...values });
+export const importHolidays = (academic_year: string, country: string, subdivision?: string | null) =>
+  post<CalendarYear & { holidays_added: number }>(`${API}.import_holidays`, { academic_year, country, ...(subdivision ? { subdivision } : {}) });
+export const holidayCountries = () => get<{ code: string; name: string; subdivisions: string[] }[]>(`${API}.holiday_countries`);
+export const MODES = ["Full-time", "Part-time", "Distance", "Blended"];
 export const cancelDate = (academic_year: string, name: string) => post<CalendarYear>(`${API}.cancel_date`, { academic_year, name });
 
 const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });

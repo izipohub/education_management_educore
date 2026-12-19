@@ -7,7 +7,7 @@ from frappe.utils import getdate, nowdate
 
 from educore.institution import calendar as cal
 
-FIELDS = ("title", "category", "starts_on", "ends_on", "no_classes", "for_students", "notes")
+FIELDS = ("title", "category", "starts_on", "ends_on", "no_classes", "for_students", "notes", "campus", "mode_of_study")
 
 
 def _require():
@@ -48,6 +48,7 @@ def year(academic_year: str | None = None) -> dict:
 		"categories": list(cal.CATEGORIES),
 		"today": nowdate(),
 		"can_edit": cal.can_keep(),
+		"campuses": frappe.get_all("Campus", filters={"disabled": 0}, pluck="name", order_by="campus_name asc") if cal.can_keep() else [],
 		"staff": cal.is_staff(),
 	}
 
@@ -75,6 +76,39 @@ def save_date(academic_year: str, name: str | None = None, **values) -> dict:
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return year(academic_year)
+
+
+@frappe.whitelist(methods=["POST"])
+def import_holidays(academic_year: str, country: str, subdivision: str | None = None) -> dict:
+	"""The country's public holidays for the calendar year the academic year sits in"""
+	_require_keep()
+	y = frappe.db.get_value("Academic Year", academic_year, ["year_start_date", "year_end_date"], as_dict=True)
+	if not y:
+		frappe.throw(_("No such academic year"))
+	added = sum(cal.import_holidays(year, country, subdivision) for year in range(getdate(y.year_start_date).year, getdate(y.year_end_date).year + 1))
+	out = year(academic_year)
+	out["holidays_added"] = added
+	return out
+
+
+@frappe.whitelist(methods=["GET"])
+def holiday_countries() -> list[dict]:
+	"""The countries whose public holidays can be added, the university's own first"""
+	try:
+		from holidays import list_supported_countries
+	except ImportError:
+		return []
+	own = frappe.db.get_single_value("System Settings", "country")
+	rows = []
+	for code, subdivisions in sorted(list_supported_countries().items()):
+		rows.append({"code": code, "subdivisions": list(subdivisions or [])})
+	names = {}
+	for r in rows:
+		name = frappe.db.get_value("Country", {"code": r["code"].lower()}, "name")
+		names[r["code"]] = name or r["code"]
+		r["name"] = names[r["code"]]
+	rows.sort(key=lambda r: (r["name"] != own, r["name"]))
+	return rows
 
 
 @frappe.whitelist(methods=["POST"])

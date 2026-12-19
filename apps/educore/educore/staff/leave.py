@@ -103,7 +103,8 @@ def sync_holidays():
 	days = {}
 	for e in frappe.get_all(
 		"Calendar Event",
-		filters={"category": "Holiday", "cancelled": 0, "starts_on": ("between", (start, end))},
+		# the university's own holidays: one for a campus or a mode of study only is not every member of staff's
+		filters={"category": "Holiday", "cancelled": 0, "starts_on": ("between", (start, end)), "campus": ("is", "not set"), "mode_of_study": ("is", "not set")},
 		fields=["title", "starts_on", "ends_on"],
 	):
 		day = getdate(e.starts_on)

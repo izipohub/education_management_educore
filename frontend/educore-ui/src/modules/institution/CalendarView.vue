@@ -17,7 +17,20 @@ import EcSegmented from "@/core/ui/EcSegmented.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type CalendarDate, type CalendarYear, type Category, cancelDate, getYear, monthOf, saveDate, saveYear, when } from "./calendar";
+import {
+  type CalendarDate,
+  type CalendarYear,
+  type Category,
+  MODES,
+  cancelDate,
+  getYear,
+  holidayCountries,
+  importHolidays,
+  monthOf,
+  saveDate,
+  saveYear,
+  when,
+} from "./calendar";
 
 /**
  * The university calendar for an academic year, month by month: the semesters, registration and examinations (kept
@@ -182,7 +195,17 @@ async function run(action: () => Promise<CalendarYear>, done: string): Promise<b
 
 // a date of the university's own
 const editing = ref<string | null | undefined>(undefined); // undefined: closed; null: new
-const form = ref({ title: "", category: "Other" as Category, starts_on: null as Date | null, ends_on: null as Date | null, no_classes: false, for_students: true, notes: "" });
+const form = ref({
+  title: "",
+  category: "Other" as Category,
+  starts_on: null as Date | null,
+  ends_on: null as Date | null,
+  no_classes: false,
+  for_students: true,
+  notes: "",
+  campus: null as string | null,
+  mode_of_study: null as string | null,
+});
 const ownCategories = computed(() => (data.value?.categories ?? []).filter((c) => !["Teaching", "Registration", "Examinations", "Meeting"].includes(c)).map((c) => ({ value: c, label: c === "Other" ? "University date" : c })));
 function startDate(d?: CalendarDate) {
   form.value = {
@@ -193,6 +216,8 @@ function startDate(d?: CalendarDate) {
     no_classes: d?.no_classes ?? false,
     for_students: d?.for_students ?? true,
     notes: d?.notes ?? "",
+    campus: d?.campus ?? null,
+    mode_of_study: d?.mode_of_study ?? null,
   };
   editing.value = d ? d.name : null;
 }
@@ -208,8 +233,36 @@ async function storeDate() {
     no_classes: f.category === "Holiday" || f.no_classes,
     for_students: f.for_students,
     notes: f.notes,
+    campus: f.campus,
+    mode_of_study: f.mode_of_study,
   };
   if (await run(() => saveDate(year, editing.value ?? null, values), "Date saved")) editing.value = undefined;
+}
+// the country's public holidays added to the year, each once
+const importing = ref(false);
+const countries = ref<{ code: string; name: string; subdivisions: string[] }[]>([]);
+const country = ref<string | null>(null);
+const subdivision = ref<string | null>(null);
+const subdivisions = computed(() => countries.value.find((c) => c.code === country.value)?.subdivisions ?? []);
+async function startImport() {
+  importing.value = true;
+  if (!countries.value.length) countries.value = await holidayCountries().catch(() => []);
+  country.value = countries.value[0]?.code ?? null;
+  subdivision.value = null;
+}
+async function storeImport() {
+  const year = data.value?.academic_year;
+  if (!year || !country.value) return;
+  let added = 0;
+  const ok = await run(async () => {
+    const out = await importHolidays(year, country.value!, subdivision.value);
+    added = out.holidays_added;
+    return out;
+  }, "Public holidays added");
+  if (ok) {
+    importing.value = false;
+    if (!added) toast.add({ severity: "info", summary: "Nothing new", detail: "Every public holiday is on the calendar already", life: 3500 });
+  }
 }
 // a date that will not happen: kept on record, off the calendar
 async function cancelIt() {
@@ -271,6 +324,7 @@ async function storeYear() {
         />
         <template v-if="data?.can_edit">
           <EcButton label="Academic year" variant="secondary" @click="startYear(false)" />
+          <EcButton label="Public holidays" variant="secondary" :disabled="!data.academic_year" @click="startImport" />
           <EcButton label="Add a date" variant="primary" :disabled="!data.academic_year" @click="startDate()" />
         </template>
       </template>
@@ -365,6 +419,14 @@ async function storeYear() {
     <EcField label="Notes" for="d-notes">
       <Textarea id="d-notes" v-model="form.notes" rows="2" auto-resize fluid />
     </EcField>
+    <div class="pair">
+      <EcField label="Campus" for="d-campus" hint="Blank: every campus">
+        <Select v-model="form.campus" input-id="d-campus" :options="data?.campuses ?? []" placeholder="Every campus" show-clear fluid />
+      </EcField>
+      <EcField label="Mode of study" for="d-mode" hint="Blank: everyone">
+        <Select v-model="form.mode_of_study" input-id="d-mode" :options="MODES" placeholder="Everyone" show-clear fluid />
+      </EcField>
+    </div>
     <div class="check">
       <Checkbox v-model="form.no_classes" binary input-id="d-classes" :disabled="form.category === 'Holiday'" />
       <label for="d-classes">No classes (no attendance is taken)</label>
@@ -377,6 +439,19 @@ async function storeYear() {
       <EcButton v-if="editing" label="Cancel the date" variant="quiet-danger" class="remove" :disabled="saving" @click="cancelIt" />
       <EcButton label="Cancel" variant="ghost" @click="editing = undefined" />
       <EcButton label="Save" variant="primary" :disabled="!form.title.trim() || !form.starts_on" :loading="saving" @click="storeDate" />
+    </template>
+  </EcModal>
+
+  <EcModal :open="importing" title="Add public holidays" :description="`The country's public holidays in ${data?.academic_year ?? ''}, each added once, with no classes`" @update:open="(v: boolean) => (importing = v)">
+    <EcField label="Country" for="h-country">
+      <Select v-model="country" input-id="h-country" :options="countries" option-label="name" option-value="code" filter fluid />
+    </EcField>
+    <EcField v-if="subdivisions.length" label="Region" for="h-region" hint="Blank: the national holidays only">
+      <Select v-model="subdivision" input-id="h-region" :options="subdivisions" show-clear fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="importing = false" />
+      <EcButton label="Add" variant="primary" :disabled="!country" :loading="saving" @click="storeImport" />
     </template>
   </EcModal>
 
