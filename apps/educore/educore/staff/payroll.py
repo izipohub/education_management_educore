@@ -38,6 +38,9 @@ REGULAR, OFF_CYCLE = "Regular", "Off-cycle"
 PENDING, IN_PAYROLL, PAID, CANCELLED = "Pending", "In payroll", "Paid", "Cancelled"
 RECALCULATION = "Recalculation"
 APPROVAL = "payroll"
+#: a salary change someone asks for is made once another holder of this approval approves it (Institution Settings)
+SALARY_APPROVAL = "salary_change"
+CHANGE_PENDING, CHANGE_APPROVED, CHANGE_DECLINED, CHANGE_WITHDRAWN = "Pending", "Approved", "Declined", "Withdrawn"
 PREPARE_ROLES = ("Payroll Officer", "HR Manager")
 CONFIRM_ROLES = ("Bursar", "Finance Officer")
 SETTINGS = "Staff Payroll Settings"
@@ -159,6 +162,31 @@ def validate_salary(doc):
 		frappe.throw(_("{0} already has a salary from {1}").format(doc.employee_name or doc.employee, doc.from_date))
 	# a month waiting for approval cannot change under the approver; a paid month is corrected in the next payroll
 	check_change(doc.employee, doc.from_date, None, doc.employee_name)
+	# through Frappe's REST API or the Desk as much as through Payroll: never one's own salary, and (when the
+	# institution asks for it) only a change someone else approved
+	no_own_salary(doc.employee)
+	if changes_need_approval() and not doc.flags.approved_change and not _setting_up():
+		frappe.throw(_("A salary change is made once someone else approves it: ask for it on Payroll > Salaries"), frappe.PermissionError)
+
+
+def _setting_up() -> bool:
+	return frappe.session.user == "Administrator" or bool(frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch)
+
+
+def changes_need_approval() -> bool:
+	from educore.institution import rules
+
+	return rules.on("salary_changes_need_approval")
+
+
+def own_salary(employee: str, user: str | None = None) -> bool:
+	user = user or frappe.session.user
+	return user != "Administrator" and frappe.db.get_value("Employee", employee, "user_id") == user
+
+
+def no_own_salary(employee: str):
+	if own_salary(employee):
+		frappe.throw(_("Nobody changes their own salary: another member of HR or the Payroll Officer asks for it"), frappe.PermissionError)
 
 
 def on_salary_change(doc):
@@ -171,19 +199,160 @@ def salary_of(employee: str, on):
 	return frappe.get_doc("Staff Salary", name) if name else None
 
 
+SALARY_FIELDS = ("basic", *ALLOWANCES)
+
+
+def _clean(values: dict) -> dict:
+	out = {f: flt(values.get(f)) for f in SALARY_FIELDS}
+	out["pension_member"] = 1 if values.get("pension_member", 1) in (1, "1", True) else 0
+	out["note"] = (values.get("note") or "").strip() or None
+	return out
+
+
 def set_salary(employee: str, from_date, values: dict):
-	"""A new salary from a date (the same date: corrected); earlier salaries stay, for the months they paid"""
+	"""A new salary from a date (the same date: corrected); earlier salaries stay, for the months they paid. Where the
+	institution asks for a second person (the default), this asks for the change (a Salary Change) and the salary is
+	made only once someone else holding the salary change approval approves it; returns the Salary Change, or the
+	Staff Salary when it is made at once."""
 	_require_prepare()
+	no_own_salary(employee)
+	values = _clean(values)
+	if flt(values["basic"]) <= 0:
+		frappe.throw(_("Enter the basic salary"))
+	if any(values[f] < 0 for f in ALLOWANCES):
+		frappe.throw(_("An allowance cannot be negative"))
+	who = frappe.db.get_value("Employee", employee, "employee_name") or employee
+	check_change(employee, from_date, None, who)
+	if not changes_need_approval() or frappe.session.user == "Administrator":
+		return _apply(employee, from_date, values)
+	if frappe.db.exists("Salary Change", {"employee": employee, "status": CHANGE_PENDING}):
+		frappe.throw(_("A change to {0}'s salary is already waiting for approval: withdraw it first").format(who))
+	current = salary_of(employee, from_date)
+	change = frappe.get_doc(
+		{
+			"doctype": "Salary Change",
+			"employee": employee,
+			"from_date": getdate(from_date),
+			**values,
+			"status": CHANGE_PENDING,
+			"current_basic": flt(current.basic) if current else 0,
+			"current_allowances": sum(flt(current.get(f)) for f in ALLOWANCES) if current else 0,
+			"requested_by": frappe.session.user,
+			"requested_on": now_datetime(),
+		}
+	)
+	change.flags.ignore_permissions = True
+	change.insert()
+	from educore.staff import notify
+
+	notify.salary_change_asked(change)
+	return change
+
+
+def _apply(employee: str, from_date, values: dict):
 	existing = frappe.db.get_value("Staff Salary", {"employee": employee, "from_date": getdate(from_date)})
 	doc = frappe.get_doc("Staff Salary", existing) if existing else frappe.new_doc("Staff Salary")
 	doc.update({"employee": employee, "from_date": getdate(from_date)})
-	for f in ("basic", *ALLOWANCES):
+	for f in SALARY_FIELDS:
 		doc.set(f, flt(values.get(f)))
-	doc.pension_member = 1 if values.get("pension_member", 1) in (1, "1", True) else 0
+	doc.pension_member = values.get("pension_member", 1)
 	doc.note = values.get("note")
+	doc.flags.ignore_permissions = True
+	doc.flags.approved_change = True
+	doc.save()
+	return doc
+
+
+def can_decide_change(doc, user: str | None = None) -> bool:
+	user = user or frappe.session.user
+	return (
+		doc.status == CHANGE_PENDING
+		and approvals.can(SALARY_APPROVAL, user)
+		and (doc.requested_by != user or user == "Administrator")
+		and not own_salary(doc.employee, user)
+	)
+
+
+def decide_change(name: str, approve: bool, note: str | None = None):
+	"""Approve (the salary is made) or decline a salary change someone else asked for"""
+	approvals.require(SALARY_APPROVAL)
+	doc = frappe.get_doc("Salary Change", name)
+	if doc.status != CHANGE_PENDING:
+		frappe.throw(_("This salary change is not waiting for approval"))
+	if doc.requested_by == frappe.session.user and frappe.session.user != "Administrator":
+		frappe.throw(_("You asked for this salary change: someone else approves it"), frappe.PermissionError)
+	no_own_salary(doc.employee)
+	note = (note or "").strip() or None
+	if not approve and not note:
+		frappe.throw(_("Say why the salary change is declined"))
+	if approve:
+		salary = _apply(doc.employee, doc.from_date, {f: doc.get(f) for f in (*SALARY_FIELDS, "pension_member", "note")})
+		doc.staff_salary = salary.name
+	doc.status = CHANGE_APPROVED if approve else CHANGE_DECLINED
+	doc.decided_by, doc.decided_on, doc.decision_note = frappe.session.user, now_datetime(), note
+	doc.flags.ignore_permissions = True
+	doc.save()
+	from educore.staff import notify
+
+	notify.salary_change_decided(doc)
+	return doc
+
+
+def withdraw_change(name: str):
+	doc = frappe.get_doc("Salary Change", name)
+	if doc.status != CHANGE_PENDING:
+		frappe.throw(_("This salary change is not waiting for approval"))
+	if doc.requested_by != frappe.session.user and frappe.session.user != "Administrator":
+		frappe.throw(_("Only the person who asked for a salary change withdraws it"), frappe.PermissionError)
+	doc.status = CHANGE_WITHDRAWN
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return doc
+
+
+def _money(v) -> str:
+	return frappe.format(flt(v, 2), {"fieldtype": "Float", "precision": 2})
+
+
+def changes_since(doc) -> list[dict]:
+	"""For the approver of a month's payroll: what changed since the last approved month. New and leaving staff,
+	salary changes, and staff whose net pay moved by more than the set percentage (Institution Settings)."""
+	from educore.institution import rules
+
+	if doc.get("run_type") == OFF_CYCLE:
+		return []
+	before_run = frappe.db.get_value(
+		"Payroll Run", {"period": ("<", doc.period), "status": APPROVED, "run_type": REGULAR}, ["name", "period"], as_dict=True, order_by="period desc"
+	)
+	if not before_run:
+		return []
+	before = {l.employee: l for l in frappe.get_doc("Payroll Run", before_run.name).lines}
+	now = {l.employee: l for l in doc.lines}
+	percent = flt(rules.number("payroll_change_flag_percent"))
+	then_end, now_end = get_last_day(before_run.period), get_last_day(doc.period)
+	total = lambda s: flt(s.basic) + sum(flt(s.get(f)) for f in ALLOWANCES) if s else 0
+	out = []
+	for employee, line in now.items():
+		row = {"employee": employee, "employee_name": line.employee_name, "net": flt(line.net), "net_before": None}
+		was = before.get(employee)
+		if not was:
+			out.append({**row, "kind": "new", "detail": _("Not paid the month before")})
+			continue
+		row["net_before"] = flt(was.net)
+		old, new = salary_of(employee, then_end), salary_of(employee, now_end)
+		if old and new and old.name != new.name and total(old) != total(new):
+			out.append(
+				{**row, "kind": "salary", "detail": _("Salary changed from N${0} to N${1} a month, from {2}").format(
+					_money(total(old)), _money(total(new)), getdate(new.from_date).strftime("%d %B %Y")
+				)}
+			)
+		elif percent > 0 and flt(was.net) and abs(flt(line.net) - flt(was.net)) * 100 / abs(flt(was.net)) > percent:
+			out.append({**row, "kind": "net", "detail": _("Net pay moved by {0}%").format(round((flt(line.net) - flt(was.net)) * 100 / abs(flt(was.net))))})
+	for employee, was in before.items():
+		if employee not in now:
+			out.append({"employee": employee, "employee_name": was.employee_name, "net": None, "net_before": flt(was.net), "kind": "left", "detail": _("Paid the month before, not this month")})
+	order = {"salary": 0, "new": 1, "left": 2, "net": 3}
+	return sorted(out, key=lambda r: (order[r["kind"]], r["employee_name"] or ""))
 
 
 # --- the month ----------------------------------------------------------------------------------------------
@@ -456,6 +625,10 @@ def _fill(doc, period, employees: list[str] | None, note: str | None = None):
 	name = doc.name
 	# adjustments this draft held go back to waiting, and are taken again below where they still fit
 	frappe.db.sql("update `tabPayroll Adjustment` set status = %s, payroll_run = null where payroll_run = %s and status = %s", (PENDING, name, IN_PAYROLL))
+	# a leaver whose last day falls in this month is owed their leave (educore.staff.final_pay)
+	from educore.staff import final_pay
+
+	final_pay.ensure_payouts(staff_for(period) if employees is None else _employee_rows(employees), period)
 	pending = _pending(employees, name)
 	claimed = staff_claims.for_payroll(period, name)
 	if employees is None:
@@ -618,7 +791,7 @@ def leave_changed(doc, method=None):
 def add_adjustment(employee: str, amount, reason: str, kind: str = "Correction", basic_amount=0, for_period=None):
 	"""The Payroll Officer's own adjustment for the next payroll; the payroll approver sees it on the line"""
 	_require_prepare()
-	if kind not in ("Arrears", "Final pay", "Correction", "Other"):
+	if kind not in ("Arrears", "Final pay", "Correction", "Other"):  # leave paid on leaving: educore.staff.final_pay
 		frappe.throw(_("Choose arrears, final pay, a correction or other"))
 	if not flt(amount):
 		frappe.throw(_("Enter the amount: negative to deduct"))
@@ -670,6 +843,11 @@ def submit(name: str):
 		frappe.throw(_("This payroll is already {0}").format(_(doc.status).lower()))
 	if not doc.lines:
 		frappe.throw(_("Nobody is paid in this payroll"))
+	from educore.staff import final_pay
+
+	waiting = final_pay.unconfirmed(doc.name)
+	if waiting:
+		frappe.throw(_("HR has not yet confirmed the leave days owed to {0}").format(", ".join(waiting)))
 	if not confirmed():
 		frappe.throw(_("Finance has not yet confirmed the tax tables (PAYE, Social Security, pension): payroll cannot go for approval until it has"))
 	doc.status, doc.submitted_on = SUBMITTED, now_datetime()

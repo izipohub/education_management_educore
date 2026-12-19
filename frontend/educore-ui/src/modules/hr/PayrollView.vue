@@ -22,16 +22,21 @@ import SettingRow from "@/core/ui/SettingRow.vue";
 import StatTile from "@/core/ui/StatTile.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  type Adjustment,
   type Adjustments,
   type NewAdjustment,
   type PayrollOverview,
   type Run,
+  type SalaryChange,
   type SalaryRow,
+  type Salaries,
   type TaxTables,
   addAdjustment,
   cancelAdjustment,
+  confirmLeavePayout,
   confirmTaxTables,
   decideRun,
+  decideSalaryChange,
   getAdjustments,
   getPayroll,
   getRun,
@@ -43,6 +48,7 @@ import {
   saveTaxTables,
   setSalary,
   submitRun,
+  withdrawSalaryChange,
 } from "./payroll";
 
 /**
@@ -57,7 +63,7 @@ const router = useRouter();
 const tab = ref<Tab>((route.query.tab as Tab) || "months");
 const overview = ref<PayrollOverview | null>(null);
 const run = ref<Run | null>(null);
-const salaries = ref<{ rows: SalaryRow[]; can_edit: boolean } | null>(null);
+const salaries = ref<Salaries | null>(null);
 const tables = ref<TaxTables | null>(null);
 const adjustments = ref<Adjustments | null>(null);
 const error = ref("");
@@ -101,7 +107,7 @@ watch(tab, async (t) => {
 const tabs = computed(() => [
   { value: "months" as Tab, label: "Months", count: overview.value?.to_decide || undefined },
   { value: "adjustments" as Tab, label: "Adjustments", count: overview.value?.pending_adjustments || undefined },
-  { value: "salaries" as Tab, label: "Salaries" },
+  { value: "salaries" as Tab, label: "Salaries", count: overview.value?.salary_changes_to_decide || undefined },
   { value: "tables" as Tab, label: "Tax tables", count: overview.value && !overview.value.settings.confirmed ? 1 : undefined },
 ]);
 
@@ -173,6 +179,22 @@ async function saveAdjustment() {
     overview.value = await getPayroll();
   }
 }
+// a leaver's leave paid on leaving: HR confirms the days
+const confirming = ref<Adjustment | null>(null);
+const confirmDays = ref<number | null>(null);
+function openConfirm(a: Adjustment) {
+  confirming.value = a;
+  confirmDays.value = a.leave_days;
+}
+async function saveConfirm() {
+  if (!confirming.value || confirmDays.value === null) return;
+  const out = await act(() => confirmLeavePayout(confirming.value!.name, confirmDays.value!), "Leave days confirmed");
+  if (out) {
+    adjustments.value = out;
+    confirming.value = null;
+    overview.value = await getPayroll();
+  }
+}
 async function cancelAdj(name: string) {
   const out = await act(() => cancelAdjustment(name), "Adjustment cancelled");
   if (out) {
@@ -206,13 +228,36 @@ async function saveSalary() {
   const { from, pension_member, ...values } = form;
   const out = await act(
     () => setSalary(editing.value!.employee, toIsoDate(from!), { ...values, pension_member: pension_member ? 1 : 0 }),
-    "Salary saved",
+    salaries.value?.needs_approval ? "Salary change sent for approval" : "Salary saved",
   );
   if (out) {
     salaries.value = out;
     editing.value = null;
   }
 }
+const waiting = computed(() => (salaries.value?.changes ?? []).filter((c) => c.status === "Pending"));
+const decided = computed(() => (salaries.value?.changes ?? []).filter((c) => c.status !== "Pending").slice(0, 10));
+const changeTotal = (c: SalaryChange) => c.basic + allowances(c);
+const declining = ref<SalaryChange | null>(null);
+const declineNote = ref("");
+async function afterChange(out: Salaries | undefined) {
+  if (!out) return;
+  salaries.value = out;
+  declining.value = null;
+  overview.value = await getPayroll();
+}
+async function approveChange(c: SalaryChange) {
+  await afterChange(await act(() => decideSalaryChange(c.name, true), "Salary change approved"));
+}
+async function declineChange() {
+  if (!declining.value) return;
+  const name = declining.value.name;
+  await afterChange(await act(() => decideSalaryChange(name, false, declineNote.value), "Salary change declined"));
+}
+async function withdrawChange(c: SalaryChange) {
+  await afterChange(await act(() => withdrawSalaryChange(c.name), "Salary change withdrawn"));
+}
+const KIND_LABELS = { salary: "Salary changed", new: "New", left: "Not paid", net: "Net pay moved" } as const;
 
 // --- tax tables ---------------------------------------------------------------------------------------------
 const t = reactive({
@@ -296,6 +341,22 @@ async function confirmTables() {
               You prepared this payroll, so another approver must decide it.
             </p>
             <p v-if="run.run_type === 'Off-cycle' && run.note" class="ec-muted own">Why this extra payroll: {{ run.note }}</p>
+            <div v-if="run.changes?.length" class="changes">
+              <h3>Changes since the month before</h3>
+              <table class="ec-table">
+                <thead>
+                  <tr><th>Staff member</th><th>Change</th><th class="num">Net before</th><th class="num">Net now</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="c in run.changes" :key="`${c.kind}-${c.employee}`">
+                    <td>{{ c.employee_name }}<span class="sub">{{ KIND_LABELS[c.kind] }}</span></td>
+                    <td>{{ c.detail }}</td>
+                    <td class="num">{{ c.net_before === null ? "" : formatMoney(c.net_before) }}</td>
+                    <td class="num">{{ c.net === null ? "" : formatMoney(c.net) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <template v-if="run.can_prepare || run.can_decide || run.can_off_cycle" #footer>
               <EcButton v-if="run.can_off_cycle" label="Extra payroll" variant="ghost" size="sm" @click="openExtra" />
               <template v-if="run.can_prepare">
@@ -412,10 +473,26 @@ async function confirmTables() {
           <tbody>
             <tr v-for="a in adjustments.rows" :key="a.name">
               <td>{{ a.employee_name }}<span class="sub">{{ a.kind }}{{ a.for_month ? `, ${a.for_month}` : "" }}</span></td>
-              <td>{{ a.reason }}<span class="sub">{{ a.source === "Recalculation" ? "Worked out by the payroll" : a.added_by_name }}</span></td>
+              <td>
+                {{ a.reason }}
+                <span class="sub">{{
+                  a.source === "Recalculation"
+                    ? "Worked out by the payroll"
+                    : a.source === "Leave payout"
+                      ? a.confirmed_by_name
+                        ? `Days confirmed by ${a.confirmed_by_name}`
+                        : a.needs_confirmation
+                          ? "Waiting for HR to confirm the days"
+                          : "Worked out from the leave balance"
+                      : a.added_by_name
+                }}</span>
+              </td>
               <td class="num">{{ formatMoney(a.amount) }}</td>
               <td><StatusTag kind="adjustment" :value="a.status" /><span v-if="a.payroll_run" class="sub">{{ a.payroll_run }}</span></td>
-              <td class="act"><EcButton v-if="a.can_cancel" label="Cancel" variant="ghost" size="sm" :loading="busy" @click="cancelAdj(a.name)" /></td>
+              <td class="act">
+                <EcButton v-if="a.can_confirm" label="Confirm days" variant="ghost" size="sm" :loading="busy" @click="openConfirm(a)" />
+                <EcButton v-if="a.can_cancel" label="Cancel" variant="ghost" size="sm" :loading="busy" @click="cancelAdj(a.name)" />
+              </td>
             </tr>
           </tbody>
         </table>
@@ -424,7 +501,32 @@ async function confirmTables() {
         </template>
       </EcPanel>
 
-      <EcPanel v-else-if="tab === 'salaries'" title="Salaries" note="A change applies from the date given; a date in a month already paid is settled in the next payroll" flush>
+      <template v-else-if="tab === 'salaries'">
+      <EcPanel v-if="waiting.length" title="Salary changes waiting for approval" note="Made once someone other than the person who asked approves them" flush>
+        <table class="ec-table">
+          <thead>
+            <tr><th>Staff member</th><th class="num">Before</th><th class="num">New a month</th><th>From</th><th>Asked for by</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in waiting" :key="c.name">
+              <td>{{ c.employee_name }}<span v-if="c.note" class="sub">{{ c.note }}</span></td>
+              <td class="num">{{ formatMoney(c.current_basic + c.current_allowances) }}</td>
+              <td class="num strong">{{ formatMoney(changeTotal(c)) }}<span class="sub">Basic {{ formatMoney(c.basic) }}</span></td>
+              <td>{{ formatDate(c.from_date) }}</td>
+              <td>{{ c.requested_by_name }}<span class="sub">{{ formatDate(c.requested_on) }}</span></td>
+              <td class="act">
+                <template v-if="c.can_decide">
+                  <EcButton label="Decline" variant="ghost" size="sm" @click="(declining = c), (declineNote = '')" />
+                  <EcButton label="Approve" variant="primary" size="sm" :loading="busy" @click="approveChange(c)" />
+                </template>
+                <EcButton v-else-if="c.can_withdraw" label="Withdraw" variant="ghost" size="sm" @click="withdrawChange(c)" />
+                <span v-else class="ec-muted">Another approver decides</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </EcPanel>
+      <EcPanel title="Salaries" :note="salaries?.needs_approval ? 'A change applies from the date given once someone else approves it; a date in a month already paid is settled in the next payroll' : 'A change applies from the date given; a date in a month already paid is settled in the next payroll'" flush>
         <EcSkeleton v-if="!salaries" shape="lines" :rows="6" label="Loading" />
         <table v-else class="ec-table">
           <thead>
@@ -440,11 +542,34 @@ async function confirmTables() {
                 <td>{{ s.salary.pension_member ? "Member" : "Not a member" }}</td>
               </template>
               <td v-else colspan="4" class="ec-muted">No salary set</td>
-              <td class="act"><EcButton v-if="salaries.can_edit" :label="s.salary ? 'Change' : 'Set'" variant="ghost" size="sm" @click="edit(s)" /></td>
+              <td class="act">
+                <span v-if="s.waiting" class="ec-muted">Change waiting for approval</span>
+                <span v-else-if="s.own && salaries.can_edit" class="ec-muted">Your own salary</span>
+                <EcButton v-else-if="salaries.can_edit" :label="s.salary ? 'Change' : 'Set'" variant="ghost" size="sm" @click="edit(s)" />
+              </td>
             </tr>
           </tbody>
         </table>
       </EcPanel>
+      <EcPanel v-if="decided.length" title="Recently decided salary changes" flush>
+        <table class="ec-table">
+          <thead>
+            <tr><th>Staff member</th><th class="num">New a month</th><th>From</th><th>Decision</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in decided" :key="c.name">
+              <td>{{ c.employee_name }}<span class="sub">Asked for by {{ c.requested_by_name }}</span></td>
+              <td class="num">{{ formatMoney(changeTotal(c)) }}</td>
+              <td>{{ formatDate(c.from_date) }}</td>
+              <td>
+                <StatusTag kind="salaryChange" :value="c.status" />
+                <span class="sub">{{ [c.decided_by_name, c.decision_note].filter(Boolean).join(": ") }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </EcPanel>
+      </template>
 
       <template v-else-if="tab === 'tables'">
         <EcSkeleton v-if="!tables" shape="lines" :rows="6" label="Loading" />
@@ -591,6 +716,21 @@ async function confirmTables() {
   </EcModal>
 
   <EcModal
+    :open="declining !== null"
+    :title="`Decline the salary change: ${declining?.employee_name ?? ''}`"
+    description="The person who asked for it is told why."
+    @update:open="(v: boolean) => !v && (declining = null)"
+  >
+    <EcField label="Why" for="decline-note">
+      <Textarea id="decline-note" v-model="declineNote" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="declining = null" />
+      <EcButton label="Decline" variant="danger" :disabled="!declineNote.trim()" :loading="busy" @click="declineChange" />
+    </template>
+  </EcModal>
+
+  <EcModal
     :open="editing !== null"
     :title="`Salary: ${editing?.employee_name ?? ''}`"
     description="Amounts a month. If the date is in a month already paid, the difference is paid or deducted in the next payroll."
@@ -622,9 +762,37 @@ async function confirmTables() {
       <EcButton label="Save" variant="primary" :disabled="!form.from || !form.basic" :loading="busy" @click="saveSalary" />
     </template>
   </EcModal>
+
+  <EcModal
+    :open="confirming !== null"
+    :title="`Leave owed: ${confirming?.employee_name ?? ''}`"
+    description="Annual leave not taken by the last day, paid with the last payroll. Correct the days if the balance is wrong."
+    @update:open="(v: boolean) => !v && (confirming = null)"
+  >
+    <div class="form">
+      <EcField label="Leave days owed" for="leave-owed" :hint="confirming?.daily_rate ? `${formatMoney(confirming.daily_rate)} a day` : undefined">
+        <InputNumber v-model="confirmDays" input-id="leave-owed" :min="0" :max-fraction-digits="1" fluid />
+      </EcField>
+      <p v-if="confirming?.daily_rate && confirmDays !== null" class="ec-muted">Paid: {{ formatMoney(confirmDays * confirming.daily_rate) }}</p>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="confirming = null" />
+      <EcButton label="Confirm days" variant="primary" :disabled="confirmDays === null" :loading="busy" @click="saveConfirm" />
+    </template>
+  </EcModal>
 </template>
 
 <style scoped>
+.changes {
+  margin-top: 1rem;
+}
+
+.changes h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
 .page {
   display: grid;
   gap: 1rem;

@@ -119,3 +119,39 @@ def carried_leave_warning(employee: str, days: float, until):
 			_("Please agree with them when they take it."),
 		]
 		_deliver(manager, _("Carried leave to schedule: {0}").format(doc.employee_name), _body(_first(manager), lines, "staff-leave"), doc)
+
+
+def _salary(doc) -> str:
+	total = frappe.utils.flt(doc.basic) + sum(frappe.utils.flt(doc.get(f)) for f in ("housing_allowance", "transport_allowance", "other_allowance"))
+	return "N$" + frappe.format(frappe.utils.flt(total, 2), {"fieldtype": "Float", "precision": 2})
+
+
+def salary_change_asked(doc):
+	"""To everyone who may approve the salary change: not the person who asked, nor the staff member it is for"""
+	from educore.access import approvals
+	from educore.staff.payroll import SALARY_APPROVAL
+
+	own = frappe.db.get_value("Employee", doc.employee, "user_id")
+	subject = _("Salary change to approve: {0}").format(doc.employee_name)
+	when = formatdate(doc.from_date, "d MMMM yyyy")
+	for user in approvals.users_holding(SALARY_APPROVAL):
+		if user in (doc.requested_by, own):
+			continue
+		lines = [_("{0} asks to change {1}'s salary to {2} a month from {3}.").format(get_fullname(doc.requested_by), doc.employee_name, _salary(doc), when)]
+		if doc.note:
+			lines.append(doc.note)
+		_deliver(user, subject, _body(_first(user), lines, "payroll"), doc)
+
+
+def salary_change_decided(doc):
+	approved = doc.status == "Approved"
+	subject = (_("Salary change approved: {0}") if approved else _("Salary change declined: {0}")).format(doc.employee_name)
+	when = formatdate(doc.from_date, "d MMMM yyyy")
+	lines = [
+		(_("{0} approved the change to {1}'s salary from {2}.") if approved else _("{0} declined the change to {1}'s salary from {2}.")).format(
+			get_fullname(doc.decided_by), doc.employee_name, when
+		)
+	]
+	if doc.decision_note:
+		lines.append(doc.decision_note)
+	_deliver(doc.requested_by, subject, _body(_first(doc.requested_by), lines, "payroll"), doc)
