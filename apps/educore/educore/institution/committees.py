@@ -9,7 +9,7 @@ appeals committee decided (educore.academics.discipline), a policy version appro
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, nowdate
+from frappe.utils import cint, getdate, nowdate
 
 KEEP_ROLES = ("Registrar",)
 CHAIR, SECRETARY = "Chair", "Secretary"
@@ -89,6 +89,17 @@ def members(committee: str, on=None) -> list:
 	return [m for m in frappe.get_cached_doc("Committee", committee).members if in_office(m, on)]
 
 
+def quorum(committee: str, on=None) -> int:
+	"""The members present for the committee to decide: its own number, else more than half of those in office"""
+	own = cint(frappe.get_cached_value("Committee", committee, "quorum"))
+	return own or len(members(committee, on)) // 2 + 1
+
+
+def cited(resolution: str) -> bool:
+	"""A resolution another record rests on: a decision it is about, or a policy version it approved"""
+	return bool(frappe.db.get_value("Committee Resolution", resolution, "reference_name") or frappe.db.exists("Policy Version", {"resolution": resolution}))
+
+
 def is_secretary(committee: str, user: str | None = None) -> bool:
 	user = user or frappe.session.user
 	return any(m.user == user and m.role == SECRETARY for m in members(committee))
@@ -164,12 +175,11 @@ def resolution(
 		frappe.throw(_("{0} is not one of the university's committees; the Registrar adds it under Committees").format(committee or "?"))
 	if not on or getdate(on) > getdate(nowdate()):
 		frappe.throw(_("Give the date of the resolution (not in the future)"))
-	existing = frappe.db.get_value("Committee Resolution", {"reference": reference}, ["name", "committee", "reference_name", "status"], as_dict=True)
+	# references are the committee's own: a faculty board's 1/2027 is not Senate's
+	existing = frappe.db.get_value("Committee Resolution", {"committee": committee, "reference": reference}, ["name", "committee", "reference_name", "status"], as_dict=True)
 	if existing:
 		if existing.status == RESCINDED:
 			frappe.throw(_("Resolution {0} was rescinded").format(reference))
-		if existing.committee != committee:
-			frappe.throw(_("{0} is a resolution of {1}, not of {2}").format(reference, existing.committee, committee))
 		if doctype and name and existing.reference_name and existing.reference_name != name:
 			frappe.throw(_("Resolution {0} is about {1} already").format(reference, existing.reference_name))
 		if doctype and name and not existing.reference_name:
