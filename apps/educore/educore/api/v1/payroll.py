@@ -211,7 +211,7 @@ def salaries() -> dict:
 	_require()
 	today = nowdate()
 	staff = payroll.staff_for(today)
-	waiting = {c.employee: c for c in _changes(payroll.CHANGE_PENDING)}
+	waiting = {c["employee"]: c for c in _changes(payroll.CHANGE_PENDING)}
 	out = []
 	for e in staff:
 		s = payroll.salary_of(e.name, "9999-12-31")
