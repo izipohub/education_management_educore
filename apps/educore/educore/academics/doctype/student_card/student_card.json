@@ -21,7 +21,8 @@
   "replaces",
   "replacement_reason",
   "fee_invoice",
-  "printed"
+  "printed",
+  "prints"
  ],
  "fields": [
   {
@@ -112,6 +113,13 @@
    "fieldtype": "Int",
    "label": "Times Printed",
    "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "prints",
+   "fieldtype": "Table",
+   "label": "Prints",
+   "options": "Student Card Print",
    "read_only": 1
   }
  ],

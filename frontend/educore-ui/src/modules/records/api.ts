@@ -149,6 +149,8 @@ export interface StudentCard {
   replacement_reason: string | null;
   fee_invoice: string | null;
   printed: number;
+  /** each print: the first, then reprints with their reason */
+  prints: { printed_on: string; printed_by: string; reason: string | null; fee_invoice: string | null }[];
 }
 export interface CardsWaiting {
   academic_year: string | null;

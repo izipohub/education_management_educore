@@ -12,6 +12,7 @@
   "graduation_needs_clearance",
   "transcript_fee",
   "card_replacement_fee",
+  "free_card_reprints",
   "transcript_needs_clearance",
   "rules_column",
   "max_credits",
@@ -99,6 +100,13 @@
    "label": "Student Card Replacement Fee",
    "default": "0",
    "description": "Invoiced when a lost or damaged student card is replaced; the first card is free. 0: free."
+  },
+  {
+   "fieldname": "free_card_reprints",
+   "fieldtype": "Int",
+   "label": "Free Card Reprints",
+   "default": "1",
+   "description": "Reprints of the same card free of charge; each reprint after these is invoiced the replacement fee. A reprint always needs a reason."
   },
   {
    "fieldname": "transcript_needs_clearance",

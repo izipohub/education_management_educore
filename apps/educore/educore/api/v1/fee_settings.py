@@ -8,7 +8,7 @@ balance allowed and the deposit before registering (Registration Settings); and 
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from educore.api.v1 import admission_setup, registration_setup
 
@@ -25,6 +25,12 @@ REGISTRATION_FIELDS = (
 	"max_outstanding", "deposit_type", "deposit_value", "clearance_max_owing", "graduation_needs_clearance", "transcript_fee",
 	"transcript_needs_clearance", "card_replacement_fee",
 )
+
+
+def _free_reprints() -> int:
+	from educore.academics import cards
+
+	return cards.free_reprints()
 
 
 def can_edit() -> bool:
@@ -52,7 +58,7 @@ def settings() -> dict:
 		"regional_countries": [r.country for r in admission.regional_countries],
 		"funding_routes": frappe.get_all("Funding Route", fields=["name", "pays_application_fee", "active"], order_by="sort_order asc, name asc"),
 		"countries": frappe.get_all("Country", pluck="name", order_by="name asc"),
-		"registration": {f: registration.get(f) for f in REGISTRATION_FIELDS},
+		"registration": {**{f: registration.get(f) for f in REGISTRATION_FIELDS}, "free_card_reprints": _free_reprints()},
 		"late_fees": [
 			{"name": p.name, "academic_year": p.academic_year, "late_until": str(p.late_until) if p.late_until else None, "late_fee": flt(p.late_fee)}
 			for p in periods
@@ -135,6 +141,10 @@ def save(data: dict | str) -> dict:
 			doc.transcript_fee = flt(registration["transcript_fee"], 2)
 			if doc.transcript_fee < 0:
 				frappe.throw(_("The transcript fee cannot be negative"))
+		if "free_card_reprints" in registration:
+			doc.free_card_reprints = cint(registration["free_card_reprints"])
+			if doc.free_card_reprints < 0:
+				frappe.throw(_("Free card reprints cannot be negative"))
 		if "card_replacement_fee" in registration:
 			doc.card_replacement_fee = flt(registration["card_replacement_fee"], 2)
 			if doc.card_replacement_fee < 0:
