@@ -110,10 +110,13 @@ def sync_holidays():
 		while day <= getdate(e.ends_on or e.starts_on) and day <= end:
 			days[day] = (e.title, 0)
 			day = add_days(day, 1)
+	from educore.institution import rules
+
+	weekend = rules.weekend()
 	day = start
 	while day <= end:
-		if day.weekday() >= 5 and day not in days:
-			days[day] = (_("Saturday") if day.weekday() == 5 else _("Sunday"), 1)
+		if day.weekday() in weekend and day not in days:
+			days[day] = (_(rules.DAYS[day.weekday()]), 1)
 		day = add_days(day, 1)
 	for day in sorted(days):
 		title, weekly = days[day]

@@ -452,3 +452,66 @@ class TestFinalPay(IntegrationTestCase):
 		frappe.set_user(PAYROLL)
 		payroll.prepare(DECEMBER)
 		self.assertIsNone(final_pay.existing(self.lecturer))
+
+
+class TestPayrollRules(IntegrationTestCase):
+	"""Salary dates, the weekend, dated tax tables and the bank payment list (Institution Settings, payroll)"""
+
+	def setUp(self):
+		if not frappe.db.exists("Payroll Run", "PAY-2026-11"):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("payroll_rules_test")
+		self.addCleanup(frappe.clear_document_cache, payroll.SETTINGS, payroll.SETTINGS)
+		if frappe.db.exists("Payroll Run", payroll.run_name(DECEMBER)):
+			frappe.delete_doc("Payroll Run", payroll.run_name(DECEMBER), force=True)
+		self.lecturer = frappe.db.get_value("Employee", {"user_id": LECTURER})
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="payroll_rules_test")
+
+	def test_a_salary_starts_on_the_1st_unless_the_university_allows_any_day(self):
+		salary = payroll.salary_of(self.lecturer, "2026-12-31")
+		values = {"basic": flt(salary.basic) * 2, "pension_member": salary.pension_member}
+		frappe.set_user(PAYROLL)
+		self.assertRaisesRegex(frappe.ValidationError, "1st", payroll.set_salary, self.lecturer, "2026-12-16", values)
+		frappe.db.set_single_value("Institution Settings", "salary_changes_any_day", 1)
+		frappe.db.set_single_value("Institution Settings", "salary_changes_need_approval", 0)
+		payroll.set_salary(self.lecturer, "2026-12-16", values)
+		line = payroll.line_for(frappe._dict(payroll._employee_rows([self.lecturer])[0]), DECEMBER)
+		# half the month at each rate: more than the old salary, less than the new
+		self.assertGreater(line["basic"], flt(salary.basic) * line["paid_days"] / line["working_days"])
+		self.assertLess(line["basic"], flt(salary.basic) * 2)
+
+	def test_the_weekend_is_the_universitys(self):
+		from educore.institution import rules
+
+		self.assertEqual(rules.weekend(), {5, 6})
+		frappe.db.set_single_value("Institution Settings", "weekend_days", "Friday, Saturday")
+		self.assertEqual(rules.weekend(), {4, 5})
+		days = payroll._working("2026-12-01", "2026-12-31", set())
+		self.assertFalse([d for d in days if d.weekday() in (4, 5)])
+		self.assertTrue([d for d in days if d.weekday() == 6])
+
+	def test_tables_for_another_year_stop_the_payroll(self):
+		frappe.db.set_single_value(payroll.SETTINGS, {"tables_valid_from": "2026-03-01", "tables_valid_to": "2026-11-30"})
+		frappe.clear_document_cache(payroll.SETTINGS, payroll.SETTINGS)
+		frappe.set_user(PAYROLL)
+		run = payroll.prepare(DECEMBER)
+		self.assertRaisesRegex(frappe.ValidationError, "tax tables apply", payroll.submit, run.name)
+
+	def test_only_finance_downloads_the_payment_list_and_again_needs_a_reason(self):
+		doc = frappe.get_doc("Payroll Run", "PAY-2026-11")
+		rows = payroll.payment_list(doc) if doc.status == payroll.APPROVED else []
+		frappe.set_user(PAYROLL)
+		self.assertRaises(frappe.PermissionError, payroll.record_export, doc, rows, b"x")
+		frappe.set_user(BURSAR)
+		if doc.prepared_by == BURSAR:
+			self.skipTest("the demo payroll was prepared by the Bursar")
+		payroll.record_export(doc, rows, b"x")
+		doc.reload()
+		self.assertIn(BURSAR, doc.exports)
+		self.assertRaises(frappe.ValidationError, payroll.record_export, doc, rows, b"x")
+		payroll.record_export(doc, rows, b"x", "The bank rejected the first file")
+		self.assertTrue(all(r["account"] for r in rows))

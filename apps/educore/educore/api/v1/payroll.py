@@ -100,6 +100,8 @@ def run(name: str) -> dict:
 	lines = [{f: l.get(f) for f in LINE_FIELDS} for l in doc.lines]
 	banks: dict[str, dict] = {}
 	for l in doc.lines:
+		if not l.bank_ac_no:
+			continue  # paid another way: listed under no_bank, never in the bank's file
 		b = banks.setdefault(l.bank_name or "", {"bank": l.bank_name or "", "staff": 0, "amount": 0.0})
 		b["staff"] += 1
 		b["amount"] = flt(b["amount"] + flt(l.net), 2)
@@ -115,6 +117,9 @@ def run(name: str) -> dict:
 		"own": doc.prepared_by == frappe.session.user,
 		"settings": _settings_summary(),
 		"changes": payroll.changes_since(doc),
+		# the bank payment list: Finance downloads it, each download recorded (educore.staff.payroll.record_export)
+		"can_export": bool(set(frappe.get_roles()) & set(payroll.EXPORT_ROLES)) and doc.prepared_by != frappe.session.user,
+		"exports": [line for line in (doc.exports or "").splitlines() if line],
 	}
 
 
@@ -197,8 +202,8 @@ def decide(name: str, approve: int | str, note: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def payment_list(name: str, bank: str | None = None, format: str = "csv"):
-	"""The bank payment list as CSV or Excel, for Finance to load into the bank"""
+def payment_list(name: str, bank: str | None = None, format: str = "csv", reason: str | None = None):
+	"""The bank payment list as CSV or Excel, for Finance to load into the bank; each download is recorded"""
 	_require()
 	doc = frappe.get_doc("Payroll Run", name)
 	rows = payroll.payment_list(doc, bank or None)
@@ -215,6 +220,7 @@ def payment_list(name: str, bank: str | None = None, format: str = "csv"):
 		csv.writer(out).writerows([header, *data])
 		content = out.getvalue().encode("utf-8")
 		frappe.local.response.filename = f"{stem}.csv"
+	payroll.record_export(doc, rows, content, reason)
 	frappe.local.response.filecontent = content
 	frappe.local.response.type = "download"
 

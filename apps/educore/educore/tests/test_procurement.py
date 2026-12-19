@@ -172,6 +172,8 @@ class TestProcurement(IntegrationTestCase):
 		frappe.set_user(BURSAR)
 		self.assertIn(disposal.name, [d["name"] for d in purchase_requests.overview()["disposals"]])
 		purchase_requests.decide_disposal(disposal.name, 1)
+		frappe.set_user(STORES)
+		self.assertRaises(frappe.PermissionError, assets.scrap_asset, laptop)  # Finance writes it off, not the requester
 		frappe.set_user("Administrator")
 		assets.scrap_asset(laptop)
 		self.assertEqual(frappe.db.get_value("Asset", laptop, "status"), "Scrapped")

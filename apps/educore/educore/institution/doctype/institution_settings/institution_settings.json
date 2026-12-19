@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-19 13:00:00.000000",
+ "modified": "2026-12-19 16:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -176,6 +176,20 @@
    "fieldtype": "Section Break",
    "label": "Payroll",
    "description": "Kept by HR and the Bursar."
+  },
+  {
+   "fieldname": "weekend_days",
+   "fieldtype": "Data",
+   "label": "Weekend days",
+   "default": "Saturday, Sunday",
+   "description": "Days nobody works, for leave, attendance and payroll, e.g. Friday, Saturday. The staff holiday list is rebuilt when this changes."
+  },
+  {
+   "fieldname": "salary_changes_any_day",
+   "fieldtype": "Check",
+   "label": "A salary change may start on any day",
+   "default": "0",
+   "description": "Off: a salary change starts on the 1st of a month. On: the month is paid at each salary for the working days it was in force."
   },
   {
    "fieldname": "payroll_corrects_paid_months",
@@ -500,6 +514,8 @@
   "claim_max_teaching_hours",
   "claim_teaching_own_classes",
   "payroll_section",
+  "weekend_days",
+  "salary_changes_any_day",
   "payroll_corrects_paid_months",
   "payroll_off_cycle_runs",
   "salary_changes_need_approval",

@@ -194,6 +194,27 @@ def on_salary_change(doc):
 	recalculate(doc.employee, doc.from_date)
 
 
+def _any_day() -> bool:
+	from educore.institution import rules
+
+	return rules.on("salary_changes_any_day")
+
+
+def _salary_days(employee: str, days: list) -> dict:
+	"""The salary in force on each of these days ({day: Staff Salary}), read once per salary"""
+	rows = frappe.get_all("Staff Salary", filters={"employee": employee}, fields=["name", "from_date"], order_by="from_date asc")
+	docs, out = {}, {}
+	for day in days:
+		current = None
+		for r in rows:
+			if getdate(r.from_date) <= day:
+				current = r.name
+		if current:
+			docs.setdefault(current, frappe.get_doc("Staff Salary", current))
+			out[day] = docs[current]
+	return out
+
+
 def salary_of(employee: str, on):
 	name = frappe.db.get_value("Staff Salary", {"employee": employee, "from_date": ("<=", getdate(on))}, "name", order_by="from_date desc")
 	return frappe.get_doc("Staff Salary", name) if name else None
@@ -222,6 +243,8 @@ def set_salary(employee: str, from_date, values: dict):
 	if any(values[f] < 0 for f in ALLOWANCES):
 		frappe.throw(_("An allowance cannot be negative"))
 	who = frappe.db.get_value("Employee", employee, "employee_name") or employee
+	if getdate(from_date).day != 1 and not _any_day():
+		frappe.throw(_("A salary change starts on the 1st of a month (Institution Settings, payroll)"))
 	check_change(employee, from_date, None, who)
 	if not changes_need_approval() or frappe.session.user == "Administrator":
 		return _apply(employee, from_date, values)
@@ -369,9 +392,12 @@ def _holidays(start, end) -> set:
 
 
 def _working(start, end, holidays: set) -> list:
+	from educore.institution import rules
+
+	weekend = rules.weekend()  # the university's own (Institution Settings), Saturday and Sunday by default
 	out, day = [], getdate(start)
 	while day <= getdate(end):
-		if day not in holidays and day.weekday() < 5:
+		if day not in holidays and day.weekday() not in weekend:
 			out.append(day)
 		day = add_days(day, 1)
 	return out
@@ -439,9 +465,20 @@ def line_for(
 	r = lambda v: flt(v, 2)
 	pension_member = salary.pension_member if earnings else (salary_of(employee["name"], end) or frappe._dict(pension_member=0)).pension_member
 
+	# a salary that changed during the month: each paid for the working days it was in force (where the university
+	# lets a change start on any day); otherwise the month's salary on its last day
+	by_day = _salary_days(employee["name"], served) if earnings and month and _any_day() else {}
+	mixed = len({s.name for s in by_day.values()}) > 1
+
+	def month_part(field):
+		if not mixed:
+			return flt(salary.get(field)) * factor
+		share = paid / len(served) if served else 0
+		return sum(flt(s.get(field)) for s in by_day.values()) / len(month) * share
+
 	def work_out(adjs):
-		basic = r(flt(salary.basic) * factor)
-		allowances = {f: r(flt(salary.get(f)) * factor) for f in ALLOWANCES}
+		basic = r(month_part("basic"))
+		allowances = {f: r(month_part(f)) for f in ALLOWANCES}
 		adj_total, adj_basic = r(sum(flt(a.get("amount")) for a in adjs)), r(sum(flt(a.get("basic_amount")) for a in adjs))
 		gross = r(basic + sum(allowances.values()) + r(claims) + adj_total)
 		pension_base = max(basic + adj_basic, 0)
@@ -657,6 +694,7 @@ def _fill(doc, period, employees: list[str] | None, note: str | None = None):
 	doc.total_pension = flt(sum(flt(l.pension_employee) + flt(l.pension_employer) for l in doc.lines), 2)
 	doc.total_net = flt(sum(flt(l.net) for l in doc.lines), 2)
 	doc.prepared_by, doc.prepared_on = frappe.session.user, now_datetime()
+	doc.tax_signature = _signature(settings)  # submitting refuses if the tables change after this
 	doc.flags.ignore_permissions = True
 	if doc.run_type == OFF_CYCLE and not doc.lines:
 		frappe.throw(_("Nobody chosen has anything to be paid: a late joiner's month, an adjustment or a claim"))
@@ -848,6 +886,14 @@ def submit(name: str):
 	waiting = final_pay.unconfirmed(doc.name)
 	if waiting:
 		frappe.throw(_("HR has not yet confirmed the leave days owed to {0}").format(", ".join(waiting)))
+	tables = frappe.get_cached_doc(SETTINGS)
+	if doc.tax_signature and doc.tax_signature != _signature(tables):
+		frappe.throw(_("The tax tables changed after this payroll was worked out: work it out again first"))
+	period = getdate(doc.period)
+	if (tables.tables_valid_from and period < get_first_day(tables.tables_valid_from)) or (tables.tables_valid_to and period > getdate(tables.tables_valid_to)):
+		frappe.throw(_("The tax tables apply from {0} to {1}: Finance sets the tables for {2} first").format(
+			tables.tables_valid_from or "-", tables.tables_valid_to or "-", period.strftime("%B %Y")
+		))
 	if not confirmed():
 		frappe.throw(_("Finance has not yet confirmed the tax tables (PAYE, Social Security, pension): payroll cannot go for approval until it has"))
 	doc.status, doc.submitted_on = SUBMITTED, now_datetime()
@@ -897,14 +943,47 @@ def payment_list(doc, bank: str | None = None) -> list[dict]:
 	reference = _("Salary {0}").format(getdate(doc.period).strftime("%b %Y"))
 	if doc.run_type == OFF_CYCLE:
 		reference = _("Extra pay {0}").format(getdate(doc.period).strftime("%b %Y"))
+	# staff with no bank account are left out of the bank's file and listed apart (no_account), to be paid another way
 	rows = [
-		{"bank": l.bank_name or _("No bank account"), "name": l.employee_name, "employee": l.employee, "account": l.bank_ac_no or "", "amount": flt(l.net, 2), "reference": reference}
+		{"bank": l.bank_name, "name": l.employee_name, "employee": l.employee, "account": l.bank_ac_no, "amount": flt(l.net, 2), "reference": reference}
 		for l in doc.lines
-		if flt(l.net) > 0
+		if flt(l.net) > 0 and l.bank_ac_no
 	]
 	if bank:
 		rows = [r for r in rows if r["bank"] == bank]
 	return sorted(rows, key=lambda r: (r["bank"], r["name"]))
+
+
+def no_account(doc) -> list[dict]:
+	"""Staff the payroll pays who have no bank account on record"""
+	return [{"employee": l.employee, "name": l.employee_name, "amount": flt(l.net, 2)} for l in doc.lines if flt(l.net) > 0 and not l.bank_ac_no]
+
+
+#: who downloads the bank payment list: Finance, never the people who prepared the payroll
+EXPORT_ROLES = ("Bursar", "Finance Officer", "Accounts Manager")
+
+
+def record_export(doc, rows: list[dict], content: bytes, reason: str | None = None):
+	"""Only Finance downloads the bank payment list; each download is kept on the payroll (who, when, total and a
+	fingerprint of the file), and a second download needs a reason, so a list loaded into the bank twice is seen"""
+	import hashlib
+
+	from frappe.utils import get_fullname
+
+	if not set(frappe.get_roles()) & set(EXPORT_ROLES) or frappe.session.user == doc.prepared_by:
+		frappe.throw(_("Finance downloads the bank payment list, not whoever prepared the payroll"), frappe.PermissionError)
+	if doc.exports and not (reason or "").strip():
+		frappe.throw(_("The payment list was already downloaded: say why it is needed again"))
+	line = _("{0} {1} ({2}): {3} staff, N$ {4}, file {5}{6}").format(
+		now_datetime().strftime("%Y-%m-%d %H:%M"),
+		get_fullname(frappe.session.user),
+		frappe.session.user,
+		len(rows),
+		frappe.utils.fmt_money(sum(r["amount"] for r in rows), precision=2),
+		hashlib.sha256(content).hexdigest()[:12],
+		f"; {reason.strip()}" if (reason or "").strip() else "",
+	)
+	frappe.db.set_value("Payroll Run", doc.name, "exports", f"{doc.exports or ''}\n{line}".strip(), update_modified=False)
 
 
 # --- payslips -----------------------------------------------------------------------------------------------

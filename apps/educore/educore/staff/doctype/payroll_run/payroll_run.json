@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 15:00:00.000000",
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 16:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -135,6 +135,20 @@
    "fieldtype": "Table",
    "label": "Lines",
    "options": "Payroll Run Line"
+  },
+  {
+   "fieldname": "tax_signature",
+   "fieldtype": "Small Text",
+   "label": "Tax tables used",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "exports",
+   "fieldtype": "Small Text",
+   "label": "Payment lists downloaded",
+   "read_only": 1,
+   "description": "Who downloaded the bank payment list, when, its total and file fingerprint."
   }
  ],
  "permissions": [
