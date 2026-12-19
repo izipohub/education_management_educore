@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { ApiError, get, post, setCsrfToken } from "@/core/api/client";
+import { connection, markSignedIn } from "@/core/api/connection";
 import type { Me } from "@/types/session";
 
 /**
@@ -29,11 +30,18 @@ export const useSession = defineStore("session", () => {
       const data = await get<Me>("educore.api.v1.session.me");
       me.value = data;
       setCsrfToken(data.csrf_token);
+      markSignedIn(true);
+      connection.unreachable = false;
     } catch (error) {
       // a guest gets 403 from a login-only method: not signed in, not an error
-      if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) throw error;
+      if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) {
+        // the server could not be reached, or failed: the shell says so, with Retry
+        if (!loaded.value && error instanceof ApiError && (error.status === 0 || error.status >= 500)) connection.unreachable = true;
+        throw error;
+      }
       me.value = null;
       setCsrfToken(null);
+      markSignedIn(false);
     } finally {
       loaded.value = true;
     }
@@ -59,6 +67,7 @@ export const useSession = defineStore("session", () => {
     } finally {
       me.value = null;
       setCsrfToken(null);
+      markSignedIn(false);
     }
   }
 

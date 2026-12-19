@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import { checkSession } from "./connection";
 
 /**
  * The one way the app talks to Frappe. Frappe's whitelisted methods live at /api/method/<dotted.path>
@@ -9,6 +10,19 @@ export const http = axios.create({
   baseURL: "/",
   withCredentials: true,
   headers: { Accept: "application/json" },
+  // a stalled request ends with a message instead of a spinner that never stops
+  timeout: 30_000,
+});
+
+// a call refused because the session ended while the person worked: the shell asks them to sign in again
+http.interceptors.response.use(undefined, async (error: unknown) => {
+  if (error instanceof AxiosError && error.response && !String(error.config?.url ?? "").includes("get_logged_user")) {
+    void checkSession(error.response.status, async () => {
+      const response = await http.get<{ message: string }>("/api/method/frappe.auth.get_logged_user");
+      return response.data.message;
+    });
+  }
+  return Promise.reject(error);
 });
 
 let csrfToken: string | null = null;
@@ -70,7 +84,11 @@ export function toApiError(error: unknown): ApiError {
   if (error instanceof AxiosError) {
     const status = error.response?.status ?? 0;
     const body = error.response?.data as FrappeErrorBody | undefined;
-    const fallback = status ? `Request failed (${status})` : "The server could not be reached";
+    const fallback = status
+      ? `Request failed (${status})`
+      : error.code === "ECONNABORTED"
+        ? "EduCore took too long to answer. Try again."
+        : "The server could not be reached";
     return new ApiError(frappeErrorMessage(body, fallback), status, body?.exc_type ?? null);
   }
   return new ApiError(String(error), 0, null);
