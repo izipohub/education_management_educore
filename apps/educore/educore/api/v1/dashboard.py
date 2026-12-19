@@ -389,12 +389,26 @@ def _teaching() -> dict:
 # --- what is waiting for you ----------------------------------------------------------------------------
 
 
-def _item(label: str, count: int, path: str, query: dict | None = None, urgent: bool = False) -> dict | None:
-	"""One queue on the home's list; urgent: what waits is already past its date (the home puts it first)"""
+def _item(
+	label: str, count: int, path: str, query: dict | None = None, urgent: bool = False, since: str | None = None, due: str | None = None
+) -> dict | None:
+	"""One queue on the home's list. urgent: what waits is already past its date (the home puts it first); since: when
+	the oldest of it came in; due: the nearest date by which some of it should be done"""
 	if not count:
 		return None
 	item = {"label": label, "count": count, "to": {"path": path, **({"query": query} if query else {})}}
-	return {**item, "urgent": True} if urgent else item
+	if urgent:
+		item["urgent"] = True
+	if since:
+		item["since"] = str(since)[:10]
+	if due:
+		item["due"] = str(due)[:10]
+	return item
+
+
+def _oldest(rows: list[dict], field: str) -> str | None:
+	"""The earliest date of a field among a queue's rows"""
+	return min((str(r[field])[:10] for r in rows if r.get(field)), default=None)
 
 
 def _safely(build) -> list:
@@ -524,7 +538,8 @@ def _lecturer_work() -> list:
 def _registry_work() -> list:
 	from educore.api.v1 import transcripts
 
-	items = [_item(_("Transcripts to issue"), transcripts.queue()["counts"]["Requested"], "/transcripts")]
+	waiting = transcripts.queue()
+	items = [_item(_("Transcripts to issue"), waiting["counts"]["Requested"], "/transcripts", since=_oldest(waiting["rows"], "requested_on"))]
 	if _has(ENROLMENT) and frappe.has_permission("Student Applicant", "read"):
 		items.append(_item(_("First-year students to enrol"), _to_enrol(), "/registrations", {"group": "first-year"}))
 	return items
@@ -588,11 +603,19 @@ def _approval_work(mine: list[str]) -> list:
 
 	builders = {
 		"admission_decision": lambda: [
-			_item(_("Applications to decide"), admissions.applications(status="Applied", page_length=1)["counts"]["Applied"], "/admissions", {"status": "Applied"})
+			_item(
+				_("Applications to decide"),
+				(apps := admissions.applications(status="Applied", page_length=1))["counts"]["Applied"],
+				"/admissions",
+				{"status": "Applied"},
+				since=_oldest(apps["rows"], "application_date"),
+			)
 		],
 		"exam_timetable": lambda: [_item(_("Examination timetables to publish"), _timetables_to_publish(), "/examination-timetable")],
 		"graduation": lambda: [_item(_("Graduation candidates to confirm"), _graduation_candidates(), "/graduation", {"tab": "Eligible"})],
-		"studies_request": lambda: [_item(_("Changes to studies to decide"), studies_requests.queue()["counts"]["Submitted"], "/changes-to-studies")],
+		"studies_request": lambda: [
+			_item(_("Changes to studies to decide"), (q := studies_requests.queue())["counts"]["Submitted"], "/changes-to-studies", since=_oldest(q["rows"], "submitted_on"))
+		],
 		"registration": lambda: [
 			_item(_("Registrations to approve"), registration.queue()["counts"][reg_rules.SUBMITTED], "/registrations", {"group": "senior"}),
 			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"}),
@@ -873,11 +896,13 @@ def _service_work() -> list:
 	from educore.academics.service_requests import OFFICES
 
 	rows = [r for r in service_requests.queue()["rows"] if r["status"] in ("Submitted", "In progress")]
-	overdue = _item(_("Student enquiries overdue"), sum(1 for r in rows if r["overdue"]), "/enquiries", {"tab": "overdue"}, urgent=True)
+	late = [r for r in rows if r["overdue"]]
+	overdue = _item(_("Student enquiries overdue"), len(late), "/enquiries", {"tab": "overdue"}, urgent=True, since=_oldest(late, "submitted_on"))
 	# the Registrar oversees the offices: only what is late; those who answer see everything waiting
 	if not set(frappe.get_roles()) & set(OFFICES.values()):
 		return [overdue]
-	return [overdue, _item(_("Student enquiries to answer"), len(rows), "/enquiries")]
+	on_time = [r for r in rows if not r["overdue"]]
+	return [overdue, _item(_("Student enquiries to answer"), len(rows), "/enquiries", since=_oldest(rows, "submitted_on"), due=_oldest(on_time, "due_on"))]
 
 
 def _discipline_work() -> list:

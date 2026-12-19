@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkItem } from "@/modules/home/api";
-import { OTHER, areaOf, daysUntil, groupNote, groupWork, whenLabel } from "@/modules/home/work";
+import { OTHER, areaOf, daysUntil, groupNote, groupWork, waitLabel, whenLabel } from "@/modules/home/work";
 
 const item = (label: string, path: string, count = 1, urgent = false): WorkItem => ({ label, count, to: { path }, urgent });
 
@@ -48,6 +48,18 @@ describe("the home's Needs you list", () => {
   });
 });
 
+describe("how long a queue has waited", () => {
+  const q = (extra: Partial<WorkItem>): WorkItem => ({ ...item("Enquiries", "/enquiries", 3), ...extra });
+  it("gives the due date first, else the oldest item's age", () => {
+    expect(waitLabel(q({ due: "2027-01-23", since: "2027-01-02" }), "2027-01-19")).toBe("Due in 4 days");
+    expect(waitLabel(q({ due: "2027-01-19" }), "2027-01-19")).toBe("Due today");
+    expect(waitLabel(q({ due: "2027-01-12" }), "2027-01-19")).toMatch(/^Was due .*12 Jan/);
+    expect(waitLabel(q({ since: "2027-01-18" }), "2027-01-19")).toBe("Oldest waiting 1 day");
+    expect(waitLabel(q({ since: "2027-01-19" }), "2027-01-19")).toBe("Oldest from today");
+    expect(waitLabel(q({}), "2027-01-19")).toBeNull();
+  });
+});
+
 describe("the Needs you panel", async () => {
   const { mount } = await import("@vue/test-utils");
   const NeedsYou = (await import("@/modules/home/NeedsYou.vue")).default;
@@ -55,7 +67,7 @@ describe("the Needs you panel", async () => {
 
   it("heads each part of the job when there is more than one, late items first and flagged", () => {
     const w = mount(NeedsYou, {
-      props: { items: [item("Marks to moderate", "/approvals", 11), item("Registers to take this week", "/attendance", 3, true)] },
+      props: { today: "2027-01-19", items: [item("Marks to moderate", "/approvals", 11), item("Registers to take this week", "/attendance", 3, true)] },
       global: { stubs },
     });
     expect(w.findAll("h3").map((h) => h.text())).toEqual(["Teaching", "Department"]);
@@ -64,9 +76,10 @@ describe("the Needs you panel", async () => {
   });
 
   it("shows no headings for one part of the job, and says so when nothing waits", () => {
-    const one = mount(NeedsYou, { props: { items: [item("Transcripts to issue", "/transcripts", 2)] }, global: { stubs } });
+    const one = mount(NeedsYou, { props: { today: "2027-01-19", items: [{ ...item("Transcripts to issue", "/transcripts", 2), since: "2027-01-14" }] }, global: { stubs } });
     expect(one.findAll("h3")).toHaveLength(0);
-    const none = mount(NeedsYou, { props: { items: [] }, global: { stubs } });
+    expect(one.text()).toContain("Oldest waiting 5 days");
+    const none = mount(NeedsYou, { props: { today: "2027-01-19", items: [] }, global: { stubs } });
     expect(none.text()).toContain("Nothing is waiting for you");
   });
 });
