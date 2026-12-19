@@ -239,6 +239,6 @@ class TestMaternityPerConfinement(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, leave.apply, self.employee, leave.MATERNITY, "2028-10-20", "2028-11-05", "")
 
 	def test_by_calendar_year_where_the_university_chooses_it(self):
-		frappe.db.set_single_value("Staff Leave Settings", "maternity_per_confinement", 0)
+		frappe.db.set_single_value("Staff Leave Settings", "maternity_by_calendar_year", 1)
 		self.assertFalse(leave.per_event(leave.MATERNITY))
 		self.assertRaises(frappe.ValidationError, leave.apply, self.employee, leave.MATERNITY, "2027-11-01", "2028-01-23", "")

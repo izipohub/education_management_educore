@@ -43,8 +43,9 @@ CARRY_MONTHS, CARRY_MONTHS_AGREED = 4, 6
 #: the written warning comes this many days before carried leave lapses
 WARN_DAYS = 30
 OPEN, APPROVED, REJECTED, CANCELLED = "Open", "Approved", "Rejected", "Cancelled"
-#: leave given per event (a confinement), not per year, where the university chooses it (Staff Leave Settings)
-PER_EVENT = {MATERNITY: "maternity_per_confinement"}
+#: leave given per event (a confinement), not per year, unless the university chooses the calendar year (Staff Leave
+#: Settings: the setting that turns it off, stored so that an unsaved setting means per event)
+PER_EVENT = {MATERNITY: "maternity_by_calendar_year"}
 #: an event's allocation is taken within this many days of its first day
 EVENT_DAYS = 365
 EVENT_NOTE = "per confinement"
@@ -194,12 +195,11 @@ def can_decide(doc, user: str | None = None) -> bool:
 
 
 def per_event(leave_type: str) -> bool:
-	"""Given per event (a confinement), not per year: the university's choice, on by default"""
+	"""Given per event (a confinement), not per year: unless the university chose the calendar year"""
 	setting = PER_EVENT.get(leave_type)
 	if not setting:
 		return False
-	row = frappe.db.sql("select value from tabSingles where doctype = 'Staff Leave Settings' and field = %s", setting)
-	return cint(row[0][0] if row else 1) == 1
+	return not cint(frappe.db.get_single_value("Staff Leave Settings", setting))
 
 
 def _event_allocation(employee: str, leave_type: str, on):

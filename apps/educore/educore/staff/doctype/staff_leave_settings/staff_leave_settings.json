@@ -43,11 +43,11 @@
    "description": "At least 84 (twelve weeks)."
   },
   {
-   "fieldname": "maternity_per_confinement",
+   "fieldname": "maternity_by_calendar_year",
    "fieldtype": "Check",
-   "label": "Maternity leave per confinement, not per calendar year",
-   "default": "1",
-   "description": "Each confinement gives the full maternity leave, to be taken within twelve months of its first day, and it may run into the next year. Off: by calendar year, and the leave may not cross 31 December."
+   "label": "Maternity leave by calendar year, not per confinement",
+   "default": "0",
+   "description": "Off (usual): each confinement gives the full maternity leave, taken within twelve months of its first day, and it may run into the next year. On: by calendar year, and the leave may not cross 31 December."
   }
  ],
  "permissions": [

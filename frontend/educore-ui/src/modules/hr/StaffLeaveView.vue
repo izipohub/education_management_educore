@@ -63,7 +63,7 @@ async function load() {
       carried.value = (await getCarried()).rows;
       entitlements.value = await getEntitlements();
       Object.assign(days, Object.fromEntries(entitlements.value.types.map((t) => [t.setting, t.days])));
-      perConfinement.value = entitlements.value.per_event.maternity_per_confinement ?? true;
+      perConfinement.value = entitlements.value.per_event["Maternity Leave"] ?? true;
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -147,12 +147,12 @@ async function extend() {
 const days = reactive<Record<string, number>>({});
 const perConfinement = ref(true);
 const changed = computed(
-  () => (entitlements.value?.types ?? []).some((t) => days[t.setting] !== t.days) || perConfinement.value !== (entitlements.value?.per_event.maternity_per_confinement ?? true),
+  () => (entitlements.value?.types ?? []).some((t) => days[t.setting] !== t.days) || perConfinement.value !== (entitlements.value?.per_event["Maternity Leave"] ?? true),
 );
 async function saveDays() {
   busy.value = true;
   try {
-    entitlements.value = await saveEntitlements({ ...days, maternity_per_confinement: perConfinement.value });
+    entitlements.value = await saveEntitlements({ ...days, per_event: { "Maternity Leave": perConfinement.value } });
     toast.add({ severity: "success", summary: "Entitlements saved", life: 3000 });
   } catch (e) {
     toast.add({ severity: "error", summary: e instanceof Error ? e.message : String(e), life: 6000 });
