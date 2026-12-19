@@ -29,6 +29,7 @@ SETTINGS_DEFAULTS = {
 	"notify_students": 1,
 	"clearance_max_owing": 0,
 	"graduation_needs_clearance": 1,
+	"free_card_reprints": 1,
 }
 
 
