@@ -148,6 +148,44 @@ def check_paper(doc, method=None):
 			frappe.throw(_("{0} is not free: {1}. The Facilities Manager can move the booking.").format(name, "; ".join(problems)))
 
 
+def close_affecting(room: str, from_date, to_date, reason: str) -> list[str]:
+	"""A room closed from to: its bookings then are cancelled (each booker told why); what else is in it then, as
+	lines for the Facilities Manager to pass on (classes for the Timetable Officer, papers for Examinations)"""
+	from educore.academics.timetable import _t
+	from educore.facilities import bookings
+
+	name = frappe.db.get_value("Room", room, "room_name") or room
+	out = []
+	for b in frappe.get_all(
+		"Facility Booking",
+		filters={"room": room, "status": ("in", (bookings.WAITING, bookings.CONFIRMED)), "starts_on": ("<=", f"{to_date} 23:59:59"), "ends_on": (">=", f"{from_date} 00:00:00")},
+		fields=["name", "title", "starts_on", "booker_name"],
+	):
+		if get_datetime(b.starts_on) > now_datetime():
+			bookings.cancel(b.name, _("{0} is closed: {1}").format(name, reason))
+			out.append(_("Booking cancelled, {0} told: {1}, {2}").format(b.booker_name, b.title, frappe.format(b.starts_on, "Datetime")))
+	for day in _days(from_date, to_date):
+		term = _term(day)
+		if not term or _no_classes(day):
+			continue
+		for s in frappe.get_all(
+			"Timetable Slot",
+			filters={"room": room, "academic_year": term.academic_year, "semester": term.term_name, "day": DAYS[day.weekday()]},
+			fields=["student_group", "start_time", "end_time"],
+		):
+			line = _("Class to move: {0}, {1} {2} to {3}").format(s.student_group, _(DAYS[day.weekday()]), _t(s.start_time), _t(s.end_time))
+			if line not in out:
+				out.append(line)
+	for p in frappe.get_all(
+		"Examination Paper",
+		filters={"exam_date": ("between", (getdate(from_date), getdate(to_date)))},
+		fields=["name", "student_group", "exam_date"],
+	):
+		if frappe.db.exists("Examination Paper Room", {"parent": p.name, "room": room}):
+			out.append(_("Examination to move: {0} on {1}").format(p.student_group, frappe.format(p.exam_date, "Date")))
+	return out
+
+
 def check_slot(doc, method=None):
 	"""Timetable Slot validate: no confirmed booking in the room at those hours on any day of the semester ahead"""
 	from educore.academics.timetable import _t
@@ -159,6 +197,18 @@ def check_slot(doc, method=None):
 		return
 	start = max(getdate(term.term_start_date), getdate(now_datetime()))
 	weekday = DAYS.index(doc.day)
+	# a closure of the room: refused when it covers every week left, a warning when only some
+	weeks = [d for d in _days(start, term.term_end_date) if d.weekday() == weekday]
+	closed = [d for d in weeks if closures(doc.room, d, d)]
+	if weeks and len(closed) == len(weeks):
+		frappe.throw(_("{0} is closed for the rest of the semester").format(frappe.db.get_value("Room", doc.room, "room_name")))
+	if closed:
+		frappe.msgprint(
+			_("{0} is closed on {1}: move the class those weeks").format(
+				frappe.db.get_value("Room", doc.room, "room_name"), ", ".join(frappe.format(d, "Date") for d in closed[:5])
+			),
+			alert=True,
+		)
 	for b in frappe.get_all(
 		"Facility Booking",
 		filters={"room": doc.room, "status": ("in", BUSY), "starts_on": ("<=", f"{term.term_end_date} 23:59:59"), "ends_on": (">=", f"{start} 00:00:00")},
