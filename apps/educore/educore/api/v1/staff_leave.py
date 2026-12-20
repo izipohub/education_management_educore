@@ -135,6 +135,8 @@ def settings() -> dict:
 		],
 		"can_edit": "HR Manager" in frappe.get_roles(),
 		"modified": str(s.modified) if s.modified else None,
+		# leave given per event rather than per year (educore.staff.leave.PER_EVENT)
+		"per_event": {t: leave.per_event(t) for t in leave.PER_EVENT},
 	}
 
 
@@ -147,6 +149,10 @@ def save_settings(values: dict | str) -> dict:
 	for _t, (_m, setting, *_r) in leave.TYPES.items():
 		if setting and setting in (values or {}):
 			doc.set(setting, values[setting])
+	# per_event: {leave type: given per event}; stored as its opposite (by calendar year)
+	for leave_type, on in ((values or {}).get("per_event") or {}).items():
+		if leave_type in leave.PER_EVENT:
+			doc.set(leave.PER_EVENT[leave_type], 0 if on in (1, "1", True, "true") else 1)
 	doc.save(ignore_permissions=True)
 	return settings()
 

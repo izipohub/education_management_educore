@@ -1,6 +1,8 @@
 import { get, http, post, toApiError } from "@/core/api/client";
 
-export type Level = "NSSCO" | "NSSCAS" | "NSSCH";
+/** a school-leaving level: the university's own list (Admission Settings, educore.admissions.form_settings) */
+export type Level = string;
+/** used only until the options arrive */
 export const LEVELS: Level[] = ["NSSCO", "NSSCAS", "NSSCH"];
 
 export interface Intake {
@@ -62,6 +64,11 @@ export interface ApplyOptions {
   max_file_size_mb: number;
   max_choices: number;
   home_country: string;
+  /** the application form, per university (educore.admissions.form_settings); empty lists: not asked */
+  school_levels?: Level[];
+  results_statement?: string;
+  regions?: string[];
+  equity_groups?: string[];
   countries: string[];
   /** each country's calling code, for phone numbers */
   dial_codes: { country: string; code: string }[];

@@ -1,6 +1,8 @@
 """Keeping Moodle in step with the classes (educore.learning.moodle), against an in-memory stand-in for Moodle's
 web services: no Moodle site is needed to run these."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -70,6 +72,7 @@ class TestMoodleSync(IntegrationTestCase):
 		if not frappe.db.exists("Student Group", CLASS):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
+		moodle.forget_user_ids()  # each test has its own stand-in Moodle
 
 	def test_a_class_becomes_a_moodle_course_with_its_students_and_lecturers(self):
 		fake = FakeMoodle()
@@ -112,6 +115,78 @@ class TestMoodleSync(IntegrationTestCase):
 	def test_nothing_happens_until_ict_connects_moodle(self):
 		frappe.db.set_single_value("Learning Platform Settings", "moodle_enabled", 0)
 		self.assertEqual(moodle.sync_all(), {"skipped": True})
+
+
+class TestMoodleAtScale(IntegrationTestCase):
+	"""User ids kept, only changed classes synced, lecturers unenrolled, leavers suspended"""
+
+	def setUp(self):
+		if not frappe.db.exists("Student Group", CLASS):
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("moodle_scale_test")
+		moodle.forget_user_ids()
+		frappe.db.set_single_value("Learning Platform Settings", {"moodle_enabled": 1, "keep_leavers_active": 0})
+		self.fake = FakeMoodle()
+
+	def tearDown(self):
+		frappe.db.rollback(save_point="moodle_scale_test")
+
+	def test_people_are_looked_up_once_and_kept(self):
+		moodle.sync_class(CLASS, self.fake)
+		group = frappe.get_doc("Student Group", CLASS)
+		student = next(r.student for r in group.students if r.active)
+		self.assertTrue(frappe.db.get_value("Student", student, "educore_moodle_user_id"))
+		self.fake.calls.clear()
+		moodle.sync_class(CLASS, self.fake)
+		self.assertNotIn("core_user_get_users_by_field", self.fake.calls)
+
+	def test_a_lecturer_taken_off_the_class_is_unenrolled(self):
+		first = moodle.sync_class(CLASS, self.fake)
+		group = frappe.get_doc("Student Group", CLASS)
+		if not group.instructors:
+			self.skipTest("the demo class has no lecturer")
+		teacher = frappe.db.get_value("Instructor", group.instructors[0].instructor, "educore_moodle_user_id")
+		group.instructors = group.instructors[1:]
+		group.save(ignore_permissions=True)
+		result = moodle.sync_class(CLASS, self.fake)
+		self.assertEqual(result["unenrolled"], 1)
+		self.assertNotIn(teacher, [e[0] for e in self.fake.enrolments if e[1] == first["course_id"]])
+
+	def test_the_hourly_run_takes_only_classes_that_changed(self):
+		with patch.object(moodle.MoodleClient, "from_settings", return_value=self.fake):
+			first = moodle.sync_all()
+			self.assertGreaterEqual(first["synced"], 1)
+			self.assertEqual(moodle.sync_all()["synced"], 0)
+			group = frappe.get_doc("Student Group", CLASS)
+			group.students[0].active = 0
+			group.save(ignore_permissions=True)
+			again = moodle.sync_all()
+			self.assertIn(CLASS, [r["class"] for r in again["results"]])
+			self.assertEqual(again["synced"], 1)
+			self.assertEqual(moodle.sync_all(force=True)["synced"], first["synced"])
+
+	def test_an_unexpected_error_stays_on_its_class(self):
+		fake = FakeMoodle()
+		fake.call = lambda function, **p: (_ for _ in ()).throw(KeyError("courses"))
+		result = moodle.sync_class(CLASS, fake)
+		self.assertIn("courses", result["error"])
+		self.assertTrue(frappe.db.get_value("Student Group", CLASS, "educore_moodle_error"))
+
+	def test_a_student_who_leaves_is_suspended_and_unsuspended_on_return(self):
+		moodle.sync_class(CLASS, self.fake)
+		group = frappe.get_doc("Student Group", CLASS)
+		student = next(r.student for r in group.students if r.active)
+		uid = frappe.db.get_value("Student", student, "educore_moodle_user_id")
+		frappe.db.set_value("Student", student, "enabled", 0)
+		with patch.object(moodle.MoodleClient, "from_settings", return_value=self.fake):
+			self.assertGreaterEqual(moodle.suspend_leavers()["changed"], 1)
+			self.assertEqual(self.fake.users[uid].get("suspended"), 1)
+			frappe.db.set_value("Student", student, "enabled", 1)
+			moodle.suspend_leavers()
+			self.assertEqual(self.fake.users[uid].get("suspended"), 0)
+			frappe.db.set_single_value("Learning Platform Settings", "keep_leavers_active", 1)
+			self.assertEqual(moodle.suspend_leavers(), {"skipped": True})
 
 
 class TestIntegrationsScreen(IntegrationTestCase):
@@ -177,6 +252,7 @@ class TestSingleSignOnAccounts(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("sso_accounts")
+		moodle.forget_user_ids()
 
 	def tearDown(self):
 		frappe.db.rollback(save_point="sso_accounts")

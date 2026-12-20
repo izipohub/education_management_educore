@@ -39,6 +39,7 @@ import { SPONSOR_ROLES } from "@/modules/finance/sponsors";
 import { RETURN_ROLES } from "@/modules/institution/returns";
 import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
 import { CLEARANCE_ROLES } from "@/modules/finance/clearance";
+import { REFUND_ROLES } from "@/modules/finance/refunds";
 import { WAIVER_ROLES } from "@/modules/finance/waivers";
 
 export const router = createRouter({
@@ -727,6 +728,12 @@ export const router = createRouter({
           name: "waivers",
           component: () => import("@/modules/finance/WaiversView.vue"),
           meta: { title: "Fee waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"] },
+        },
+        {
+          path: "refunds",
+          name: "refunds",
+          component: () => import("@/modules/finance/RefundsView.vue"),
+          meta: { title: "Fee refunds", roles: REFUND_ROLES, approvals: ["fee_refund"] },
         },
         {
           path: "fee-settings",
