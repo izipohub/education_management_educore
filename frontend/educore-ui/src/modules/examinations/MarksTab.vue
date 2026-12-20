@@ -5,6 +5,7 @@ import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
+import Textarea from "primevue/textarea";
 import Message from "primevue/message";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
@@ -13,7 +14,9 @@ import EcModal from "@/core/ui/EcModal.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
+import { downloadXlsx } from "@/core/export/tables";
 import { formatDate } from "@/core/format";
+import { type Column, type Plan, applyPlan, parsePasted, planImport, readSheet, templateRows } from "./marksImport";
 import { type Entry, type Sheet, caOnly, closeCa, mySheet, saveMarks, saveSupplementary, submitMarks, submitSupplementary, workOut, workOutSitting } from "./api";
 
 /**
@@ -180,6 +183,56 @@ async function submitSupp() {
   }
 }
 
+// marks from a spreadsheet: a template to fill in, then a file or pasted cells, matched by student number. The sheet
+// is filled, not saved: the lecturer checks it and presses Save
+const importing = ref(false);
+const pasted = ref("");
+const into = ref<Column>("exam");
+const plan = ref<Plan | null>(null);
+const reading = ref(false);
+const intoOptions = computed(() => [
+  ...(caEditable.value ? [{ value: "ca" as Column, label: "CA" }] : []),
+  ...(!noExam.value ? [{ value: "exam" as Column, label: "Examination" }] : []),
+]);
+function openImport() {
+  importing.value = true;
+  pasted.value = "";
+  plan.value = null;
+  into.value = noExam.value ? "ca" : "exam";
+}
+const allowed = computed(() => ({ ca: caEditable.value, exam: editable.value && !noExam.value }));
+function planFrom(rowsIn: string[][]) {
+  plan.value = planImport(rowsIn, rows.value, allowed.value, into.value);
+}
+async function chooseFile(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  reading.value = true;
+  try {
+    planFrom(await readSheet(file));
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Could not read the file", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    reading.value = false;
+    (event.target as HTMLInputElement).value = "";
+  }
+}
+function applyImport() {
+  if (!plan.value) return;
+  const n = applyPlan(rows.value, plan.value);
+  importing.value = false;
+  toast.add({ severity: "info", summary: `${n} ${n === 1 ? "student's marks" : "students' marks"} filled in`, detail: "Check them, then press Save", life: 5000 });
+}
+async function downloadTemplate() {
+  if (!sheet.value) return;
+  const t = templateRows(rows.value, !noExam.value);
+  try {
+    await downloadXlsx(`Marks ${props.group}`, [{ name: "Marks", ...t }]);
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not downloaded", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  }
+}
+
 const rulesNote = computed(() => {
   const r = sheet.value?.rules;
   if (!r) return "";
@@ -205,6 +258,8 @@ const rulesNote = computed(() => {
         <span class="ec-muted small">{{ rulesNote }}<template v-if="sheet.ca_from_gradebook"> · CA from the gradebook</template><template v-if="caClosed"> · CA closed</template><template v-if="left"> · {{ left }} left the class</template><template v-if="summary"> · {{ summary }}</template></span>
         <span class="spacer" />
         <template v-if="editable">
+          <EcButton label="Download template" size="sm" variant="ghost" :disabled="saving" title="The class as an Excel sheet: fill in the marks and import it" @click="downloadTemplate" />
+          <EcButton v-if="intoOptions.length" label="Import marks" size="sm" variant="ghost" :disabled="saving" title="From an Excel or CSV file, or cells pasted from a spreadsheet" @click="openImport" />
           <EcButton label="Save" size="sm" :loading="saving" :disabled="!changed" @click="save()" />
           <EcButton v-if="!caClosed && !noExam" label="Close CA" size="sm" :disabled="saving" title="Decide who may write the examination; the CA marks then stay as they are" @click="closing = true" />
           <EcButton label="Submit to the department" size="sm" variant="primary" :disabled="saving || missing > 0" :title="missing ? `${missing} students still without a result` : undefined" @click="confirming = true" />
@@ -320,6 +375,32 @@ const rulesNote = computed(() => {
     </template>
   </EcModal>
 
+  <EcModal :open="importing" title="Import marks" description="Matched by student number. The marks are filled in, not saved: check them, then press Save." @update:open="(v: boolean) => (importing = v)">
+    <p class="ec-muted small">An Excel (.xlsx) or CSV file with a Student number column and CA or Examination columns, like the template. ABS in the examination column marks a student absent; an empty cell changes nothing.</p>
+    <input type="file" accept=".xlsx,.csv" aria-label="Spreadsheet file" :disabled="reading" @change="chooseFile" />
+    <p class="ec-muted small">Or paste cells from a spreadsheet, a student number then a mark on each line, with or without the header row.</p>
+    <Textarea v-model="pasted" rows="5" fluid aria-label="Pasted cells" placeholder="EDU-STU-2026-00001&#9;68" />
+    <div class="bar inline">
+      <span v-if="intoOptions.length > 1" class="ec-muted small">With no header row, marks go into</span>
+      <EcSegmented v-if="intoOptions.length > 1" v-model="into" :options="intoOptions" label="Marks go into" />
+      <span class="spacer" />
+      <EcButton label="Check the pasted marks" size="sm" :disabled="!pasted.trim()" @click="planFrom(parsePasted(pasted))" />
+    </div>
+    <template v-if="plan">
+      <Message :severity="plan.changes.length ? 'info' : 'warn'" :closable="false">
+        {{ plan.changes.length ? `${plan.changes.length} ${plan.changes.length === 1 ? "student's marks change" : "students' marks change"}.` : "Nothing would change." }}
+      </Message>
+      <p v-if="plan.unmatched.length" class="ec-muted small">Not in this class: {{ plan.unmatched.slice(0, 10).join(", ") }}<template v-if="plan.unmatched.length > 10"> and {{ plan.unmatched.length - 10 }} more</template></p>
+      <p v-if="plan.invalid.length" class="ec-muted small">Not a mark from 0 to 100: {{ plan.invalid.slice(0, 10).join("; ") }}<template v-if="plan.invalid.length > 10"> and {{ plan.invalid.length - 10 }} more</template></p>
+      <p v-if="plan.locked.length" class="ec-muted small">Left as they are (closed, not admitted or left the class): {{ plan.locked.slice(0, 10).join("; ") }}<template v-if="plan.locked.length > 10"> and {{ plan.locked.length - 10 }} more</template></p>
+      <p v-if="plan.repeated.length" class="ec-muted small">Listed twice, the last row counts: {{ plan.repeated.join(", ") }}</p>
+    </template>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="importing = false" />
+      <EcButton label="Fill in the marks" variant="primary" :disabled="!plan || !plan.changes.length" @click="applyImport" />
+    </template>
+  </EcModal>
+
   <EcModal :open="confirming" title="Submit the marks?" description="The department moderates them next; they are returned to you if anything needs changing." @update:open="(v: boolean) => (confirming = v)">
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="confirming = false" />
@@ -380,6 +461,11 @@ const rulesNote = computed(() => {
 
 .spacer {
   flex: 1;
+}
+
+.inline {
+  padding: 0.5rem 0 0;
+  border-bottom: 0;
 }
 
 .search {

@@ -112,3 +112,59 @@ def xlsx(title: str, sheets: str | list):
 	frappe.local.response.filename = f"{stem} {frappe.utils.nowdate()}.xlsx"
 	frappe.local.response.filecontent = workbook(sheets)
 	frappe.local.response.type = "binary"
+
+
+MAX_UPLOAD = 2 * 1024 * 1024
+MAX_ROWS = 5000
+MAX_COLUMNS = 30
+
+
+def _plain(value) -> str:
+	"""A cell as text: 72.0 → "72", a date as YYYY-MM-DD, empty as \"\" """
+	if value is None:
+		return ""
+	if isinstance(value, float) and value.is_integer():
+		return str(int(value))
+	if isinstance(value, (datetime.date, datetime.datetime)):
+		return value.strftime("%Y-%m-%d")
+	return str(value).strip()
+
+
+def rows_of(name: str, content: bytes) -> list[list[str]]:
+	"""The first sheet of an .xlsx, or a .csv, as rows of text (read only: nothing is stored)"""
+	import csv
+
+	if name.lower().endswith(".csv"):
+		try:
+			text = content.decode("utf-8-sig")
+		except UnicodeDecodeError:
+			text = content.decode("latin-1")
+		reader = csv.reader(text.splitlines())
+		rows = [row[:MAX_COLUMNS] for _, row in zip(range(MAX_ROWS), reader)]
+	elif name.lower().endswith(".xlsx"):
+		from openpyxl import load_workbook
+
+		try:
+			book = load_workbook(BytesIO(content), read_only=True, data_only=True)
+		except Exception:
+			frappe.throw(_("The file could not be read as an Excel workbook"))
+		ws = book.worksheets[0]
+		rows = [list(r[:MAX_COLUMNS]) for _, r in zip(range(MAX_ROWS), ws.iter_rows(values_only=True))]
+		book.close()
+	else:
+		frappe.throw(_("Choose an Excel (.xlsx) or CSV file"))
+	return [[_plain(c) for c in row] for row in rows if any(_plain(c) for c in row)]
+
+
+@frappe.whitelist(methods=["POST"])
+def read_sheet():
+	"""A spreadsheet the person chose, read back as rows (for importing marks): the file is not kept"""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Sign in"), frappe.PermissionError)
+	upload = frappe.request.files.get("file") if frappe.request else None
+	if not upload:
+		frappe.throw(_("Choose a file"))
+	content = upload.stream.read(MAX_UPLOAD + 1)
+	if len(content) > MAX_UPLOAD:
+		frappe.throw(_("The file is larger than 2 MB"))
+	return {"rows": rows_of(upload.filename or "", content)}
