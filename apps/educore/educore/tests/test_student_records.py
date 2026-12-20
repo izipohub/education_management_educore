@@ -35,6 +35,40 @@ class TestStudentRecords(IntegrationTestCase):
 		_as("registry-officer.whk")
 		self.assertRaises(frappe.PermissionError, student_records.student, row["name"])
 
+	def test_the_record_shows_where_the_student_stands(self):
+		_as("registrar")
+		row = next(r for r in student_records.students()["rows"] if r["student_name"] == "Martha Shilongo")
+		life = student_records.student(row["name"])["lifecycle"]
+		keys = [s["key"] for s in life["stages"]]
+		self.assertIn("admitted", keys)
+		self.assertIn("year-1", keys)
+		self.assertIn(keys[-1], ("completion", "completed", "left"))
+		self.assertTrue(life["status"])
+		self.assertTrue(life["next_step"]["title"])
+		self.assertIn(life["next_step"]["tone"], ("block", "action", "info"))
+
+	def test_a_hold_is_the_next_step_and_blocks_the_current_year(self):
+		from educore.finance import clearance
+
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("lifecycle_test")
+		self.addCleanup(frappe.db.rollback, save_point="lifecycle_test")
+		student = frappe.db.get_value("Student", {"user": "student1.whk@educore.localhost"}, "name")
+		clearance.place(student, "Certified copy of the school results missing", clearance.REGISTRY)
+		_as("registrar")
+		life = student_records.student(student)["lifecycle"]
+		self.assertEqual(life["next_step"]["tone"], "block")
+		self.assertEqual(life["next_step"]["detail"], "Certified copy of the school results missing")
+		self.assertEqual(life["status"], "On hold")
+		self.assertIn("blocked", [s["state"] for s in life["stages"]])
+
+	def test_money_in_the_lifecycle_only_for_those_who_see_fees(self):
+		from educore.academics.lifecycle import _clear_of_money
+
+		lines = ["Academic standing: On hold", "Outstanding fees: N$ 1,200.00"]
+		self.assertEqual(_clear_of_money(lines, True), lines)
+		self.assertEqual(_clear_of_money(lines, False), ["Academic standing: On hold", "Fees: not financially cleared"])
+
 	def test_students_and_applicants_are_not_let_in(self):
 		_as("student1.whk")
 		self.assertRaises(frappe.PermissionError, student_records.students)

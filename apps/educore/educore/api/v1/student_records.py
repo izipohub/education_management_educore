@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from educore.academics import history
+from educore.academics import history, lifecycle
 from educore.api.v1.apply import PERSONAL_FIELDS
 from educore.registration import rules as registration_rules
 
@@ -257,6 +257,8 @@ def student(name: str) -> dict:
 		"sees": sorted(sees),
 		"snapshot": _snapshot(enrolments, results, attendance, owing if "fees" in sees else None),
 		"alerts": _alerts(holds, studies, cases, attendance, results),
+		# where they stand from application to completion, and the one next step or what blocks it (educore.academics.lifecycle)
+		"lifecycle": lifecycle.build(doc, enrolments, results, holds, studies, sees),
 		"studies": studies,
 		"completion": {
 			"on": str(doc.educore_completed_on),
