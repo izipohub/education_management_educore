@@ -32,14 +32,51 @@ class TestCardsAndDetails(IntegrationTestCase):
 	# --- cards ------------------------------------------------------------------------------------------------
 
 	def test_printing_again_reprints_the_same_card(self):
+		frappe.db.set_single_value("Registration Settings", "card_replacement_fee", 150)
 		_as("registrar")
 		documents.student_card(self.martha)
 		first = cards.active(self.martha)
-		documents.student_card(self.martha)
+		# printed before: only again with a reason, and each print is kept
+		self.assertRaises(frappe.ValidationError, documents.student_card, self.martha)
+		documents.student_card(self.martha, "Printer jam")
 		again = cards.active(self.martha)
 		self.assertEqual(first.name, again.name)
 		self.assertEqual(again.printed, 2)
+		self.assertEqual([p.reason for p in again.prints], [None, "Printer jam"])
+		self.assertFalse(again.prints[1].fee_invoice)  # the first reprint is free (free_card_reprints, default 1)
 		self.assertTrue(frappe.local.response.filecontent.startswith(b"%PDF"))
+		documents.student_card(self.martha, "Faded print")
+		third = cards.active(self.martha).prints[2]
+		self.assertEqual(flt(frappe.db.get_value("Sales Invoice", third.fee_invoice, "grand_total")), 150)
+
+	def test_a_card_is_withdrawn_when_studies_end_or_the_student_is_expelled(self):
+		_as("registrar")
+		card = cards.issue(self.martha).name
+		frappe.set_user("Administrator")
+		student = frappe.get_doc("Student", self.martha)
+		student.educore_completed_on = frappe.utils.nowdate()
+		student.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Student Card", card, "status"), cards.WITHDRAWN)
+		frappe.db.set_value("Student", self.martha, "educore_completed_on", None)
+		_as("registrar")
+		card = cards.issue(self.martha).name
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Student Card", card, "valid_until", frappe.utils.add_days(frappe.utils.nowdate(), 30))
+		# a suspension in force: the card does not confirm, and no new card is issued
+		frappe.get_doc(
+			{
+				"doctype": "Disciplinary Case", "student": self.martha, "incident_date": frappe.utils.nowdate(), "incident": "Test",
+				"status": "Decided", "sanction": "Suspension", "suspended_from": frappe.utils.add_days(frappe.utils.nowdate(), -1),
+				"suspended_until": frappe.utils.add_days(frappe.utils.nowdate(), 10),
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user("Guest")
+		documents.verify(card=card, code=documents._code(card))
+		self.assertEqual(frappe.local.response.pop("http_status_code", None), 410)
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Student Card", card, "status", cards.REPLACED)
+		_as("registrar")
+		self.assertRaises(frappe.ValidationError, cards.issue, self.martha)
 
 	def test_a_lost_card_is_replaced_and_the_fee_invoiced(self):
 		frappe.db.set_single_value("Registration Settings", "card_replacement_fee", 150)
@@ -68,6 +105,7 @@ class TestCardsAndDetails(IntegrationTestCase):
 		ready = [r["name"] for r in cards.waiting()["ready"]]
 		self.assertIn(self.martha, ready)
 		documents.student_cards(self.martha)
+		self.assertEqual(len(cards.active(self.martha).prints), 1)
 		self.assertNotIn(self.martha, [r["name"] for r in cards.waiting()["ready"]])
 
 	# --- the student's own contact details ----------------------------------------------------------------------
