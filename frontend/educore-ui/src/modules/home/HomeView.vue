@@ -390,7 +390,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
     <div v-else class="board" :class="{ busy: loading }" :aria-busy="loading">
       <!-- first, what needs this person; beside it, today's lessons and the next dates -->
       <div class="row" :class="{ 'wide-narrow': lecturer || comingUp }">
-        <NeedsYou :items="stats.work" />
+        <NeedsYou :items="stats.work" :today="stats.today" />
         <div v-if="lecturer || comingUp" class="side">
           <EcPanel v-if="lecturer" title="Today" :note="formatDate(stats.today)" :flush="stats.lessons.length > 0">
             <table v-if="stats.lessons.length" class="ec-table">
