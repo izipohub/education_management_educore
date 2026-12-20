@@ -10,6 +10,8 @@ export interface WorkItem {
   label: string;
   count: number;
   to: { path: string; query?: Record<string, string> };
+  /** past its date: an overdue enquiry, a late register, a policy past review */
+  urgent?: boolean;
 }
 
 /** a lecturer's lesson today, with whether its register is taken */

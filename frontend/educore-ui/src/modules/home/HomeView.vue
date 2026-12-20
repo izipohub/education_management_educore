@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BadgeCheck, BookCheck, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileStack, FileText, GraduationCap, HandCoins, ListChecks, NotebookPen, Percent, Send, UserPlus, Users, UsersRound, Wallet } from "@lucide/vue";
+import { BadgeCheck, BookCheck, BookOpen, CalendarDays, ClipboardCheck, FileStack, FileText, GraduationCap, HandCoins, ListChecks, NotebookPen, Percent, Send, UserPlus, Users, UsersRound, Wallet } from "@lucide/vue";
 import Message from "primevue/message";
 import Select from "primevue/select";
 import { type Component, computed, onMounted, ref, watch } from "vue";
@@ -20,6 +20,8 @@ import { type Application, listApplications } from "@/modules/admissions/api";
 import { RECORD_ROLES } from "@/modules/records/api";
 import { type QueueRow, getQueue } from "@/modules/registration/api";
 import { type DashboardStats, getStats } from "./api";
+import NeedsYou from "./NeedsYou.vue";
+import { daysUntil } from "./work";
 
 /**
  * The staff home: headline figures with where to act on them, the year in charts, and the work waiting (oldest
@@ -37,14 +39,27 @@ const approvesRegistrations = computed(() => session.holds("registration"));
 const office = computed(() => session.hasRole("Registrar"));
 const FINANCE = ["Bursar", "Finance Officer", "Student Fees Officer", "Cashier"];
 /** whose home this is: each sees their whole job, not one queue (the others keep the general home) */
-const persona = computed<"office" | "leader" | "head" | "finance" | "teacher" | null>(() => {
-  if (office.value) return "office";
-  if (session.hasRole("Executive Management")) return "leader";
-  if (s.value.department) return "head";
-  if (s.value.fees && session.hasRole(...FINANCE)) return "finance";
-  if (s.value.teaching) return "teacher";
-  return null;
+type Hat = "office" | "leader" | "head" | "finance" | "teacher";
+const HAT_TITLES: Record<Hat, string> = {
+  office: "The academic office",
+  leader: "The university",
+  head: "Your department",
+  finance: "Finance",
+  teacher: "Your teaching",
+};
+/** every part of the job this person holds, most senior first: a Head of Department who teaches sees both */
+const hats = computed<Hat[]>(() => {
+  const list: Hat[] = [];
+  if (office.value) list.push("office");
+  if (session.hasRole("Executive Management")) list.push("leader");
+  if (s.value.department) list.push("head");
+  if (s.value.fees && session.hasRole(...FINANCE)) list.push("finance");
+  if (s.value.teaching) list.push("teacher");
+  return list;
 });
+/** the main one: it sets the actions beside the greeting */
+const persona = computed<Hat | null>(() => hats.value[0] ?? null);
+const hasHat = (h: Hat) => hats.value.includes(h);
 
 /** "All campuses" in the picker; no campus in the address */
 const ALL = "all";
@@ -162,8 +177,8 @@ interface Tile {
   icon: Component;
   highlight?: boolean;
 }
-/** the figures for the person's home: the lead one first, on the dark card */
-const tiles = computed<Tile[]>(() => {
+/** the figures for one part of the person's job: the lead one first, on the dark card */
+function tilesFor(p: Hat): Tile[] {
   const x = s.value;
   const list: (Tile | false | undefined)[] = [];
   const studentsTile = (highlight: boolean): Tile | false =>
@@ -192,7 +207,7 @@ const tiles = computed<Tile[]>(() => {
     action: "Registrations",
     icon: ListChecks,
   };
-  switch (persona.value) {
+  switch (p) {
     case "office":
       list.push(
         studentsTile(true),
@@ -304,7 +319,13 @@ const tiles = computed<Tile[]>(() => {
     }
   }
   return list.filter((t): t is Tile => Boolean(t));
-});
+}
+/** one row of figures per part of the job; only the first leads on the dark card */
+const tileGroups = computed(() =>
+  hats.value
+    .map((hat, i) => ({ hat, title: HAT_TITLES[hat], tiles: tilesFor(hat).map((t) => (i ? { ...t, highlight: false } : t)) }))
+    .filter((g) => g.tiles.length),
+);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** the calendar's dates and the committees' meetings, in date order */
 const upcoming = computed(() => {
@@ -323,12 +344,14 @@ const upcoming = computed(() => {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 6);
 });
+/** a date in the coming week stands out: it is a deadline, not just a date */
+const isSoon = (d: string) => (stats.value ? daysUntil(d, stats.value.today) < 7 : false);
 const dayMonth = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const share = (taken: number, capacity: number) => (capacity ? Math.min(100, (taken / capacity) * 100) : 0);
 const offerResponses = computed(() => (s.value.admissions?.offer_responses ?? []).map((r) => ({ label: offerLabel(r.label), value: r.value })));
 const genders = computed(() => (s.value.students?.by_gender ?? []).filter((g) => g.label !== "Not set"));
-/** the next dates beside the work, when the right-hand side is free (a lecturer's has today's lessons) */
-const comingUp = computed(() => !lecturer.value && Boolean(stats.value?.upcoming && (stats.value.upcoming.events.length || stats.value.upcoming.meetings.length)));
+/** the next dates beside the work (a lecturer sees them under today's lessons) */
+const comingUp = computed(() => Boolean(stats.value?.upcoming && (stats.value.upcoming.events.length || stats.value.upcoming.meetings.length)));
 const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value && s.value.students.by_campus.length > 1));
 </script>
 
@@ -365,21 +388,62 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
     </template>
 
     <div v-else class="board" :class="{ busy: loading }" :aria-busy="loading">
-      <!-- the headline figures, each with where to act on it; the lead one first, on the dark card -->
-      <div v-if="persona" class="tiles">
-        <StatTile
-          v-for="t in tiles"
-          :key="t.label"
-          :label="t.label"
-          :value="t.value"
-          :hint="t.hint"
-          :to="t.to"
-          :action="t.action"
-          :icon="t.icon"
-          :highlight="t.highlight"
-          :tone="t.highlight ? undefined : 'blue'"
-        />
+      <!-- first, what needs this person; beside it, today's lessons and the next dates -->
+      <div class="row" :class="{ 'wide-narrow': lecturer || comingUp }">
+        <NeedsYou :items="stats.work" />
+        <div v-if="lecturer || comingUp" class="side">
+          <EcPanel v-if="lecturer" title="Today" :note="formatDate(stats.today)" :flush="stats.lessons.length > 0">
+            <table v-if="stats.lessons.length" class="ec-table">
+              <tbody>
+                <tr v-for="l in stats.lessons" :key="`${l.group}-${l.start_time}`">
+                  <td class="ec-nowrap">{{ l.start_time }} to {{ l.end_time }}</td>
+                  <td>
+                    <RouterLink :to="{ name: 'class-attendance', params: { group: l.group }, query: { from: 'my-attendance' } }" class="record">{{ l.code }}</RouterLink>
+                    <div class="ec-muted">{{ l.course }} · {{ l.kind }} · {{ l.room_name }}</div>
+                  </td>
+                  <td class="num"><span :class="l.taken ? 'ec-muted' : ''">{{ l.taken ? "Register taken" : "Register to take" }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="none ec-muted">No lessons today.</p>
+          </EcPanel>
+          <EcPanel v-if="comingUp && stats.upcoming" title="Coming up" flush>
+            <template #note><RouterLink to="/calendar" class="more">Calendar</RouterLink></template>
+            <ul class="dates">
+              <li v-for="u in upcoming" :key="u.key">
+                <span class="when" :class="{ soon: isSoon(u.date) }">{{ dayMonth(u.date) }}</span>
+                <span class="what">
+                  <RouterLink v-if="u.committee" :to="`/committees/${encodeURIComponent(u.committee)}`" class="record">{{ u.title }}</RouterLink>
+                  <span v-else class="title">{{ u.title }}</span>
+                  <span class="ec-muted">{{ u.note }}</span>
+                </span>
+                <CalendarDays v-if="u.committee" :size="16" aria-hidden="true" class="kind meeting" />
+              </li>
+            </ul>
+          </EcPanel>
+        </div>
       </div>
+
+      <!-- the headline figures for each part of the job, each with where to act on it -->
+      <template v-if="hats.length">
+        <section v-for="g in tileGroups" :key="g.hat" class="hat" :aria-label="g.title">
+          <h2 v-if="tileGroups.length > 1" class="hat-title">{{ g.title }}</h2>
+          <div class="tiles">
+            <StatTile
+              v-for="t in g.tiles"
+              :key="t.label"
+              :label="t.label"
+              :value="t.value"
+              :hint="t.hint"
+              :to="t.to"
+              :action="t.action"
+              :icon="t.icon"
+              :highlight="t.highlight"
+              :tone="t.highlight ? undefined : 'blue'"
+            />
+          </div>
+        </section>
+      </template>
       <div v-else class="tiles">
         <StatTile
           v-if="s.admissions"
@@ -453,51 +517,6 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
         />
       </div>
 
-      <!-- what is waiting for you, and (lecturers) today's lessons -->
-      <div class="row" :class="{ two: lecturer || comingUp }">
-        <EcPanel title="Waiting for you" :flush="stats.work.length > 0">
-          <ul v-if="stats.work.length" class="work">
-            <li v-for="w in stats.work" :key="w.label">
-              <RouterLink :to="w.to" class="work-item">
-                <span class="work-count">{{ w.count }}</span>
-                <span class="work-label">{{ w.label }}</span>
-                <ChevronRight :size="16" aria-hidden="true" class="work-go" />
-              </RouterLink>
-            </li>
-          </ul>
-          <p v-else class="none ec-muted">Nothing is waiting for you.</p>
-        </EcPanel>
-        <EcPanel v-if="lecturer" title="Today" :note="formatDate(stats.today)" :flush="stats.lessons.length > 0">
-          <table v-if="stats.lessons.length" class="ec-table">
-            <tbody>
-              <tr v-for="l in stats.lessons" :key="`${l.group}-${l.start_time}`">
-                <td class="ec-nowrap">{{ l.start_time }} to {{ l.end_time }}</td>
-                <td>
-                  <RouterLink :to="{ name: 'class-attendance', params: { group: l.group }, query: { from: 'my-attendance' } }" class="record">{{ l.code }}</RouterLink>
-                  <div class="ec-muted">{{ l.course }} · {{ l.kind }} · {{ l.room_name }}</div>
-                </td>
-                <td class="num"><span :class="l.taken ? 'ec-muted' : ''">{{ l.taken ? "Register taken" : "Register to take" }}</span></td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="none ec-muted">No lessons today.</p>
-        </EcPanel>
-        <EcPanel v-if="comingUp && stats.upcoming" title="Coming up" flush>
-          <template #note><RouterLink to="/calendar" class="more">Calendar</RouterLink></template>
-          <ul class="dates">
-            <li v-for="u in upcoming" :key="u.key">
-              <span class="when">{{ dayMonth(u.date) }}</span>
-              <span class="what">
-                <RouterLink v-if="u.committee" :to="`/committees/${encodeURIComponent(u.committee)}`" class="record">{{ u.title }}</RouterLink>
-                <span v-else class="title">{{ u.title }}</span>
-                <span class="ec-muted">{{ u.note }}</span>
-              </span>
-              <CalendarDays v-if="u.committee" :size="16" aria-hidden="true" class="kind meeting" />
-            </li>
-          </ul>
-        </EcPanel>
-      </div>
-
       <!-- the Registrar: each office in one row -->
       <div v-if="office" class="row three">
         <EcPanel v-if="s.admissions" :title="`Admissions ${s.admissions.academic_year ?? ''}`">
@@ -521,7 +540,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
         </EcPanel>
       </div>
       <!-- leaders: the university in figures; the detail is on Management -->
-      <div v-if="persona === 'leader'" class="row three">
+      <div v-if="hasHat('leader')" class="row three">
         <EcPanel v-if="showCampusDonut" title="Students by campus">
           <DonutChart :slices="s.students!.by_campus.map((c) => ({ label: c.label.replace(' Campus', ''), value: c.value }))" label="Students by campus" centre-label="Students" />
         </EcPanel>
@@ -535,7 +554,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
       </div>
 
       <!-- heads: how their courses did, and who teaches them -->
-      <div v-if="persona === 'head' && s.department" class="row two">
+      <div v-if="hasHat('head') && s.department" class="row two">
         <EcPanel title="Pass rate by course" note="Lowest first">
           <BarList
             v-if="s.department.results.length"
@@ -551,7 +570,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
       </div>
 
       <!-- finance: money coming in, and who owes most -->
-      <div v-if="persona === 'finance' && s.fees" class="row wide-narrow">
+      <div v-if="hasHat('finance') && s.fees" class="row wide-narrow">
         <EcPanel title="Fees received" note="Last 12 months">
           <LineChart :points="s.fees.by_month" :format="formatMoneyCompact" label="Student fees received per month" />
         </EcPanel>
@@ -563,7 +582,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
           />
         </EcPanel>
       </div>
-      <EcPanel v-if="persona === 'finance' && s.fees?.largest.length" title="Largest balances" flush>
+      <EcPanel v-if="hasHat('finance') && s.fees?.largest.length" title="Largest balances" flush>
         <template #note><RouterLink to="/student-payments" class="more">Student payments</RouterLink></template>
         <table class="ec-table">
           <thead>
@@ -580,7 +599,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
       </EcPanel>
 
       <!-- lecturers: their classes, and where each one's marks are -->
-      <EcPanel v-if="persona === 'teacher' && s.teaching?.classes.length" :title="`My classes ${s.teaching.academic_year ?? ''}`" flush>
+      <EcPanel v-if="hasHat('teacher') && s.teaching?.classes.length" :title="`My classes ${s.teaching.academic_year ?? ''}`" flush>
         <template #note><RouterLink to="/my-modules" class="more">My modules</RouterLink></template>
         <table class="ec-table">
           <thead>
@@ -652,7 +671,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
       </div>
 
       <!-- the work waiting -->
-      <div v-if="!persona && (s.admissions || (s.registration?.academic_year && approvesRegistrations))" class="row two">
+      <div v-if="!hats.length && (s.admissions || (s.registration?.academic_year && approvesRegistrations))" class="row two">
         <EcPanel v-if="s.admissions" title="Awaiting a decision" flush>
           <template #note><RouterLink :to="{ path: '/admissions', query: { status: 'Applied' } }" class="more">View all</RouterLink></template>
           <table v-if="toDecide.length" class="ec-table">
@@ -691,7 +710,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
       </div>
 
       <!-- students, registration and fees -->
-      <div v-if="!persona && (showCampusDonut || genders.length > 1 || s.registration?.academic_year || s.fees)" class="row three">
+      <div v-if="!hats.length && (showCampusDonut || genders.length > 1 || s.registration?.academic_year || s.fees)" class="row three">
         <EcPanel v-if="showCampusDonut" title="Students by campus">
           <DonutChart :slices="s.students!.by_campus.map((c) => ({ label: c.label.replace(' Campus', ''), value: c.value }))" label="Students by campus" centre-label="Students" />
         </EcPanel>
@@ -740,50 +759,26 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
   background: var(--ec-surface);
 }
 
-.work {
+.side {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.hat {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.hat-title {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: 0.9375rem;
+  color: var(--ec-ink);
 }
 
-.work li + li {
-  border-top: 1px solid var(--ec-border-soft);
-}
-
-.work-item {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.7rem 1rem;
-  color: var(--ec-text);
-  text-decoration: none;
-}
-
-.work-item:hover {
-  background: var(--ec-surface-muted);
-}
-
-/* the number is information, set quietly; the label says what it is */
-.work-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2rem;
-  height: 1.6rem;
-  padding: 0 0.45rem;
-  border-radius: 999px;
+.when.soon {
   background: var(--ec-loud-soft);
   color: var(--ec-ink);
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.work-label {
-  flex: 1;
-}
-
-.work-go {
-  color: var(--ec-muted);
 }
 
 .tiles {

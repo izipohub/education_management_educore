@@ -164,8 +164,8 @@ interface NavItem {
 }
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
-/** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "External Examiner"];
+/** Staff; students, applicants, guardians, sponsors and external examiners each land on their own page */
+const STAFF_HOME = ["University Staff"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
