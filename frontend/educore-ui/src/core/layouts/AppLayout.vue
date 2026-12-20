@@ -70,6 +70,7 @@ import {
   Stamp,
   Wallet,
   BadgePercent,
+  Undo2,
   SlidersHorizontal,
   UserCheck,
   UserPlus,
@@ -115,6 +116,7 @@ import { REGISTRATION_ROLES } from "@/modules/registration/groups";
 import { STAFF_ROLES } from "@/modules/staff/api";
 import { SPONSOR_ROLES } from "@/modules/finance/sponsors";
 import { CLEARANCE_ROLES } from "@/modules/finance/clearance";
+import { REFUND_ROLES } from "@/modules/finance/refunds";
 import { WAIVER_ROLES } from "@/modules/finance/waivers";
 import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
 
@@ -224,6 +226,7 @@ const NAV: NavItem[] = [
   { label: "Fee corrections", icon: Scale, to: "/fee-corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"], section: "Finance" },
   { label: "Bursaries", icon: Award, to: "/bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"], section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
+  { label: "Fee refunds", icon: Undo2, to: "/refunds", roles: REFUND_ROLES, approvals: ["fee_refund"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
   { label: "Claims", icon: Coins, to: "/claims", roles: CLAIM_ROLES, approvals: ["staff_claim"], section: "Staff" },

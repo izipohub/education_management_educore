@@ -106,6 +106,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Finance", "Sponsorships", "Approve a sponsorship before the student's fees move to the sponsor, or decline it",
 		("Bursar",),
 	),
+	"fee_refund": (
+		"Finance", "Fee refunds", "Approve or reject paying back a student's credit balance",
+		("Bursar",),
+	),
 	"bursary_award": (
 		"Finance", "Bursary awards", "Award a bursary to a student Financial Aid recommends, or decline it",
 		("Bursar",),

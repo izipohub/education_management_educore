@@ -52,6 +52,20 @@ export interface FeeSettings {
   bank_accounts: { name: string; label: string; bank: string | null; account_number: string | null; branch_code: string | null; holder: string | null }[];
   income_accounts: string[];
   deposit_types: string[];
+  /** what a student gets back when they withdraw (educore.finance.refunds) */
+  refunds: {
+    /** share refunded for withdrawing before classes start (%) */
+    before_start: number;
+    lines: string;
+    /** steps after classes start, earliest first: up to so many days, this share (%) */
+    rules: { within_days: number; share: number }[];
+    line_options: string[];
+    /** the day a withdrawal is refunded from: the last day attending, the request date, or the later of the two */
+    date_basis: string;
+    date_basis_options: string[];
+    /** a last day attending older than this many days before the request is checked by the Registry; 0 for none */
+    check_days: number;
+  };
   /** each year's instalments: due date and share of the fees */
   instalment_plans: Record<string, { due_date: string; share: number }[]>;
   /** the years with fees */
@@ -67,7 +81,10 @@ export interface FeeSettings {
 export const FEE_SETTINGS_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer"];
 export const getFeeSettings = () => get<FeeSettings>("educore.api.v1.fee_settings.settings");
 export const saveFeeSettings = (
-  data: Partial<Pick<FeeSettings, "application" | "registration" | "late_fees" | "regional_countries" | "instalment_plans">> & { fee_free_routes?: string[] },
+  data: Partial<Pick<FeeSettings, "application" | "registration" | "late_fees" | "regional_countries" | "instalment_plans">> & {
+    fee_free_routes?: string[];
+    refunds?: Pick<FeeSettings["refunds"], "before_start" | "lines" | "rules" | "date_basis" | "check_days">;
+  },
 ) =>
   post<FeeSettings>("educore.api.v1.fee_settings.save", { data });
 

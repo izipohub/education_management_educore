@@ -127,9 +127,12 @@ function entry(p: Programme) {
 
 // --- points scale --------------------------------------------------------------------------------------------
 const scale = ref<ScaleRow[]>([]);
-const scaleLevel = ref("NSSCO");
+const scaleLevel = ref("");
 function resetScale() {
   scale.value = (setup.value?.points_scale ?? []).map((r) => ({ ...r }));
+  // the university's first level, or the one still chosen if it is still a level
+  const levels = setup.value?.choices.school_levels ?? [];
+  if (!levels.includes(scaleLevel.value)) scaleLevel.value = levels[0] ?? "";
 }
 const levelRows = computed(() => scale.value.filter((r) => r.level === scaleLevel.value));
 const addGrade = () => scale.value.push({ level: scaleLevel.value, grade: "", points: 0 });

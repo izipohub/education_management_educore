@@ -200,13 +200,40 @@
    "label": "Grade Points",
    "options": "Grade Point Value",
    "description": "The points each grade earns towards the GPA."
+  },
+  {
+   "fieldname": "sitting_section",
+   "fieldtype": "Section Break",
+   "label": "Sitting the examinations"
+  },
+  {
+   "fieldname": "sitting_clearance",
+   "fieldtype": "Select",
+   "label": "Fee clearance to sit",
+   "options": "Shown\nRequired\nNot checked",
+   "default": "Shown",
+   "description": "Shown: students and the Examinations Office see who is not cleared (fees owing above the clearance limit, or a hold); nobody is barred. Required: a student not cleared may not sit, unless the Examinations Office makes an exception for a paper."
+  },
+  {
+   "fieldname": "exam_permits",
+   "fieldtype": "Check",
+   "label": "Students print an examination permit",
+   "default": "0",
+   "description": "Off: the student card is enough."
+  },
+  {
+   "fieldname": "permit_days_before",
+   "fieldtype": "Int",
+   "label": "Permit printable this many days before the session",
+   "default": "7",
+   "depends_on": "exam_permits"
   }
  ],
  "actions": [],
  "links": [],
  "states": [],
  "creation": "2026-11-24 09:00:00.000000",
- "modified": "2026-12-17 13:00:00.000000",
+ "modified": "2026-12-19 14:30:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -243,6 +270,10 @@
   "award_counts_fails",
   "award_column",
   "award_bands",
-  "grade_points"
+  "grade_points",
+  "sitting_section",
+  "sitting_clearance",
+  "exam_permits",
+  "permit_days_before"
  ]
 }
