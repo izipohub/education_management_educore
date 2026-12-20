@@ -4,7 +4,7 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
-import { toIsoDate } from "@/core/format";
+import { toIsoDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -18,7 +18,7 @@ const props = defineProps<{ students: { student: string; student_name: string }[
 const open = defineModel<boolean>("open", { required: true });
 const toast = useToast();
 const student = ref<string | null>(null);
-const day = ref<Date>(new Date());
+const day = ref<Date>(today());
 const incident = ref("");
 const file = ref<File | null>(null);
 const busy = ref(false);
@@ -26,7 +26,7 @@ const busy = ref(false);
 watch(open, (v) => {
   if (!v) return;
   student.value = props.students.length === 1 ? props.students[0]!.student : null;
-  day.value = new Date();
+  day.value = today();
   incident.value = "";
   file.value = null;
 });
@@ -53,7 +53,7 @@ async function send() {
       </EcField>
       <p v-else-if="students.length === 1" class="who">{{ students[0]!.student_name }} · {{ students[0]!.student }}</p>
       <EcField label="When it happened" for="report-day">
-        <DatePicker v-model="day" input-id="report-day" date-format="dd-mm-yy" show-icon :max-date="new Date()" fluid />
+        <DatePicker v-model="day" input-id="report-day" date-format="dd-mm-yy" show-icon :max-date="today()" fluid />
       </EcField>
       <EcField label="What happened" for="report-incident" hint="What you saw or were told, where, and who else was there">
         <Textarea id="report-incident" v-model="incident" rows="4" auto-resize fluid />

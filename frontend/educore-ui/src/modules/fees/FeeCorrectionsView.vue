@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, toIsoDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -299,7 +299,7 @@ async function ask() {
           <p class="say">Up to {{ data?.max_months }} months, adding up to no more than is owed. Arranged so far: {{ formatMoney(arranged) }}.</p>
           <div v-for="(i, n) in instalments" :key="n" class="line">
             <EcField label="Due" :for="`arr-date-${n}`">
-              <DatePicker v-model="i.date" :input-id="`arr-date-${n}`" :min-date="new Date()" date-format="d M yy" fluid />
+              <DatePicker v-model="i.date" :input-id="`arr-date-${n}`" :min-date="today()" date-format="d M yy" fluid />
             </EcField>
             <EcField label="Amount" :for="`arr-amount-${n}`">
               <InputNumber v-model="i.amount" :input-id="`arr-amount-${n}`" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />

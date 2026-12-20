@@ -13,7 +13,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { formatDate, toIsoDate } from "@/core/format";
+import { formatDate, toIsoDate, today } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
@@ -101,7 +101,7 @@ const starting = reactive({
   open: false,
   student: null as { name: string; student_name: string; program: string; label: string } | null,
   title: "",
-  on: new Date() as Date | null,
+  on: today() as Date | null,
   main: null as string | null,
   co: [] as string[],
 });
@@ -112,7 +112,7 @@ async function searchStudents(event: { query: string }) {
   suggestions.value = found.map((s) => ({ ...s, label: `${s.student_name} · ${s.name} · ${s.program}` }));
 }
 async function openStart() {
-  Object.assign(starting, { open: true, student: null, title: "", on: new Date(), main: null, co: [] });
+  Object.assign(starting, { open: true, student: null, title: "", on: today(), main: null, co: [] });
   if (!lecturers.value.length) lecturers.value = await researchLecturers().catch(() => []);
 }
 const coOptions = computed(() => lecturers.value.filter((l) => l.name !== starting.main));
@@ -247,7 +247,7 @@ const NUMBERS: { key: keyof ResearchRules; label: string; hint?: string }[] = [
           <Select v-model="starting.main" input-id="rc-main" :options="lecturers" option-label="instructor_name" option-value="name" filter fluid />
         </EcField>
         <EcField label="Started on" for="rc-on">
-          <DatePicker v-model="starting.on" input-id="rc-on" date-format="dd-mm-yy" :max-date="new Date()" fluid />
+          <DatePicker v-model="starting.on" input-id="rc-on" date-format="dd-mm-yy" :max-date="today()" fluid />
         </EcField>
       </div>
       <EcField label="Co-supervisors" for="co-list">

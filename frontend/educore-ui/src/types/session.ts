@@ -25,6 +25,8 @@ export interface Me {
   assistant?: "ask" | "draft" | null;
   /** View as (educore.access.view_as): ICT seeing this person's EduCore, read-only */
   viewing_by?: { user: string; full_name: string } | null;
+  /** The university's time zone (IANA name): "today" and deadlines follow it, not the browser's */
+  time_zone?: string;
   csrf_token: string;
 }
 

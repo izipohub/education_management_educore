@@ -7,7 +7,7 @@ import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Select from "primevue/select";
 import { computed, ref, watch } from "vue";
-import { formatDate } from "@/core/format";
+import { addDaysIso, formatDate, todayIso } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
@@ -35,7 +35,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const since = new Date(Date.now() - days.value * 86400000).toISOString().slice(0, 10);
+    const since = addDaysIso(todayIso(), -days.value);
     const out = await getAccessAudit(since);
     rows.value = out.rows;
     cut.value = out.cut;
