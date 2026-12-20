@@ -1,5 +1,6 @@
 import { get, post } from "@/core/api/client";
 import type { Waiver } from "./waivers";
+import type { Refund } from "./refunds";
 
 /** who places and lifts holds (educore.api.v1.clearance.CLEARANCE_ROLES) */
 export const CLEARANCE_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer"];
@@ -41,6 +42,9 @@ export interface StudentClearance {
   /** fee waivers, newest first, and the years one can be requested for */
   waivers: Waiver[];
   waiver_years: string[];
+  /** refunds of a credit balance, newest first, and what can still be refunded */
+  refunds: Refund[];
+  credit_balance: number;
 }
 
 const API = "educore.api.v1.clearance";

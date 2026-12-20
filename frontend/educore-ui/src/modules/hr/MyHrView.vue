@@ -85,7 +85,8 @@ const tabs = computed(() => [
 const unacknowledged = computed(() => (data.value?.assets ?? []).filter((a) => !a.acknowledged_on).length);
 const acknowledge = (asset: string) => run(() => acknowledgeAsset(asset), "Acknowledged");
 const waiting = computed(() => (data.value?.changes ?? []).filter((c) => c.status === "Requested"));
-const cycle = (b: { from: string; to: string }) => `${formatDate(b.from)} to ${formatDate(b.to)}`;
+const cycle = (b: { from: string | null; to: string | null; per_event?: boolean }) =>
+  b.from && b.to ? `${formatDate(b.from)} to ${formatDate(b.to)}` : b.per_event ? "For each confinement" : "";
 const days = (n: number | null | undefined) => (n == null ? "" : `${Number(n.toFixed(1))} ${n === 1 ? "day" : "days"}`);
 const period = (from: string, to: string) => (from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`);
 
