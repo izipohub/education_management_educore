@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
 import Select from "primevue/select";
+import Textarea from "primevue/textarea";
 import ToggleSwitch from "primevue/toggleswitch";
 import { computed, reactive, watch } from "vue";
 import { formatMoney } from "@/core/format";
@@ -30,12 +32,21 @@ watch(
   (saved) => Object.assign(form, saved),
 );
 const changed = computed(() =>
-  (Object.keys(form) as (keyof Settings)[]).some((key) => (form[key] ?? null) !== (props.settings[key] ?? null)),
+  (Object.keys(form) as (keyof Settings)[]).some((key) => JSON.stringify(form[key] ?? null) !== JSON.stringify(props.settings[key] ?? null)),
 );
 
 /** switches are stored as 0/1 */
 const flag = (key: keyof Settings) =>
   computed({ get: () => Boolean(form[key]), set: (on: boolean) => ((form[key] as number) = on ? 1 : 0) });
+/** lists are edited one a line */
+const list = (key: "school_levels" | "regions" | "equity_groups") =>
+  computed({
+    get: () => (form[key] ?? []).join("\n"),
+    set: (text: string) => (form[key] = text.split("\n").map((l) => l.trim()).filter(Boolean)),
+  });
+const levelsText = list("school_levels");
+const regionsText = list("regions");
+const groupsText = list("equity_groups");
 const needsDocuments = flag("approval_needs_verified_documents");
 const needsFee = flag("approval_needs_fee");
 const needsAcceptance = flag("enrolment_needs_acceptance");
@@ -64,6 +75,18 @@ function go(id: string) {
       <EcPanel id="s-applications" title="Applications">
         <SettingRow label="Local applicants" help="Citizens and permanent residents of" for="home">
           <Select v-model="form.home_country" input-id="home" :options="countries" filter fluid />
+        </SettingRow>
+        <SettingRow label="School-leaving levels" help="One a line, lowest first, as applicants report their results; give each its grades on the points scale" for="levels">
+          <Textarea id="levels" v-model="levelsText" rows="3" auto-resize fluid />
+        </SettingRow>
+        <SettingRow label="Results statement" help="As applicants know it, for the form's help text" for="statement">
+          <InputText id="statement" v-model="form.results_statement" fluid />
+        </SettingRow>
+        <SettingRow label="Regions or provinces of origin" help="One a line. Empty: not asked" for="regions">
+          <Textarea id="regions" v-model="regionsText" rows="3" auto-resize fluid />
+        </SettingRow>
+        <SettingRow label="Equity groups" help="One a line. Empty: not asked" for="groups">
+          <Textarea id="groups" v-model="groupsText" rows="2" auto-resize fluid />
         </SettingRow>
         <SettingRow label="Programme choices" for="choices">
           <InputNumber v-model="form.max_choices" input-id="choices" :min="1" :max="10" show-buttons fluid />

@@ -7,6 +7,8 @@ export interface MoodleSettings {
   campus_categories: 0 | 1;
   student_role_id: number;
   teacher_role_id: number;
+  /** leavers' Moodle accounts suspended once a day */
+  suspend_leavers: 0 | 1;
   has_token: boolean;
   last_sync_on: string | null;
   last_sync_result: string | null;
