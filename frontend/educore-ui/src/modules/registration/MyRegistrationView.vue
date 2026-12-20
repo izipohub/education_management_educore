@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import StatusTag from "@/core/ui/StatusTag.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
-import Button from "primevue/button";
+import EcButton from "@/core/ui/EcButton.vue";
 import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
-import ProgressSpinner from "primevue/progressspinner";
+import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
 import { formatDate, formatMoney } from "@/core/format";
@@ -97,7 +97,7 @@ const headerLine = computed(() => {
 
 <template>
   <section class="registration">
-    <div v-if="!state && !loadError" class="loading"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" aria-label="Loading" /></div>
+    <div v-if="!state && !loadError" class="loading"><EcSkeleton shape="card" :rows="4" label="Loading" /></div>
     <Message v-else-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>
 
     <template v-else-if="state">
@@ -159,10 +159,9 @@ const headerLine = computed(() => {
           </label>
 
           <template v-if="otherCourses.length && editable">
-            <Button
+            <EcButton variant="ghost"
               :label="showOther ? 'Hide other courses' : 'Add a course from another year'"
-              text
-              size="small"
+              size="sm"
               class="toggle"
               @click="showOther = !showOther"
             />
@@ -201,8 +200,8 @@ const headerLine = computed(() => {
         </article>
 
         <div v-if="editable" class="actions">
-          <Button label="Save" severity="secondary" outlined :disabled="busy" @click="act(() => saveCourses(chosen), 'Saved')" />
-          <Button label="Submit registration" :loading="busy" :disabled="blocked || overLimit || !chosen.length" @click="submit" />
+          <EcButton variant="secondary" label="Save" :disabled="busy" @click="act(() => saveCourses(chosen), 'Saved')" />
+          <EcButton variant="primary" label="Submit registration" :loading="busy" :disabled="blocked || overLimit || !chosen.length" @click="submit" />
         </div>
       </template>
     </template>

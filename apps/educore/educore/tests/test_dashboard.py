@@ -85,16 +85,16 @@ class TestWaitingForYou(IntegrationTestCase):
 		plans = sum(1 for r in examinations.sheets()["rows"] if r["status"] == "Draft" and r["plan_status"] == "Proposed")
 		work = self._work("dean.fst@educore.localhost")
 		if plans:
-			self.assertEqual(work["Assessment plans to approve"]["count"], plans)
-			self.assertEqual(work["Assessment plans to approve"]["to"]["path"], "/approvals")
-		self.assertNotIn("Assessment plans to approve", self._work("head-of-department.accf@educore.localhost"))
+			self.assertEqual(work["Assessment plans pending approval"]["count"], plans)
+			self.assertEqual(work["Assessment plans pending approval"]["to"]["path"], "/approvals")
+		self.assertNotIn("Assessment plans pending approval", self._work("head-of-department.accf@educore.localhost"))
 
 	def test_each_position_sees_its_own_queues_only(self):
 		hr = self._work("hr-manager@educore.localhost")
 		self.assertIn("Lecturers without an HR staff record", hr)
-		self.assertIn("Staff detail changes to verify", hr)  # the demo's bank change (educore.setup.demo_staff)
-		self.assertIn("Leave applications to decide", self._work("head-of-department.comp@educore.localhost"))
-		self.assertNotIn("Transcripts to issue", hr)
+		self.assertIn("Staff detail changes pending verification", hr)  # the demo's bank change (educore.setup.demo_staff)
+		self.assertIn("Leave applications pending decision", self._work("head-of-department.comp@educore.localhost"))
+		self.assertNotIn("Transcript requests pending issue", hr)
 		for item in self._work("registrar@educore.localhost").values():
 			self.assertGreater(item["count"], 0)  # nothing waiting is not listed
 
@@ -117,16 +117,16 @@ class TestWorkItem(IntegrationTestCase):
 	"""One queue on the home's list (educore.api.v1.dashboard._item)"""
 
 	def test_an_empty_queue_is_left_out_and_a_late_one_is_marked(self):
-		self.assertIsNone(dashboard._item("Transcripts to issue", 0, "/transcripts"))
-		plain = dashboard._item("Transcripts to issue", 3, "/transcripts")
-		self.assertEqual(plain, {"label": "Transcripts to issue", "count": 3, "to": {"path": "/transcripts"}})
+		self.assertIsNone(dashboard._item("Transcript requests pending issue", 0, "/transcripts"))
+		plain = dashboard._item("Transcript requests pending issue", 3, "/transcripts")
+		self.assertEqual(plain, {"label": "Transcript requests pending issue", "count": 3, "to": {"path": "/transcripts"}})
 		late = dashboard._item("Student enquiries overdue", 2, "/enquiries", {"tab": "overdue"}, urgent=True)
 		self.assertTrue(late["urgent"])
 		self.assertEqual(late["to"], {"path": "/enquiries", "query": {"tab": "overdue"}})
 
 	def test_a_queue_carries_its_oldest_and_nearest_dates(self):
-		item = dashboard._item("Student enquiries to answer", 2, "/enquiries", since="2026-11-12 09:00:00", due="2026-11-20")
+		item = dashboard._item("Student enquiries pending response", 2, "/enquiries", since="2026-11-12 09:00:00", due="2026-11-20")
 		self.assertEqual((item["since"], item["due"]), ("2026-11-12", "2026-11-20"))
-		self.assertNotIn("since", dashboard._item("Transcripts to issue", 1, "/transcripts"))
+		self.assertNotIn("since", dashboard._item("Transcript requests pending issue", 1, "/transcripts"))
 		self.assertEqual(dashboard._oldest([{"on": "2026-11-12"}, {"on": None}, {"on": "2026-10-01"}], "on"), "2026-10-01")
 		self.assertIsNone(dashboard._oldest([], "on"))

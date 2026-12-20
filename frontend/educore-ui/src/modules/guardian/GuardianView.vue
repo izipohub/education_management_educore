@@ -52,7 +52,7 @@ const time = (t: string) => t.slice(0, 5);
     </PageHeader>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!wards" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
-    <EcPanel v-else-if="!wards.length" title="Nothing to show yet">
+    <EcPanel v-else-if="!wards.length" title="No records yet">
       <p class="ec-muted none">
         A student's records show here while they are under 18, or once they choose to share them with you in EduCore.
       </p>
@@ -108,7 +108,7 @@ const time = (t: string) => t.slice(0, 5);
         </table>
       </EcPanel>
 
-      <EcPanel title="Coming up">
+      <EcPanel title="Upcoming dates">
         <p v-if="!record.ahead.lessons.length && !record.ahead.papers.length && !record.ahead.due.length" class="none ec-muted">Nothing in the next three weeks.</p>
         <ul class="notices">
           <li v-for="l in record.ahead.lessons" :key="`${l.code}${l.start_time}`">

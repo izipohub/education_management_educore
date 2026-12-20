@@ -132,7 +132,7 @@ const placeholder = computed(() => (props.findsStudents ? "Search students and s
         <span class="label">{{ r.label }}</span>
         <span class="note">{{ r.note }}</span>
       </li>
-      <li v-if="!results.length" class="empty">{{ looking ? "Looking…" : "Nothing found. Try a student number or a screen's name." }}</li>
+      <li v-if="!results.length" class="empty">{{ looking ? "Looking…" : "No results. Search by student number, name or screen." }}</li>
     </ul>
   </div>
 </template>

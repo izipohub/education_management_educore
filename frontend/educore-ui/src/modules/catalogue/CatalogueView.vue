@@ -184,7 +184,7 @@ async function keepCampus() {
 
 <template>
   <section class="page">
-    <PageHeader title="Catalogue" subtitle="New courses and programmes, where each programme is offered, and the faculties and campuses">
+    <PageHeader title="Course catalogue" subtitle="New courses and programmes, where each programme is offered, and the faculties and campuses">
       <template v-if="data" #actions>
         <EcButton v-if="tab === 'proposals' && data.can.propose" label="Propose a course or programme" variant="primary" @click="openPropose()" />
         <EcButton v-if="tab === 'offerings' && data.can.offerings" label="Open an offering" variant="primary" @click="openOffering()" />
@@ -200,7 +200,7 @@ async function keepCampus() {
       <EcTabs v-model="tab" :tabs="tabs" label="Catalogue" />
 
       <EcPanel v-if="tab === 'proposals'" title="New courses and programmes" note="Proposed by the faculty, approved by the Dean. A new programme's courses come through a curriculum version." flush>
-        <p v-if="!data.proposals.length" class="empty ec-muted">Nothing proposed yet.</p>
+        <p v-if="!data.proposals.length" class="empty ec-muted">No proposals yet.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Proposal</th><th>Unit</th><th>Proposed</th><th>Status</th><th></th></tr>

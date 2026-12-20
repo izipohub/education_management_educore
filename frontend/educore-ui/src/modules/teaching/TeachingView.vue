@@ -110,7 +110,7 @@ async function update() {
 
 <template>
   <section class="list-page">
-    <PageHeader title="Teaching" subtitle="Classes by course and campus, their students and lecturers">
+    <PageHeader title="Teaching allocation" subtitle="Classes by course and campus, their students and lecturers">
       <template #actions>
         <EcButton v-if="data?.can_edit" label="Update class lists" :icon="RefreshCw" :loading="updating" @click="update" />
         <Select v-model="year" :options="data?.academic_years ?? []" placeholder="Year" aria-label="Academic year" size="small" class="year" />

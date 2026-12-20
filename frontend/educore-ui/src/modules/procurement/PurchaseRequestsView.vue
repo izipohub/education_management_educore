@@ -220,8 +220,8 @@ async function confirmDisposal() {
         </table>
       </EcPanel>
 
-      <EcPanel v-else-if="tab === 'decide'" title="Waiting for your approval" note="As budget holder for your staff, or as Bursar over the limit or the budget" flush>
-        <p v-if="!data.to_decide.length" class="empty ec-muted">Nothing waiting for you.</p>
+      <EcPanel v-else-if="tab === 'decide'" title="Pending your approval" note="As budget holder for your staff, or as Bursar over the limit or the budget" flush>
+        <p v-if="!data.to_decide.length" class="empty ec-muted">No items pending your action.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Request</th><th>Unit</th><th class="num">Estimate</th><th>Budget</th><th></th></tr>
@@ -249,8 +249,8 @@ async function confirmDisposal() {
         </table>
       </EcPanel>
 
-      <EcPanel v-else-if="tab === 'disposals'" title="Asset disposals to approve" note="Write-off, sale or donation; Finance disposes of the asset once approved" flush>
-        <p v-if="!data.disposals.length" class="empty ec-muted">Nothing waiting for you.</p>
+      <EcPanel v-else-if="tab === 'disposals'" title="Asset disposals pending approval" note="Write-off, sale or donation; Finance disposes of the asset once approved" flush>
+        <p v-if="!data.disposals.length" class="empty ec-muted">No items pending your action.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Asset</th><th>Disposal</th><th>Reason</th><th></th></tr>

@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("a lecturer applies for leave on My HR and withdraws it", async ({ page }) => {
   await signIn(page, "lecturer.nurs.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "HR self-service" }).click();
   await expect(page.getByRole("heading", { name: "My HR" })).toBeVisible();
   await expect(page.getByRole("paragraph").filter({ hasText: /^Annual Leave$/ })).toBeVisible();
   // an earlier run stopped half-way: its application would overlap this one
@@ -63,12 +63,12 @@ test("HR verifies changes to staff details and keeps the entitlements", async ({
 
 test("a student has no My HR", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "HR self-service" })).toHaveCount(0);
 });
 
 test("a staff member sees when their carried leave must be taken", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "HR self-service" }).click();
   await expect(page.getByText(/13 days of your annual leave are carried from your last leave cycle\. Take them by \d\d-\d\d-\d{4}/)).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: "e2e/results/my-hr-carried.png", fullPage: true });

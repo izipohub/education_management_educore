@@ -11,7 +11,7 @@
   term (Institution Settings > Fees office). While the student keeps to it (what they have paid since it began covers
   every instalment due by today), registration and clearance allow for the debt it covers, if the university says
   so. A student behind on it is flagged to the fees office; it ends once paid.
-- The holder of the "Fee corrections" approval (educore.access.approvals; Finance Officer by default) approves or
+- The holder of the "Fee adjustments" approval (educore.access.approvals; Finance Officer by default) approves or
   declines each; nobody approves what they asked for.
 """
 

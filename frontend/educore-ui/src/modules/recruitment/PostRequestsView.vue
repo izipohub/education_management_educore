@@ -267,7 +267,7 @@ async function saveScore() {
 
 <template>
   <section class="page">
-    <PageHeader title="Post requests" subtitle="New posts from a department's workload, decided by the Dean and HR, and the panels that score shortlisted applicants">
+    <PageHeader title="Position requests" subtitle="New posts from a department's workload, decided by the Dean and HR, and the panels that score shortlisted applicants">
       <template v-if="data?.can_request" #actions>
         <EcButton label="Request a post" size="sm" @click="start()" />
       </template>
@@ -276,8 +276,8 @@ async function saveScore() {
     <EcSkeleton v-if="!data && !error" shape="list" :rows="4" />
 
     <template v-else-if="data">
-      <EcTabs v-if="tabs.length > 1" v-model="tab" :tabs="tabs" label="Post requests" />
-      <p v-if="!rows.length" class="empty">{{ tab === "mine" ? "You have not requested a post yet." : "Nothing here at the moment." }}</p>
+      <EcTabs v-if="tabs.length > 1" v-model="tab" :tabs="tabs" label="Position requests" />
+      <p v-if="!rows.length" class="empty">{{ tab === "mine" ? "You have not requested a post yet." : "No records at present." }}</p>
 
       <EcPanel
         v-for="r in rows"

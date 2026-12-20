@@ -204,7 +204,7 @@ const groupName = (name: string | null) => data.value?.classes.find((c) => c.nam
 
 <template>
   <section class="page">
-    <PageHeader title="Claims" subtitle="Part-time teaching, marking, invigilation and external examining, paid at the university's rates">
+    <PageHeader title="Staff claims" subtitle="Part-time teaching, marking, invigilation and external examining, paid at the university's rates">
       <template v-if="data?.can_claim" #actions>
         <EcButton label="New claim" size="sm" @click="start()" />
       </template>
@@ -217,7 +217,7 @@ const groupName = (name: string | null) => data.value?.classes.find((c) => c.nam
       <p v-if="!tabs.length" class="empty">No claims are waiting for you.</p>
 
       <EcPanel v-else :title="tabs.find((t) => t.value === tab)?.label ?? 'Claims'" flush>
-        <p v-if="!rows.length" class="empty">{{ tab === "mine" ? "You have not made a claim yet." : "Nothing is waiting here." }}</p>
+        <p v-if="!rows.length" class="empty">{{ tab === "mine" ? "You have not made a claim yet." : "No pending items." }}</p>
         <table v-else class="ec-table">
           <thead>
             <tr>

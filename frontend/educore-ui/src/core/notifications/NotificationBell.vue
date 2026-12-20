@@ -86,7 +86,7 @@ onBeforeUnmount(() => {
       <ul v-else-if="rows">
         <li v-for="n in rows" :key="n.name">
           <button type="button" class="notice" :class="{ unread: !n.read }" @click="open(n)">
-            <span class="subject">{{ n.subject }}<span v-if="n.kind === 'Waiting' && !n.read" class="needs">Needs you</span></span>
+            <span class="subject">{{ n.subject }}<span v-if="n.kind === 'Waiting' && !n.read" class="needs">Action required</span></span>
             <span v-if="n.message" class="message">{{ n.message }}</span>
             <span class="when">{{ ago(n.creation) }}</span>
           </button>

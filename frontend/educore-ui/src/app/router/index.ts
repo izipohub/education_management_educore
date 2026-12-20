@@ -71,7 +71,7 @@ export const router = createRouter({
           path: "university-rules",
           name: "university-rules",
           component: () => import("@/modules/institution/RulesView.vue"),
-          meta: { title: "University rules", roles: RULE_ROLES },
+          meta: { title: "Institutional rules", roles: RULE_ROLES },
         },
         {
           path: "bursaries",
@@ -95,13 +95,13 @@ export const router = createRouter({
           path: "post-requests",
           name: "post-requests",
           component: () => import("@/modules/recruitment/PostRequestsView.vue"),
-          meta: { title: "Post requests", roles: PANEL_ROLES, approvals: ["post_request", "post_request_hr"] },
+          meta: { title: "Position requests", roles: PANEL_ROLES, approvals: ["post_request", "post_request_hr"] },
         },
         {
           path: "exam-registers",
           name: "exam-registers",
           component: () => import("@/modules/integrity/RegistersView.vue"),
-          meta: { title: "Sitting registers", roles: REGISTER_ROLES },
+          meta: { title: "Examination attendance registers", roles: REGISTER_ROLES },
         },
         {
           path: "academic-misconduct",
@@ -113,19 +113,19 @@ export const router = createRouter({
           path: "counter",
           name: "counter",
           component: () => import("@/modules/fees/CounterView.vue"),
-          meta: { title: "Fees counter", roles: COUNTER_ROLES, approvals: ["cash_up"] },
+          meta: { title: "Cashier counter", roles: COUNTER_ROLES, approvals: ["cash_up"] },
         },
         {
           path: "fee-corrections",
           name: "fee-corrections",
           component: () => import("@/modules/fees/FeeCorrectionsView.vue"),
-          meta: { title: "Fee corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"] },
+          meta: { title: "Fee adjustments", roles: CORRECTION_ROLES, approvals: ["fee_correction"] },
         },
         {
           path: "claims",
           name: "claims",
           component: () => import("@/modules/claims/ClaimsView.vue"),
-          meta: { title: "Claims", roles: CLAIM_ROLES, approvals: ["staff_claim"] },
+          meta: { title: "Staff claims", roles: CLAIM_ROLES, approvals: ["staff_claim"] },
         },
         {
           path: "residences",
@@ -203,7 +203,7 @@ export const router = createRouter({
           name: "my-requests",
           component: () => import("@/modules/student/MyStudiesView.vue"),
           props: { view: "requests" },
-          meta: { title: "Requests", roles: ["Student"] },
+          meta: { title: "Service requests", roles: ["Student"] },
         },
         {
           path: "my-studies/requests/:name",
@@ -307,7 +307,7 @@ export const router = createRouter({
           path: "changes-to-studies",
           name: "studies-requests",
           component: () => import("@/modules/records/StudiesRequestsView.vue"),
-          meta: { title: "Changes to studies", roles: DECIDE_ROLES, approvals: ["studies_request"] },
+          meta: { title: "Study status changes", roles: DECIDE_ROLES, approvals: ["studies_request"] },
         },
         {
           path: "transcripts",
@@ -376,7 +376,7 @@ export const router = createRouter({
           path: "teaching",
           name: "teaching",
           component: () => import("@/modules/teaching/TeachingView.vue"),
-          meta: { title: "Teaching", roles: ALLOCATION_ROLES },
+          meta: { title: "Teaching allocation", roles: ALLOCATION_ROLES },
         },
         {
           path: "teaching/:group",
@@ -396,7 +396,7 @@ export const router = createRouter({
           name: "workload",
           component: () => import("@/modules/staff/AcademicStaffView.vue"),
           props: { view: "workload" },
-          meta: { title: "Workload", roles: STAFF_ROLES },
+          meta: { title: "Teaching workload", roles: STAFF_ROLES },
         },
         {
           path: "academic-staff/:name",
@@ -429,14 +429,14 @@ export const router = createRouter({
           path: "examiner",
           name: "examiner",
           component: () => import("@/modules/examinations/ExaminerView.vue"),
-          meta: { title: "External examining", roles: EXAMINER_ROLES },
+          meta: { title: "External moderation", roles: EXAMINER_ROLES },
         },
         {
           path: "examiner/:group",
           name: "examiner-sheet",
           component: () => import("@/modules/examinations/ExaminerSheetPage.vue"),
           props: true,
-          meta: { title: "External examining", roles: EXAMINER_ROLES },
+          meta: { title: "External moderation", roles: EXAMINER_ROLES },
         },
         {
           path: "examination-rules",
@@ -449,7 +449,7 @@ export const router = createRouter({
           path: "approvals",
           name: "approvals",
           component: () => import("@/modules/examinations/ApprovalsView.vue"),
-          meta: { title: "Approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation", "result_amendment", "recognition"] },
+          meta: { title: "Academic approvals", roles: APPROVAL_ROLES, approvals: ["assessment_plan", "moderation", "result_amendment", "recognition"] },
         },
         {
           path: "assessment-types",
@@ -514,7 +514,7 @@ export const router = createRouter({
           path: "my-hr",
           name: "my-hr",
           component: () => import("@/modules/hr/MyHrView.vue"),
-          meta: { title: "My HR", roles: [], flag: "staff_record" },
+          meta: { title: "HR self-service", roles: [], flag: "staff_record" },
         },
         {
           path: "staff-leave",
@@ -532,7 +532,7 @@ export const router = createRouter({
           path: "check-in",
           name: "check-in",
           component: () => import("@/modules/hr/CheckInView.vue"),
-          meta: { title: "Check in", roles: [], flag: "checks_in" },
+          meta: { title: "Attendance check-in", roles: [], flag: "checks_in" },
         },
         {
           path: "staff-attendance",
@@ -580,13 +580,13 @@ export const router = createRouter({
           path: "view-as",
           name: "view-as",
           component: () => import("@/modules/support/ViewAsView.vue"),
-          meta: { title: "View as", roles: ICT_ROLES },
+          meta: { title: "View as user", roles: ICT_ROLES },
         },
         {
           path: "catalogue",
           name: "catalogue",
           component: () => import("@/modules/catalogue/CatalogueView.vue"),
-          meta: { title: "Catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS },
+          meta: { title: "Course catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS },
         },
         {
           path: "curriculum",
@@ -674,19 +674,19 @@ export const router = createRouter({
           path: "bookings",
           name: "bookings",
           component: () => import("@/modules/facilities/BookingsView.vue"),
-          meta: { title: "Bookings", roles: ["University Staff"] },
+          meta: { title: "Facility bookings", roles: ["University Staff"] },
         },
         {
           path: "maintenance",
           name: "maintenance",
           component: () => import("@/modules/facilities/MaintenanceView.vue"),
-          meta: { title: "Maintenance", roles: ["University Staff", "Student"] },
+          meta: { title: "Maintenance requests", roles: ["University Staff", "Student"] },
         },
         {
           path: "returns",
           name: "returns",
           component: () => import("@/modules/institution/ReturnsView.vue"),
-          meta: { title: "Returns", roles: RETURN_ROLES },
+          meta: { title: "Statutory returns", roles: RETURN_ROLES },
         },
         {
           path: "sponsors",

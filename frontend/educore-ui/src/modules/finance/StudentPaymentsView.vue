@@ -164,7 +164,7 @@ async function confirmAssign() {
 
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
 
-    <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" :noun="view === 'waiting' ? 'deposits' : 'payments'" :empty-title="view === 'received' ? 'No student payments yet' : view === 'online' ? 'Nothing paid online yet' : 'Nothing to assign'">
+    <DataTable :columns="columns" :rows="rows" row-key="name" :loading="loading" :noun="view === 'waiting' ? 'deposits' : 'payments'" :empty-title="view === 'received' ? 'No student payments yet' : view === 'online' ? 'Nothing paid online yet' : 'No items to assign'">
       <template #toolbar>
         <IconField class="search">
           <InputIcon><Search :size="15" /></InputIcon>

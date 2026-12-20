@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("ICT views EduCore as the Bursar, and nothing can be changed", async ({ page }) => {
   await signIn(page, "ict-administrator");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "View as" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "View as user" }).click();
   await expect(page.getByRole("button", { name: "View as them" })).toBeDisabled();
   await page.getByLabel("Person").pressSequentially("Shipanga");
   await page.getByRole("option", { name: /Selma Shipanga/ }).click();
@@ -34,5 +34,5 @@ test("ICT views EduCore as the Bursar, and nothing can be changed", async ({ pag
 
 test("other staff have no View as", async ({ page }) => {
   await signIn(page, "registrar");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "View as" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "View as user" })).toHaveCount(0);
 });

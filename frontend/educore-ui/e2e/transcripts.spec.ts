@@ -14,7 +14,7 @@ test("the registry sees transcript requests and what stops issuing them", async 
 
 test("a student asks for an official transcript", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Requests", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Service requests", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Official transcripts" })).toBeVisible();
   await page.getByRole("button", { name: "Ask for a transcript" }).click();
   const dialog = page.getByRole("dialog");

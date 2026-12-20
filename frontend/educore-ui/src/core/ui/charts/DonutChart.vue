@@ -41,7 +41,7 @@ const active = ref<number | null>(null);
 
 <template>
   <div class="donut" role="group" :aria-label="label">
-    <div v-if="!total" class="ec-muted none">Nothing yet</div>
+    <div v-if="!total" class="ec-muted none">No records yet</div>
     <template v-else>
       <svg viewBox="0 0 100 100" class="donut-ring" aria-hidden="true">
         <circle cx="50" cy="50" :r="R" class="track" />

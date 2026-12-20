@@ -10,7 +10,7 @@ import Column from "primevue/column";
 import DataTable from "primevue/datatable";
 import Message from "primevue/message";
 import { officeName } from "@/modules/records/api";
-import ProgressSpinner from "primevue/progressspinner";
+import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import Tag from "primevue/tag";
 import { computed, onMounted, ref } from "vue";
 import { formatDate, formatMoney } from "@/core/format";
@@ -106,7 +106,7 @@ const feeStatus = computed(() => {
 <template>
   <section class="my-studies">
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
-    <div v-else-if="!data" class="loading"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" aria-label="Loading" /></div>
+    <div v-else-if="!data" class="loading"><EcSkeleton shape="card" :rows="4" label="Loading" /></div>
 
     <template v-else>
       <Message v-for="h in data.holds" :key="h.name" severity="warn" :closable="false" class="hold">
@@ -182,7 +182,7 @@ const feeStatus = computed(() => {
       <DisciplineCard v-if="view === 'studies'" />
       <!-- the overview: what is coming up -->
       <section v-if="view === 'studies'" class="ec-card ahead" aria-labelledby="ahead-title">
-        <h2 id="ahead-title">Coming up</h2>
+        <h2 id="ahead-title">Upcoming dates</h2>
         <ul v-if="comingUp.length" class="ahead-list">
           <li v-for="c in comingUp" :key="c.key">
             <span class="when">{{ c.when }}</span>

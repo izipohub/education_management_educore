@@ -7,7 +7,7 @@ import StudiesRequestsQueue from "./StudiesRequestsQueue.vue";
 
 <template>
   <section class="list-page">
-    <PageHeader title="Changes to studies" subtitle="Interruptions, cancellations and campus transfers students ask for" />
+    <PageHeader title="Study status changes" subtitle="Interruptions, cancellations and campus transfers students ask for" />
     <StudiesRequestsQueue />
   </section>
 </template>

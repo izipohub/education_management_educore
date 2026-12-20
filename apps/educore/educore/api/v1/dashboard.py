@@ -527,11 +527,11 @@ def _lecturer_work() -> list:
 	marks_returned = sum(1 for g in open_ if sheets.get(g) and sheets[g].return_note)
 	duties = sum(1 for d in duties_of(frappe.session.user) if str(d.get("exam_date")) >= nowdate())
 	return [
-		_item(_("Registers to take this week"), missing, "/attendance", urgent=True),
-		_item(_("Assessment plans returned to you"), returned, "/gradebook"),
+		_item(_("Class registers outstanding"), missing, "/attendance", urgent=True),
+		_item(_("Assessment plans returned for revision"), returned, "/gradebook"),
 		_item(_("Modules without an assessment plan"), to_set_up, "/gradebook"),
-		_item(_("Marks returned to you"), marks_returned, "/marks"),
-		_item(_("Invigilation duties ahead"), duties, "/my-timetable"),
+		_item(_("Marks returned for revision"), marks_returned, "/marks"),
+		_item(_("Upcoming invigilation duties"), duties, "/my-timetable"),
 	]
 
 
@@ -539,9 +539,9 @@ def _registry_work() -> list:
 	from educore.api.v1 import transcripts
 
 	waiting = transcripts.queue()
-	items = [_item(_("Transcripts to issue"), waiting["counts"]["Requested"], "/transcripts", since=_oldest(waiting["rows"], "requested_on"))]
+	items = [_item(_("Transcript requests pending issue"), waiting["counts"]["Requested"], "/transcripts", since=_oldest(waiting["rows"], "requested_on"))]
 	if _has(ENROLMENT) and frappe.has_permission("Student Applicant", "read"):
-		items.append(_item(_("First-year students to enrol"), _to_enrol(), "/registrations", {"group": "first-year"}))
+		items.append(_item(_("First-year students pending enrolment"), _to_enrol(), "/registrations", {"group": "first-year"}))
 	return items
 
 
@@ -599,58 +599,58 @@ def _approval_work(mine: list[str]) -> list:
 		return sum(1 for r in rows if test(r))
 
 	def access_work():
-		return [_item(_("Staff access to confirm"), staff_access.waiting(), "/staff-access")]
+		return [_item(_("Staff access requests pending confirmation"), staff_access.waiting(), "/staff-access")]
 
 	builders = {
 		"admission_decision": lambda: [
 			_item(
-				_("Applications to decide"),
+				_("Applications pending decision"),
 				(apps := admissions.applications(status="Applied", page_length=1))["counts"]["Applied"],
 				"/admissions",
 				{"status": "Applied"},
 				since=_oldest(apps["rows"], "application_date"),
 			)
 		],
-		"exam_timetable": lambda: [_item(_("Examination timetables to publish"), _timetables_to_publish(), "/examination-timetable")],
-		"graduation": lambda: [_item(_("Graduation candidates to confirm"), _graduation_candidates(), "/graduation", {"tab": "Eligible"})],
+		"exam_timetable": lambda: [_item(_("Examination timetables pending publication"), _timetables_to_publish(), "/examination-timetable")],
+		"graduation": lambda: [_item(_("Graduation candidates pending confirmation"), _graduation_candidates(), "/graduation", {"tab": "Eligible"})],
 		"studies_request": lambda: [
-			_item(_("Changes to studies to decide"), (q := studies_requests.queue())["counts"]["Submitted"], "/changes-to-studies", since=_oldest(q["rows"], "submitted_on"))
+			_item(_("Study status changes pending decision"), (q := studies_requests.queue())["counts"]["Submitted"], "/changes-to-studies", since=_oldest(q["rows"], "submitted_on"))
 		],
 		"registration": lambda: [
-			_item(_("Registrations to approve"), registration.queue()["counts"][reg_rules.SUBMITTED], "/registrations", {"group": "senior"}),
-			_item(_("Course changes to decide"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"}),
+			_item(_("Registrations pending approval"), registration.queue()["counts"][reg_rules.SUBMITTED], "/registrations", {"group": "senior"}),
+			_item(_("Course change requests pending decision"), course_changes.queue()["counts"]["Submitted"], "/registrations", {"group": "senior", "status": "changes"}),
 		],
-		"curriculum_version": lambda: [_item(_("Curriculum versions to approve"), len(curriculum.to_approve()), "/curriculum")],
-		"catalogue": lambda: [_item(_("Course and programme proposals to decide"), catalogue_setup.waiting(), "/catalogue")],
+		"curriculum_version": lambda: [_item(_("Curriculum versions pending approval"), len(curriculum.to_approve()), "/curriculum")],
+		"catalogue": lambda: [_item(_("Course and programme proposals pending decision"), catalogue_setup.waiting(), "/catalogue")],
 		# one queue for the three kinds of staff position: each holder sees the requests they may confirm
 		**dict.fromkeys(("access_academic", "access_finance", "access_other"), access_work),
 		"curriculum_senate": lambda: [
 			_item(_("Curriculum versions for the {0}").format(versions.approving_body()), len(curriculum.for_senate()), "/curriculum")
 		],
 		"assessment_plan": lambda: [
-			_item(_("Assessment plans to approve"), count(sheets(), lambda r: r["status"] == "Draft" and r["plan_status"] == "Proposed" and not r["teaching"]), "/approvals")
+			_item(_("Assessment plans pending approval"), count(sheets(), lambda r: r["status"] == "Draft" and r["plan_status"] == "Proposed" and not r["teaching"]), "/approvals")
 		],
-		"moderation": lambda: [_item(_("Marks to moderate"), count(sheets(), lambda r: r["status"] == "Submitted" and not r["teaching"]), "/approvals")],
+		"moderation": lambda: [_item(_("Marks pending moderation"), count(sheets(), lambda r: r["status"] == "Submitted" and not r["teaching"]), "/approvals")],
 		"marks": lambda: [
-			_item(_("Marks to approve"), count(sheets(), lambda r: r["status"] == "Moderated"), "/examinations", {"tab": "Moderated"})
+			_item(_("Marks pending approval"), count(sheets(), lambda r: r["status"] == "Moderated"), "/examinations", {"tab": "Moderated"})
 		],
 		"results": lambda: [
-			_item(_("Results to publish"), count(rows := sheets(), lambda r: r["status"] == "Approved"), "/examinations", {"tab": "Approved"}),
-			_item(_("Supplementary results to publish"), count(rows, lambda r: r["supp_status"] == "Submitted"), "/examinations", {"tab": "supplementary"}),
+			_item(_("Results pending publication"), count(rows := sheets(), lambda r: r["status"] == "Approved"), "/examinations", {"tab": "Approved"}),
+			_item(_("Supplementary results pending publication"), count(rows, lambda r: r["supp_status"] == "Submitted"), "/examinations", {"tab": "supplementary"}),
 		],
 		"fee_waiver": lambda: [
-			_item(_("Fee waivers to decide"), count(waivers.waivers_list()["rows"], lambda w: w.get("status") == "Requested"), "/waivers")
+			_item(_("Fee waiver requests pending decision"), count(waivers.waivers_list()["rows"], lambda w: w.get("status") == "Requested"), "/waivers")
 		],
-		"payroll": lambda: [_item(_("Payroll to approve"), payroll_api.overview()["to_decide"], "/payroll")],
+		"payroll": lambda: [_item(_("Payroll pending approval"), payroll_api.overview()["to_decide"], "/payroll")],
 		"bursary_award": _bursary_award_work,
 		"staff_claim": _claims_work,
-		"cash_up": lambda: [_item(_("Cash-ups to sign off"), _counter().to_sign(), "/counter", {"tab": "cash-ups"})],
-		"fee_correction": lambda: [_item(_("Fee corrections to approve"), _corrections().to_decide(), "/fee-corrections")],
-		"post_request": lambda: [_item(_("Post requests to decide"), _recruitment().waiting("dean"), "/post-requests", {"tab": "decide"})],
-		"post_request_hr": lambda: [_item(_("Post requests to approve"), _recruitment().waiting("hr"), "/post-requests", {"tab": "decide"})],
-		"academic_misconduct": lambda: [_item(_("Academic misconduct cases to decide"), _integrity().to_decide(), "/academic-misconduct", {"tab": "decide"})],
+		"cash_up": lambda: [_item(_("Cash-ups pending sign-off"), _counter().to_sign(), "/counter", {"tab": "cash-ups"})],
+		"fee_correction": lambda: [_item(_("Fee adjustments pending approval"), _corrections().to_decide(), "/fee-corrections")],
+		"post_request": lambda: [_item(_("Position requests pending decision"), _recruitment().waiting("dean"), "/post-requests", {"tab": "decide"})],
+		"post_request_hr": lambda: [_item(_("Position requests pending approval"), _recruitment().waiting("hr"), "/post-requests", {"tab": "decide"})],
+		"academic_misconduct": lambda: [_item(_("Academic misconduct cases pending decision"), _integrity().to_decide(), "/academic-misconduct", {"tab": "decide"})],
 		"discipline_appeal": lambda: [
-			_item(_("Disciplinary appeals to decide"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
+			_item(_("Disciplinary appeals pending decision"), count(discipline.cases()["rows"], lambda r: r["status"] == "Appealed"), "/discipline", {"tab": "Appealed"})
 		],
 	}
 	items, done = [], set()
@@ -706,14 +706,14 @@ def _department_work() -> list:
 	over = sum(1 for r in load["rows"] if r.get("status") == workload.OVER)
 	return [
 		_item(_("Classes without a lecturer"), no_lecturer, "/teaching"),
-		_item(_("Lecturers over the workload"), over, "/workload"),
+		_item(_("Lecturers above the workload limit"), over, "/workload"),
 	]
 
 
 def _finance_work() -> list:
 	from educore.api.v1 import student_payments
 
-	return [_item(_("Payments to assign"), len(student_payments._waiting()), "/student-payments")]
+	return [_item(_("Unallocated payments"), len(student_payments._waiting()), "/student-payments")]
 
 
 def _residence_work() -> list:
@@ -721,8 +721,8 @@ def _residence_work() -> list:
 
 	allocated = frappe.db.count("Residence Application", {"status": residences.ALLOCATED, "academic_year": residences._current_year()})
 	return [
-		_item(_("Residence applications to allocate"), len(residences.queue()), "/residences"),
-		_item(_("Allocated students to check in"), allocated, "/residences", {"tab": "residents"}),
+		_item(_("Residence applications pending allocation"), len(residences.queue()), "/residences"),
+		_item(_("Allocated students pending check-in"), allocated, "/residences", {"tab": "residents"}),
 	]
 
 
@@ -730,8 +730,8 @@ def _financial_aid_work() -> list:
 	from educore.finance import sponsor_portal
 
 	return [
-		_item(_("Sponsors asking to end a sponsorship"), sponsor_portal.end_requests(), "/sponsors"),
-		_item(_("Bursary applications to consider"), len(frappe.get_list("Bursary Application", filters={"status": "Applied"}, pluck="name", limit=0)), "/bursaries"),
+		_item(_("Sponsorship termination requests"), sponsor_portal.end_requests(), "/sponsors"),
+		_item(_("Bursary applications pending assessment"), len(frappe.get_list("Bursary Application", filters={"status": "Applied"}, pluck="name", limit=0)), "/bursaries"),
 	]
 
 
@@ -740,8 +740,8 @@ def _claims_work() -> list:
 
 	q = claims.queue()
 	return [
-		_item(_("Claims to approve"), len(q["approve"]), "/claims", {"tab": "approve"}),
-		_item(_("Examiners' claims to pay"), len(q["pay"]), "/claims", {"tab": "pay"}),
+		_item(_("Staff claims pending approval"), len(q["approve"]), "/claims", {"tab": "approve"}),
+		_item(_("Examiner claims pending payment"), len(q["pay"]), "/claims", {"tab": "pay"}),
 	]
 
 
@@ -765,8 +765,8 @@ def _integrity():
 
 def _exams_office_work() -> list:
 	return [
-		_item(_("Academic sanctions to apply to results"), _integrity().to_apply(), "/academic-misconduct", {"tab": "apply"}),
-		_item(_("Sitting registers overdue"), _integrity().overdue(), "/exam-registers", {"tab": "campus"}, urgent=True),
+		_item(_("Academic sanctions pending application to results"), _integrity().to_apply(), "/academic-misconduct", {"tab": "apply"}),
+		_item(_("Examination attendance registers overdue"), _integrity().overdue(), "/exam-registers", {"tab": "campus"}, urgent=True),
 	]
 
 
@@ -777,11 +777,11 @@ def _recruitment():
 
 
 def _panel_work() -> list:
-	return [_item(_("Shortlisted applicants to score"), _recruitment().to_score(), "/post-requests", {"tab": "panel"})]
+	return [_item(_("Shortlisted candidates pending scoring"), _recruitment().to_score(), "/post-requests", {"tab": "panel"})]
 
 
 def _invigilator_work() -> list:
-	return [_item(_("Sitting registers to file"), _integrity().to_file(), "/exam-registers")]
+	return [_item(_("Examination attendance registers pending filing"), _integrity().to_file(), "/exam-registers")]
 
 
 def _fees_office_work() -> list:
@@ -791,13 +791,13 @@ def _fees_office_work() -> list:
 def _claims_verify_work() -> list:
 	from educore.staff import claims
 
-	return [_item(_("Claims to verify"), len(claims.queue()["verify"]), "/claims", {"tab": "verify"})]
+	return [_item(_("Staff claims pending verification"), len(claims.queue()["verify"]), "/claims", {"tab": "verify"})]
 
 
 def _bursary_award_work() -> list:
 	from educore.finance import bursaries
 
-	return [_item(_("Bursaries to award"), len(bursaries.to_award()), "/bursaries", {"tab": "award"})]
+	return [_item(_("Bursaries pending award"), len(bursaries.to_award()), "/bursaries", {"tab": "award"})]
 
 
 def _staff_leave_work() -> list:
@@ -805,8 +805,8 @@ def _staff_leave_work() -> list:
 
 	data = staff_leave.queue()
 	return [
-		_item(_("Leave applications to decide"), data["to_decide"], "/staff-leave"),
-		_item(_("Staff detail changes to verify"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
+		_item(_("Leave applications pending decision"), data["to_decide"], "/staff-leave"),
+		_item(_("Staff detail changes pending verification"), data["changes_waiting"], "/staff-leave", {"tab": "changes"}),
 	]
 
 
@@ -821,7 +821,7 @@ def _facilities_work() -> list:
 	items = []
 	if approvals.can(bookings.APPROVAL):
 		waiting = frappe.get_all("Facility Booking", filters={"status": bookings.WAITING}, fields=["name", "status", "booked_by", "campus"])
-		items.append(_item(_("Bookings to approve"), sum(1 for b in waiting if bookings.can_decide(b, user)), "/bookings", {"tab": "decide"}))
+		items.append(_item(_("Facility bookings pending approval"), sum(1 for b in waiting if bookings.can_decide(b, user)), "/bookings", {"tab": "decide"}))
 	if _has(("Facilities Manager",)):
 		mine = list(bookings.campuses_of(user))
 		items.append(
@@ -833,8 +833,8 @@ def _facilities_work() -> list:
 			)
 		)
 		items.append(_item(_("Vehicles and equipment not returned"), len(bookings.overdue(mine)), "/bookings", {"tab": "campus"}, urgent=True))
-		items.append(_item(_("Faults to assign"), frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": maintenance.REPORTED}), "/maintenance", {"tab": "campus"}))
-	items.append(_item(_("Faults to fix"), frappe.db.count("Maintenance Request", {"technician_user": user, "status": maintenance.ASSIGNED}), "/maintenance", {"tab": "jobs"}))
+		items.append(_item(_("Maintenance requests pending assignment"), frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": maintenance.REPORTED}), "/maintenance", {"tab": "campus"}))
+	items.append(_item(_("Maintenance requests assigned to you"), frappe.db.count("Maintenance Request", {"technician_user": user, "status": maintenance.ASSIGNED}), "/maintenance", {"tab": "jobs"}))
 	return items
 
 
@@ -844,19 +844,19 @@ def _purchase_work() -> list:
 	from educore.procurement import assets, requests
 	from educore.staff import leave as staff_leave
 
-	items = [_item(_("Purchase requests to approve"), len(requests.queue()), "/purchase-requests", {"tab": "decide"})]
+	items = [_item(_("Purchase requests pending approval"), len(requests.queue()), "/purchase-requests", {"tab": "decide"})]
 	if approvals.can(assets.APPROVAL):
-		items.append(_item(_("Asset disposals to approve"), len(assets.disposals_waiting()), "/purchase-requests", {"tab": "disposals"}))
+		items.append(_item(_("Asset disposals pending approval"), len(assets.disposals_waiting()), "/purchase-requests", {"tab": "disposals"}))
 	employee = staff_leave.employee_of()
 	if employee:
-		items.append(_item(_("Assets to acknowledge"), assets.unacknowledged(employee), "/my-hr", {"tab": "assets"}))
+		items.append(_item(_("Assets pending acknowledgement"), assets.unacknowledged(employee), "/my-hr", {"tab": "assets"}))
 	return items
 
 
 def _attendance_work() -> list:
 	from educore.staff import attendance
 
-	return [_item(_("Staff attendance to review"), len(attendance.to_review()), "/staff-attendance")]
+	return [_item(_("Staff attendance pending review"), len(attendance.to_review()), "/staff-attendance")]
 
 
 def _payroll_work() -> list:
@@ -867,7 +867,7 @@ def _payroll_work() -> list:
 		returned = frappe.db.count("Payroll Run", {"status": payroll.RETURNED})
 		items.append(_item(_("Payroll returned for correction"), returned, "/payroll"))
 	if _has(("Bursar", "Finance Officer")) and not payroll.confirmed():
-		items.append(_item(_("Tax tables to confirm"), 1, "/payroll", {"tab": "tables"}))
+		items.append(_item(_("Tax tables pending confirmation"), 1, "/payroll", {"tab": "tables"}))
 	return items
 
 
@@ -902,7 +902,7 @@ def _service_work() -> list:
 	if not set(frappe.get_roles()) & set(OFFICES.values()):
 		return [overdue]
 	on_time = [r for r in rows if not r["overdue"]]
-	return [overdue, _item(_("Student enquiries to answer"), len(rows), "/enquiries", since=_oldest(rows, "submitted_on"), due=_oldest(on_time, "due_on"))]
+	return [overdue, _item(_("Student enquiries pending response"), len(rows), "/enquiries", since=_oldest(rows, "submitted_on"), due=_oldest(on_time, "due_on"))]
 
 
 def _discipline_work() -> list:
@@ -913,7 +913,7 @@ def _discipline_work() -> list:
 	if _has(("Student Affairs Officer",)):
 		week_end = str(frappe.utils.add_days(nowdate(), 7))
 		items += [
-			_item(_("Misconduct reports to look into"), sum(1 for r in rows if r["status"] == "Reported"), "/discipline"),
+			_item(_("Misconduct reports pending investigation"), sum(1 for r in rows if r["status"] == "Reported"), "/discipline"),
 			_item(_("Disciplinary hearings this week"), sum(1 for r in rows if r["status"] == "Hearing" and r["hearing_on"] and r["hearing_on"][:10] <= week_end), "/discipline", {"tab": "Hearing"}),
 		]
 	return items

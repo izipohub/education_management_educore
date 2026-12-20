@@ -46,7 +46,7 @@ watch(
 
 const back = computed(() => {
   const { from, ...query } = route.query;
-  return from === "workload" ? { to: { name: "workload", query }, label: "Workload" } : { to: { name: "academic-staff", query }, label: "Academic staff" };
+  return from === "workload" ? { to: { name: "workload", query }, label: "Teaching workload" } : { to: { name: "academic-staff", query }, label: "Academic staff" };
 });
 const subtitle = computed(() => [lecturer.value?.department_label, lecturer.value?.user].filter(Boolean).join(" · "));
 const outstanding = computed(() => {

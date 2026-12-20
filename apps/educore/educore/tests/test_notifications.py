@@ -101,7 +101,7 @@ class TestNotifications(IntegrationTestCase):
 		frappe.cache.delete_value(f"educore_summary:{HOD}")
 		first = notifications.summarise(HOD)
 		self.assertTrue(first)
-		self.assertTrue(any(line.startswith("Leave applications to decide") for line in first["lines"]))
+		self.assertTrue(any(line.startswith("Leave applications pending decision") for line in first["lines"]))
 		self.assertIsNone(notifications.summarise(HOD))  # nothing changed: nothing sent
 		employee = frappe.db.get_value("Employee", {"user_id": LECTURER})
 		frappe.set_user(LECTURER)

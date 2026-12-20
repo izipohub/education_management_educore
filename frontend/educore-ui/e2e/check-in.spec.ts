@@ -7,7 +7,7 @@ test.describe("away from campus", () => {
 
   test("a campus officer checks in or out with a reason", async ({ page }) => {
     await signIn(page, "cashier.kmp");
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check in", exact: true }).click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Attendance check-in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Check in" })).toBeVisible();
     const button = page.getByRole("button", { name: /^Check (in|out)$/ });
     const kind = (await button.textContent())?.trim() === "Check in" ? "in" : "out";
@@ -24,7 +24,7 @@ test.describe("away from campus", () => {
 
 test("lecturers do not check in", async ({ page }) => {
   await signIn(page, "lecturer.comp.whk");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check in" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Attendance check-in" })).toHaveCount(0);
 });
 
 test("the line manager decides a flagged day", async ({ page }) => {

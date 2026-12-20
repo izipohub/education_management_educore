@@ -5,7 +5,7 @@ test("the department returns an assessment plan with the reason; the lecturer su
   // the Dean: the plan waiting for approval, with its online quiz
   const dean = await (await browser.newContext()).newPage();
   await signIn(dean, "dean.fst");
-  await dean.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Approvals", exact: true }).click();
+  await dean.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Academic approvals", exact: true }).click();
   await expect(tableRow(dean, "CMP2521")).toContainText("Approve the assessment plan");
   await tableRow(dean, "CMP2521").getByRole("link").first().click();
   const plan = record(dean).locator("section").filter({ has: dean.getByRole("heading", { name: "Assessment plan" }) }).last();

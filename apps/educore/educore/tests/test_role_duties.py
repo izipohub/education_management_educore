@@ -53,13 +53,13 @@ class TestRoleDuties(IntegrationTestCase):
 	def test_admission_deciders_see_applications_waiting_on_home(self):
 		frappe.set_user(REGISTRAR)
 		labels = {i["label"] for i in dashboard._approval_work(approvals.mine())}
-		self.assertIn("Applications to decide", labels)
-		self.assertIn("Registrations to approve", labels)
+		self.assertIn("Applications pending decision", labels)
+		self.assertIn("Registrations pending approval", labels)
 
 	def test_the_registry_sees_first_years_to_enrol(self):
 		frappe.set_user(REGISTRY)
 		labels = {i["label"] for i in dashboard._registry_work()}
-		self.assertIn("First-year students to enrol", labels)
+		self.assertIn("First-year students pending enrolment", labels)
 		self.assertGreaterEqual(dashboard._to_enrol(), 0)
 
 	# --- 12. the auditor and marks ----------------------------------------------------------------------

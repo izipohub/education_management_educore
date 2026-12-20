@@ -117,7 +117,7 @@ const raw = (v: number | null | undefined, kind: string) =>
         </EcPanel>
 
         <EcPanel v-for="t in data.tables" :key="t.title" :title="t.title" flush>
-          <p v-if="!t.rows.length" class="empty ec-muted">Nothing yet.</p>
+          <p v-if="!t.rows.length" class="empty ec-muted">No records yet.</p>
           <div v-else class="scroll">
             <table class="ec-table">
               <thead>

@@ -32,7 +32,7 @@ STAFF, STUDENT = "staff", "student"
 #: topic: (label, what it covers, who chooses it)
 TOPICS = {
 	"waiting": ("Work waiting for you", "The morning summary of what waits in your queues", (STAFF,)),
-	"approvals": ("Requests to decide", "Leave, purchases, bookings, payroll and other requests waiting for your decision", (STAFF,)),
+	"approvals": ("Requests pending your decision", "Leave, purchases, bookings, payroll and other requests waiting for your decision", (STAFF,)),
 	"leave_pay": ("My leave, pay and attendance", "Your leave, your details and your check-in days", (STAFF,)),
 	"teaching": ("Teaching and examinations", "Assessment plans, marks, invigilation and curriculum", (STAFF,)),
 	"studies": ("My studies", "Registration, enquiries, changes to studies, transcripts and fees", (STUDENT,)),

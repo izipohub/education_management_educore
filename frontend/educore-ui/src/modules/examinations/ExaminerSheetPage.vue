@@ -43,7 +43,7 @@ onMounted(async () => {
   }
 });
 
-const back = { to: { name: "examiner" }, label: "External examining" };
+const back = { to: { name: "examiner" }, label: "External moderation" };
 const title = computed(() => (sheet.value ? `${sheet.value.code} ${sheet.value.course}` : undefined));
 const subtitle = computed(() => {
   const s = sheet.value;

@@ -42,7 +42,7 @@ async function start() {
 
 <template>
   <div class="page">
-    <PageHeader title="View as" subtitle="See EduCore as the person who asked for help" />
+    <PageHeader title="View as user" subtitle="See EduCore as the person who asked for help" />
     <section class="card">
       <p class="lead">
         You will see exactly what they see, and nothing can be changed. They are told that you viewed as them, and why.
