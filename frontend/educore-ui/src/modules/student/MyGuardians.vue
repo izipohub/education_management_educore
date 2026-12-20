@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { onMounted, ref } from "vue";
@@ -11,9 +12,15 @@ const toast = useToast();
 const data = ref<MyGuardians | null>(null);
 const saving = ref<string | null>(null);
 
-onMounted(async () => {
-  data.value = await getMyGuardians().catch(() => null);
-});
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  data.value = await getMyGuardians().catch(() => {
+    failed.value = true;
+    return null;
+  });
+}
+onMounted(load);
 
 async function toggle(g: MyGuardian, share: boolean) {
   saving.value = g.guardian;
@@ -41,6 +48,7 @@ async function invite(g: MyGuardian) {
 </script>
 
 <template>
+  <LoadError v-if="failed" what="who sees your records" @retry="load" />
   <EcPanel v-if="data && data.guardians.length" title="Who sees your records">
     <p class="ec-muted intro">
       <template v-if="data.minor">You are under 18, so your guardians can see your results, attendance and fees. From 18 you choose.</template>

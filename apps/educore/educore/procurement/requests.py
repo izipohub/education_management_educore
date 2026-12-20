@@ -206,7 +206,14 @@ def can_decide(doc, user: str | None = None) -> bool:
 	if doc.requester == user:
 		return False  # never one's own
 	if doc.status == HOLDER:
-		return doc.budget_holder == user
+		from educore.staff import acting
+
+		# the budget holder, someone acting for them, or the Bursar once it has waited too long
+		return (
+			doc.budget_holder == user
+			or acting.covers(user, doc.budget_holder)
+			or (approvals.can(APPROVAL, user) and acting.waited_too_long(doc.modified))
+		)
 	if doc.status == BURSAR:
 		return approvals.can(APPROVAL, user)
 	return False
@@ -277,9 +284,12 @@ def close(name: str, note: str):
 def queue(user: str | None = None) -> list:
 	"""The requests waiting for this person's decision"""
 	user = user or frappe.session.user
-	names = set(frappe.get_all(DOCTYPE, filters={"status": HOLDER, "budget_holder": user}, pluck="name", limit=0))
+	from educore.staff import acting
+
+	holders = [user, *acting.acted_for(user)]
+	names = set(frappe.get_all(DOCTYPE, filters={"status": HOLDER, "budget_holder": ("in", holders)}, pluck="name", limit=0))
 	if approvals.can(APPROVAL, user):
-		names |= set(frappe.get_all(DOCTYPE, filters={"status": BURSAR}, pluck="name", limit=0))
+		names |= set(frappe.get_all(DOCTYPE, filters={"status": ("in", (BURSAR, HOLDER))}, pluck="name", limit=0))  # theirs, or stuck
 	docs = [frappe.get_doc(DOCTYPE, n) for n in names]
 	return sorted((d for d in docs if can_decide(d, user)), key=lambda d: d.sent_on or d.creation)
 

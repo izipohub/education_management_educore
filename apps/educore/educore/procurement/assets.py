@@ -17,7 +17,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime, nowdate
+from frappe.utils import flt, now_datetime, nowdate
 
 from educore.access import approvals
 
@@ -281,9 +281,13 @@ def scrap_asset(asset_name: str, scrap_date=None):
 	"""ERPNext's scrapping (write-off or donation), once the disposal is approved"""
 	from erpnext.assets.doctype.asset.depreciation import scrap_asset as erpnext_scrap
 
+	if not set(frappe.get_roles()) & {"Accounts Manager", "Accounts User"}:
+		frappe.throw(_("Finance writes off an asset"), frappe.PermissionError)
 	disposal = _approved(asset_name, ("Write-off", "Donation"))
 	if not disposal:
 		frappe.throw(_("Writing off or donating this asset needs an approved Asset Disposal first"), title=_("Asset disposal"))
+	if frappe.db.get_value("Asset Disposal", disposal, "requested_by") == frappe.session.user:
+		frappe.throw(_("Someone other than who asked for the disposal writes the asset off"), frappe.PermissionError)
 	result = erpnext_scrap(asset_name, scrap_date)
 	_done(disposal)
 	return result
@@ -292,8 +296,18 @@ def scrap_asset(asset_name: str, scrap_date=None):
 def check_sale(doc, method=None):
 	"""Sales Invoice before_submit: a sold asset needs an approved sale"""
 	for row in doc.items:
-		if row.get("is_fixed_asset") and row.get("asset") and not doc.is_return and not _approved(row.asset, ("Sale",)):
+		if not (row.get("is_fixed_asset") and row.get("asset")) or doc.is_return:
+			continue
+		disposal = _approved(row.asset, ("Sale",))
+		if not disposal:
 			frappe.throw(_("Selling {0} needs an approved Asset Disposal (sale) first").format(row.asset), title=_("Asset disposal"))
+		# sold as approved: to the approved buyer, for at least the approved price
+		proceeds, buyer = frappe.db.get_value("Asset Disposal", disposal, ["proceeds", "recipient"])
+		if flt(row.amount) + 0.009 < flt(proceeds):
+			frappe.throw(_("{0} was approved for sale at {1}, not {2}").format(row.asset, frappe.format(proceeds, "Currency"), frappe.format(row.amount, "Currency")), title=_("Asset disposal"))
+		named = {(doc.customer or "").strip().lower(), (doc.customer_name or "").strip().lower()}
+		if buyer and buyer.strip().lower() not in named:
+			frappe.throw(_("{0} was approved for sale to {1}, not {2}").format(row.asset, buyer, doc.customer_name or doc.customer), title=_("Asset disposal"))
 
 
 def sale_submitted(doc, method=None):

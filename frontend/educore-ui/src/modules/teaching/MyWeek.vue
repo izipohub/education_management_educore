@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import { computed, onMounted, ref } from "vue";
 import WeekGrid from "./WeekGrid.vue";
 import { type Slot, myWeek } from "./timetable";
@@ -8,10 +9,16 @@ import { type Slot, myWeek } from "./timetable";
 const props = withDefaults(defineProps<{ lecturers?: boolean }>(), { lecturers: true });
 const week = ref<{ academic_year: string | null; semester: string; slots: Slot[] } | null>(null);
 const loaded = ref(false);
-onMounted(async () => {
-  week.value = await myWeek().catch(() => null);
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  week.value = await myWeek().catch(() => {
+    failed.value = true;
+    return null;
+  });
   loaded.value = true;
-});
+}
+onMounted(load);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const hours = computed(() =>
   (week.value?.slots ?? []).reduce((sum, s) => {
@@ -24,6 +31,7 @@ const modules = computed(() => new Set((week.value?.slots ?? []).map((s) => s.co
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your week" @retry="load" />
   <section class="my-week ec-card">
     <header v-if="week" class="head">
       <h2>{{ week.semester }} {{ week.academic_year }}</h2>

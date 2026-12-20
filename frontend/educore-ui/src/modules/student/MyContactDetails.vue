@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
@@ -16,9 +17,15 @@ const form = ref<Record<string, string>>({});
 const editing = ref(false);
 const saving = ref(false);
 
-onMounted(async () => {
-  data.value = await getMyDetails().catch(() => null);
-});
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  data.value = await getMyDetails().catch(() => {
+    failed.value = true;
+    return null;
+  });
+}
+onMounted(load);
 
 function edit() {
   form.value = { ...(data.value?.values ?? {}) };
@@ -41,6 +48,7 @@ const v = (k: string) => data.value?.values[k] || "Not recorded";
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your contact details" @retry="load" />
   <EcPanel v-if="data" title="Contact details" note="Changes take effect immediately">
     <template v-if="!editing">
       <dl class="ec-facts">

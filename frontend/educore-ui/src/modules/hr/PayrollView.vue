@@ -179,6 +179,8 @@ async function saveAdjustment() {
     overview.value = await getPayroll();
   }
 }
+// the bank payment list again: Finance says why
+const againWhy = ref("");
 // a leaver's leave paid on leaving: HR confirms the days
 const confirming = ref<Adjustment | null>(null);
 const confirmDays = ref<number | null>(null);
@@ -381,17 +383,23 @@ async function confirmTables() {
                   <td class="num">{{ b.staff }}</td>
                   <td class="num">{{ formatMoney(b.amount) }}</td>
                   <td class="act">
-                    <template v-if="b.bank">
-                      <a :href="paymentListUrl(run.name, 'csv', b.bank)">CSV</a>
-                      <a :href="paymentListUrl(run.name, 'xlsx', b.bank)">Excel</a>
+                    <template v-if="b.bank && run.can_export && (!run.exports?.length || againWhy.trim())">
+                      <a :href="paymentListUrl(run.name, 'csv', b.bank, againWhy.trim() || undefined)">CSV</a>
+                      <a :href="paymentListUrl(run.name, 'xlsx', b.bank, againWhy.trim() || undefined)">Excel</a>
                     </template>
                   </td>
                 </tr>
               </tbody>
             </table>
-            <template #footer>
-              <a class="all" :href="paymentListUrl(run.name, 'xlsx')">All banks (Excel)</a>
-              <a class="all" :href="paymentListUrl(run.name, 'csv')">All banks (CSV)</a>
+            <div v-if="run.exports?.length" class="exports">
+              <p class="ec-muted">Downloaded already:</p>
+              <p v-for="e in run.exports" :key="e" class="sub">{{ e }}</p>
+              <InputText v-if="run.can_export" v-model="againWhy" placeholder="Why it is needed again" aria-label="Why the payment list is needed again" size="small" fluid />
+            </div>
+            <p v-if="!run.can_export" class="exports ec-muted">Finance downloads the bank payment list.</p>
+            <template v-if="run.can_export && (!run.exports?.length || againWhy.trim())" #footer>
+              <a class="all" :href="paymentListUrl(run.name, 'xlsx', undefined, againWhy.trim() || undefined)">All banks (Excel)</a>
+              <a class="all" :href="paymentListUrl(run.name, 'csv', undefined, againWhy.trim() || undefined)">All banks (CSV)</a>
             </template>
           </EcPanel>
 
@@ -868,5 +876,8 @@ async function confirmTables() {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+.exports {
+  padding: 0.75rem 1.25rem;
 }
 </style>
