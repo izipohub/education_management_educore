@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
@@ -23,9 +24,15 @@ const email = ref("");
 const address = ref("");
 const busy = ref(false);
 
-onMounted(async () => {
-  state.value = await myTranscripts().catch(() => null);
-});
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  state.value = await myTranscripts().catch(() => {
+    failed.value = true;
+    return null;
+  });
+}
+onMounted(load);
 
 const options = [
   { value: "Collect at the campus" as Delivery, label: "Collect" },
@@ -66,6 +73,7 @@ async function send() {
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your transcript requests" @retry="load" />
   <section v-if="state && (state.requests.length || state.has_results)" class="block transcripts">
     <div class="head">
       <h2>Official transcripts</h2>

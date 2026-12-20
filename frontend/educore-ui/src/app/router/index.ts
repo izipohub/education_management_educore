@@ -1,3 +1,4 @@
+import { isChunkError } from "@/core/api/connection";
 import { BURSARY_ROLES } from "@/modules/bursaries/api";
 import { CLAIM_ROLES } from "@/modules/claims/api";
 import { CORRECTION_ROLES, COUNTER_ROLES } from "@/modules/fees/api";
@@ -757,7 +758,14 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   const session = useSession();
-  if (!session.loaded) await session.load();
+  if (!session.loaded) {
+    try {
+      await session.load();
+    } catch {
+      // the server could not be reached: the shell shows Retry (connection.unreachable)
+      return true;
+    }
+  }
 
   if (to.meta.public) {
     // signed in already, and signing in for Moodle: straight on to it
@@ -793,7 +801,16 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+// a page's code from before an update (an open tab): reload once, onto the page asked for
+router.onError((error, to) => {
+  if (isChunkError(error) && !sessionStorage.getItem("educore_reloaded")) {
+    sessionStorage.setItem("educore_reloaded", "1");
+    window.location.assign(to.fullPath);
+  }
+});
+
 router.afterEach((to) => {
+  sessionStorage.removeItem("educore_reloaded");
   document.title = to.meta.title ? `${to.meta.title} · EduCore` : "EduCore";
 });
 

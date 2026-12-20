@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import { computed, onMounted, ref } from "vue";
 import { examPermitUrl } from "@/core/documents";
 import { formatDate, fromIsoDate } from "@/core/format";
@@ -8,18 +9,25 @@ import { type Paper, type Sitting, getMyExams } from "./examTimetable";
  * published (on the Timetable tab of My studies and My modules); papers already written are kept, greyed */
 const props = defineProps<{ duties?: boolean }>();
 const papers = ref<Paper[]>([]);
+const failed = ref(false);
 const sitting = ref<Sitting | null>(null);
-onMounted(async () => {
-  const mine = await getMyExams().catch(() => null);
+async function load() {
+  failed.value = false;
+  const mine = await getMyExams().catch(() => {
+    failed.value = true;
+    return null;
+  });
   papers.value = (props.duties ? mine?.duties : mine?.papers) ?? [];
   sitting.value = props.duties ? null : (mine?.sitting ?? null);
-});
+}
+onMounted(load);
 const notCleared = computed(() => (sitting.value && sitting.value.rule !== "Not checked" && !sitting.value.cleared ? sitting.value.reasons : []));
 const upcoming = computed(() => papers.value.filter((p) => !p.written).length);
 const weekday = (iso: string) => fromIsoDate(iso).toLocaleDateString("en-GB", { weekday: "short" });
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your examinations" @retry="load" />
   <section v-if="papers.length" class="ec-card exams">
     <header class="head">
       <h2>{{ duties ? "Invigilation" : "Examinations" }}</h2>
