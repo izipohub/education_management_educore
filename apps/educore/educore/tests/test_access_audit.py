@@ -51,14 +51,18 @@ class TestAccessAudit(IntegrationTestCase):
 		campus = frappe.get_all("Campus", pluck="name", limit=1)[0]
 		perm = frappe.get_doc({"doctype": "User Permission", "user": REGISTRAR, "allow": "Campus", "for_value": campus, "apply_to_all_doctypes": 1}).insert(ignore_permissions=True)
 		left = frappe.db.count("User Permission", {"user": REGISTRAR, "allow": "Campus"}) - 1
-		frappe.delete_doc("User Permission", perm.name, ignore_permissions=True)
 		frappe.set_user(AUDITOR)
-		out = api.events()
-		rows = [r for r in out["rows"] if r["whom"] == REGISTRAR and r["by"] == ICT]
+		rows = [r for r in api.events()["rows"] if r["whom"] == REGISTRAR and r["by"] == ICT]
 		whats = {r["what"]: r["detail"] for r in rows}
 		self.assertEqual(whats["Position given"], "Bursar")
 		self.assertEqual(whats["Position taken away"], "Registrar")
 		self.assertEqual(whats["Scope narrowed to campus"], campus)
+		# the scope taken away again is listed from the deleted record
+		frappe.set_user(ICT)
+		frappe.delete_doc("User Permission", perm.name, ignore_permissions=True)
+		frappe.set_user(AUDITOR)
+		out = api.events()
+		rows = [r for r in out["rows"] if r["whom"] == REGISTRAR and r["by"] == ICT]
 		taken = next(r for r in rows if r["kind"] == "Scope" and r["what"].startswith("Scope taken away"))
 		self.assertEqual(taken["detail"], campus)
 		if not left:
