@@ -14,6 +14,10 @@
 //
 // It adds "EduCore" to Moodle's login page (OAuth 2, no email confirmation: EduCore is the university's own sign-in),
 // matching people to their accounts by email, and switches on Moodle's OAuth 2 authentication.
+// Matching by email is safe because EduCore proves every address before it makes an account: staff and students
+// are made by the university, and applicants must enter a code emailed to them. If a university ticks
+// "Let applicants register without an email code" in Admission Settings, set 'requireconfirmation' => 1 below,
+// or anyone could open an applicant account with a Moodle user's address and sign in to Moodle as them.
 define('CLI_SCRIPT', true);
 require(getcwd() . '/config.php');
 require_once($CFG->libdir . '/clilib.php');

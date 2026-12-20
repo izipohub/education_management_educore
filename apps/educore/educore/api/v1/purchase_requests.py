@@ -90,6 +90,12 @@ def overview() -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def budget(department: str) -> dict:
+	"""A unit's budget and what is left, for the request form: staff (who may charge a request to a unit) and
+	Finance or Procurement only, never students, applicants or sponsors"""
+	if not leave.employee_of() and not set(frappe.get_roles()) & {*requests.FINANCE_ROLES, *requests.PROCUREMENT_ROLES, "Bursar"}:
+		frappe.throw(_("Unit budgets are for staff"), frappe.PermissionError)
+	if not frappe.db.exists("Department", department):
+		frappe.throw(_("Choose a unit"))
 	return requests.budget(department)
 
 

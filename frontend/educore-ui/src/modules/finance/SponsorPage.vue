@@ -25,6 +25,8 @@ import {
   type SponsorDetails,
   type SponsoredStudent,
   addSponsoredStudent,
+  approveSponsorship,
+  declineSponsorship,
   findSponsorStudents,
   getSponsor,
   saveSponsor,
@@ -177,6 +179,24 @@ async function add() {
   if (ok) adding.value = false;
 }
 
+// approving or declining one someone else recorded (the approval matrix's Sponsorships)
+const deciding = ref<{ row: SponsoredStudent; approve: boolean } | null>(null);
+const decisionNote = ref("");
+function decide(row: SponsoredStudent, approve: boolean) {
+  decisionNote.value = "";
+  deciding.value = { row, approve };
+}
+async function sendDecision() {
+  const d = deciding.value;
+  if (!d) return;
+  const note = decisionNote.value.trim();
+  const ok = await act(
+    () => (d.approve ? approveSponsorship(d.row.name, note || undefined) : declineSponsorship(d.row.name, note)),
+    d.approve ? "Approved" : "Declined",
+  );
+  if (ok) deciding.value = null;
+}
+
 // withdrawing one
 const withdrawing = ref<SponsoredStudent | null>(null);
 async function withdraw() {
@@ -250,11 +270,14 @@ async function withdraw() {
                 <div v-if="s.sponsor_reference" class="ec-muted ec-nowrap">{{ s.sponsor_reference }}</div>
                 <div v-if="s.sponsor_confirmed_on" class="ec-muted ec-nowrap">Confirmed by the sponsor {{ formatDate(s.sponsor_confirmed_on) }}</div>
                 <div v-if="s.end_requested_on && s.status !== 'Withdrawn'" class="ask-end">The sponsor asks to end this: {{ s.end_reason }}</div>
+                <div v-if="s.decision_note" class="ec-muted">{{ s.decision_note }}</div>
               </td>
               <td class="num ec-nowrap">{{ s.amount ? formatMoney(s.amount) : "" }}</td>
               <td class="num ec-nowrap">{{ s.status === "Invoiced" ? formatMoney(s.owing) : "" }}</td>
               <td><StatusTag kind="sponsorship" :value="s.status" /></td>
               <td class="num">
+                <EcButton v-if="s.can_approve" label="Approve" size="sm" @click="decide(s, true)" />
+                <EcButton v-if="s.can_approve" label="Decline" size="sm" variant="quiet-danger" @click="decide(s, false)" />
                 <EcButton v-if="s.can_withdraw" label="Withdraw" size="sm" variant="quiet-danger" @click="withdrawing = s" />
               </td>
             </tr>
@@ -347,6 +370,33 @@ async function withdraw() {
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="adding = false" />
       <EcButton label="Add student" variant="primary" :loading="busy" :disabled="!canAdd" @click="add" />
+    </template>
+  </EcModal>
+
+  <EcModal
+    :open="deciding !== null"
+    :title="deciding?.approve ? 'Approve sponsorship' : 'Decline sponsorship'"
+    :description="
+      deciding
+        ? deciding.approve
+          ? `${deciding.row.student_name}'s ${sponsor?.academic_year} fees (${deciding.row.cover}) move to the sponsor once the year is invoiced.`
+          : `Nothing moves; ${deciding.row.student_name} keeps paying their own fees.`
+        : undefined
+    "
+    @update:open="(v: boolean) => !v && (deciding = null)"
+  >
+    <EcField :label="deciding?.approve ? 'Note (optional)' : 'Why it is declined'" for="sponsorship-note">
+      <Textarea id="sponsorship-note" v-model="decisionNote" rows="2" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="deciding = null" />
+      <EcButton
+        :label="deciding?.approve ? 'Approve' : 'Decline'"
+        :variant="deciding?.approve ? 'primary' : 'danger'"
+        :loading="busy"
+        :disabled="!deciding?.approve && !decisionNote.trim()"
+        @click="sendDecision"
+      />
     </template>
   </EcModal>
 
