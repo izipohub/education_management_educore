@@ -45,7 +45,11 @@ def invoice(student: str, campus: str | None, item: str, description: str, amoun
 		)
 		doc.insert(ignore_permissions=True)
 		doc.submit()
-		return doc.name
+	# money the student paid ahead pays the charge
+	from educore.finance import advances
+
+	advances.allocate(doc.customer, company)
+	return doc.name
 
 
 def unpaid(name: str | None) -> bool:
