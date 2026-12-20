@@ -293,6 +293,12 @@
    "description": "Unit budgets and purchase requests count by this year, and next year's ERPNext Fiscal Year is made to match. Changing it later does not move Fiscal Years that exist already."
   },
   {
+   "fieldname": "sponsorships_need_approval",
+   "fieldtype": "Check",
+   "label": "A new sponsorship needs the Sponsorships approval before the student's fees move to the sponsor (never by the person who recorded it)",
+   "default": "1"
+  },
+  {
    "fieldname": "academic_integrity_section",
    "fieldtype": "Section Break",
    "label": "Examination rooms and academic misconduct"
@@ -517,6 +523,7 @@
   "arrangement_max_months",
   "arrangement_clears",
   "financial_year_start",
+  "sponsorships_need_approval",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",

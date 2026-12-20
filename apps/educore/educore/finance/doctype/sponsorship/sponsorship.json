@@ -1,6 +1,6 @@
 {
  "creation": "2026-11-25 19:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -86,8 +86,8 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Recorded\nInvoiced\nWithdrawn",
-   "default": "Recorded",
+   "options": "Waiting for approval\nRecorded\nInvoiced\nWithdrawn",
+   "default": "Waiting for approval",
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -117,6 +117,25 @@
    "fieldtype": "Link",
    "label": "Recorded By",
    "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Date",
+   "label": "Approved On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision Note",
    "read_only": 1
   },
   {
@@ -158,6 +177,9 @@
   "sponsor_invoice",
   "credit_note",
   "recorded_by",
+  "approved_by",
+  "approved_on",
+  "decision_note",
   "sponsor_section",
   "sponsor_confirmed_on",
   "end_requested_on",

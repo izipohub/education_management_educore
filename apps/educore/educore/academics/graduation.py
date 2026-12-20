@@ -2,7 +2,8 @@
 
 A student is eligible when every required course of the programme's curriculum is passed and the credits passed
 on the curriculum reach the programme's total (Program.educore_credits; without one, the required courses alone
-decide). The Registrar confirms completion once the Senate (or the board it delegates to) has approved the award:
+decide), and, in a programme with a research component, the research candidature is completed (its final copy
+lodged: educore.academics.research). The Registrar confirms completion once the Senate (or the board it delegates to) has approved the award:
 the Student's completion fields are set, and the academic record becomes final. A standing set by hand (On hold,
 Excluded) holds the confirmation back.
 
@@ -71,6 +72,13 @@ def progress(student: str) -> dict:
 		return {**out, "status": NOT_YET, "credits_passed": 0, "credits_needed": 0, "outstanding": []}
 	needed = frappe.get_cached_value("Program", program, "educore_credits") or 0
 	out.update(assess(rules.curriculum(program, student), rules.results_by_course(student), needed))
+	# a programme with a research component: completed only once its candidature is (educore.academics.research)
+	from educore.academics import research
+
+	out["research"] = research.for_completion(student, program)
+	if out["research"] and not out["research"]["completed"]:
+		out["outstanding"].append(research.outstanding_line(out["research"]))
+		out["meets"] = False
 	out["status"] = COMPLETED if doc.completed_on else ELIGIBLE if out.pop("meets") else NOT_YET
 	# the classification: kept at completion, else as it stands
 	from educore.academics import classification

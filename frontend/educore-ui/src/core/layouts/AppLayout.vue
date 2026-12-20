@@ -63,6 +63,7 @@ import {
   ListChecks,
   ListTree,
   MessagesSquare,
+  Microscope,
   NotebookPen,
   PenLine,
   ScrollText,
@@ -105,6 +106,7 @@ import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
+import { RESEARCH_ROLES } from "@/modules/records/research";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { CARD_ROLES } from "@/core/documents";
@@ -162,8 +164,8 @@ interface NavItem {
 }
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
-/** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "External Examiner"];
+/** Staff; students, applicants, guardians, sponsors and external examiners each land on their own page */
+const STAFF_HOME = ["University Staff"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -202,6 +204,7 @@ const NAV: NavItem[] = [
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Announcements", icon: Megaphone, to: "/announcements", roles: [...ANNOUNCE_ROLES, "Internal Auditor"], section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Postgraduate research", icon: Microscope, to: "/research", roles: RESEARCH_ROLES, approvals: ["research_board"], section: "Academic" },
   { label: "Catalogue", icon: BookPlus, to: "/catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },

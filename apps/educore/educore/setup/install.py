@@ -3,7 +3,7 @@
 import frappe
 
 from educore.academics import results as exam_results
-from educore.academics import accreditation, assessment_types, curriculum_versions, discipline, service_requests, workload
+from educore.academics import accreditation, assessment_types, curriculum_versions, discipline, research, service_requests, workload
 from educore.access import desk, roles
 from educore.admissions import pathways
 from educore.institution import committees, policies
@@ -30,6 +30,7 @@ def after_migrate():
 	assessment_types.ensure_defaults()
 	service_requests.ensure_defaults()
 	discipline.ensure_defaults()
+	research.ensure_defaults()
 	committees.ensure_defaults()
 	policies.ensure_defaults()
 	curriculum_versions.ensure_defaults()

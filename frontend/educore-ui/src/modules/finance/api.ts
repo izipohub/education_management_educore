@@ -12,6 +12,8 @@ export interface ApplicationFee {
   amount: number;
   paid_on: string | null;
   note: string | null;
+  /** the cashier's receipt number written on a paper application, for Finance to confirm */
+  receipt: string | null;
   international: 0 | 1;
 }
 
@@ -28,6 +30,8 @@ export const PAYMENT_ROLES = [...FINANCE_ROLES, "Cashier"];
 export const listFees = (status: FeeStatus, search?: string) => get<FeesPage>("educore.api.v1.application_fees.fees", { status, search });
 export const waiveFee = (name: string, reason: string) =>
   post<{ status: string; note: string }>("educore.api.v1.admissions.waive_fee", { name, reason });
+export const confirmFeeReceipt = (name: string) =>
+  post<{ status: string; note: string }>("educore.api.v1.application_fees.confirm_receipt", { name });
 
 // --- fee settings (educore.api.v1.fee_settings): the Bursar changes them, finance officers read them -------
 
@@ -43,7 +47,7 @@ export interface FeeSettings {
     fee_bank_account: string | null;
     fee_income_account: string | null;
   };
-  registration: { max_outstanding: number; deposit_type: string; deposit_value: number; clearance_max_owing: number; graduation_needs_clearance: 0 | 1; transcript_fee: number; transcript_needs_clearance: 0 | 1; card_replacement_fee: number };
+  registration: { max_outstanding: number; deposit_type: string; deposit_value: number; clearance_max_owing: number; graduation_needs_clearance: 0 | 1; transcript_fee: number; transcript_needs_clearance: 0 | 1; card_replacement_fee: number; free_card_reprints: number };
   late_fees: { name: string; academic_year: string; late_until: string | null; late_fee: number }[];
   bank_accounts: { name: string; label: string; bank: string | null; account_number: string | null; branch_code: string | null; holder: string | null }[];
   income_accounts: string[];
@@ -117,7 +121,7 @@ export interface OnlinePayment {
   applicant: string | null;
   payer_name: string | null;
   amount: number;
-  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired";
+  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired" | "Test";
   voucher: string | null;
   note: string | null;
   test_mode: 0 | 1;

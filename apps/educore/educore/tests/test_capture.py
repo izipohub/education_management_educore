@@ -70,6 +70,17 @@ class TestCapture(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		paper_fee = settings().fee_paper_local
 		paid_doc = frappe.get_doc("Student Applicant", paid)
-		self.assertEqual((paid_doc.educore_fee_status, paid_doc.educore_fee_amount), ("Paid", paper_fee))
-		self.assertIn("R-10234", paid_doc.educore_fee_note)
+		# a receipt number written on the form is not a payment until Finance confirms it
+		self.assertEqual((paid_doc.educore_fee_status, paid_doc.educore_fee_amount), ("Unpaid", paper_fee))
+		self.assertEqual(paid_doc.educore_fee_receipt, "R-10234")
 		self.assertEqual(frappe.db.get_value("Student Applicant", unpaid, "educore_fee_status"), "Unpaid")
+
+		from educore.api.v1 import application_fees
+
+		self._as("admissions-officer.whk")
+		self.assertRaises(frappe.PermissionError, application_fees.confirm_receipt, paid)
+		self._as("student-fees-officer")
+		self.assertRaises(frappe.ValidationError, application_fees.confirm_receipt, unpaid)  # no receipt on it
+		self.assertEqual(application_fees.confirm_receipt(paid)["status"], "Paid")
+		frappe.set_user("Administrator")
+		self.assertIn("R-10234", frappe.db.get_value("Student Applicant", paid, "educore_fee_note"))

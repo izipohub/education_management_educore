@@ -452,18 +452,19 @@ def capture(data: dict | str) -> dict:
 	if not data.get("pathway"):
 		data["pathway"] = next((p["name"] for p in pathways.active()), None)
 	apply.apply_fields(doc, data)
-	# the paper fee, paid at the campus cashier: the receipt number, once paid
+	# the paper fee, paid at the campus cashier: the receipt number is kept, and the fee counts as paid once Finance
+	# confirms the receipt (educore.admissions.fees.confirm_receipt), never on the word of whoever captured the form
 	doc.educore_fee_amount = fees.fee_for(doc)
 	receipt = (data.get("receipt_number") or "").strip()
-	doc.educore_fee_status = "Paid" if receipt else "Unpaid"
+	doc.educore_fee_status = "Unpaid"
 	from educore.admissions import funding
 
 	if funding.fee_exempt(doc):
 		doc.educore_fee_status = fees.NOT_REQUIRED
 		doc.educore_fee_note = _("Funded by {0}: no application fee").format(doc.educore_fee_payer)
 	elif receipt:
-		doc.educore_fee_paid_on = doc.application_date
-		doc.educore_fee_note = _("Paid at the campus cashier, receipt {0}").format(receipt)
+		doc.educore_fee_receipt = receipt[:140]
+		doc.educore_fee_note = _("Cashier receipt {0} written on the form: waiting for Finance to confirm it").format(receipt[:140])
 	apply._insert_draft(doc)
 	doc.add_comment("Info", _("Paper application captured by {0}").format(frappe.session.user))
 	apply_workflow(doc, "Submit")

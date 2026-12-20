@@ -13,7 +13,7 @@ import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
-import { type ApplicationFee, type FeeStatus, type FeesPage, listFees, waiveFee } from "./api";
+import { type ApplicationFee, type FeeStatus, type FeesPage, confirmFeeReceipt, listFees, waiveFee } from "./api";
 
 /** Application fees for Finance: outstanding, paid and waived; waiving one needs a reason */
 const toast = useToast();
@@ -58,6 +58,18 @@ const columns = computed<Column[]>(() => [
 const waiving = ref<ApplicationFee | null>(null);
 const reason = ref("");
 const busy = ref(false);
+async function confirmReceipt(fee: ApplicationFee) {
+  busy.value = true;
+  try {
+    await confirmFeeReceipt(fee.name);
+    toast.add({ severity: "success", summary: `${fee.applicant}: receipt ${fee.receipt} confirmed, fee paid`, life: 3000 });
+    await load();
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not confirmed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    busy.value = false;
+  }
+}
 async function confirmWaive() {
   const fee = waiving.value;
   if (!fee || !reason.value.trim()) return;
@@ -101,6 +113,13 @@ async function confirmWaive() {
       <template #cell-amount="{ row: r }"><span class="ec-nowrap">{{ formatMoney(row(r).amount) }}</span></template>
       <template #cell-note="{ row: r }"><span class="ec-muted">{{ row(r).note }}</span></template>
       <template #cell-action="{ row: r }">
+        <EcButton
+          v-if="status === 'Unpaid' && row(r).receipt"
+          :label="`Confirm receipt ${row(r).receipt}`"
+          size="sm"
+          :loading="busy"
+          @click="confirmReceipt(row(r))"
+        />
         <EcButton label="Waive" size="sm" variant="ghost" @click="(waiving = row(r)), (reason = '')" />
       </template>
     </DataTable>
