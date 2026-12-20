@@ -3,7 +3,7 @@ import { get, post } from "@/core/api/client";
 /** who records sponsors and the students they pay for (educore.api.v1.sponsors.SPONSOR_ROLES) */
 export const SPONSOR_ROLES = ["Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer"];
 
-export type SponsorshipStatus = "Recorded" | "Invoiced" | "Withdrawn";
+export type SponsorshipStatus = "Waiting for approval" | "Recorded" | "Invoiced" | "Withdrawn";
 export type CoverType = "Full fees" | "Percent of fees" | "Amount";
 
 export interface SponsorRow {
@@ -60,6 +60,11 @@ export interface SponsoredStudent {
   sponsor_reference: string | null;
   sponsor_invoice: string | null;
   can_withdraw: boolean;
+  /** waiting, recorded by someone else, and the signed-in user holds the Sponsorships approval */
+  can_approve: boolean;
+  recorded_by: string | null;
+  approved_by: string | null;
+  decision_note: string | null;
   /** the sponsor confirmed the student on its own page */
   sponsor_confirmed_on: string | null;
   /** the sponsor asked to end it: Financial Aid withdraws it */
@@ -76,7 +81,7 @@ export interface Sponsor extends SponsorDetails {
   /** registered students who named this sponsor on their application, with no sponsorship recorded yet */
   named: { student: string; student_name: string; program: string | null; campus: string | null }[];
   payments: { name: string; posting_date: string; paid_amount: number; unallocated_amount: number; reference_no: string | null }[];
-  totals: { students: number; invoiced: number; owing_year: number; owing: number; waiting: number };
+  totals: { students: number; invoiced: number; owing_year: number; owing: number; waiting: number; to_approve: number };
   types: string[];
   cover_types: CoverType[];
   /** the sponsor's own login (educore.finance.sponsor_portal) */
@@ -99,6 +104,8 @@ export const saveSponsor = (data: Partial<SponsorDetails>, name?: string) => pos
 export const addSponsoredStudent = (args: { sponsor_id: string; student: string; academic_year: string; cover_type: CoverType; cover_value?: number; sponsor_reference?: string }) =>
   post<Sponsor>(`${API}.add_student`, args);
 export const withdrawSponsorship = (name: string) => post<Sponsor>(`${API}.withdraw`, { name });
+export const approveSponsorship = (name: string, note?: string) => post<Sponsor>(`${API}.approve`, { name, ...(note ? { note } : {}) });
+export const declineSponsorship = (name: string, note: string) => post<Sponsor>(`${API}.decline`, { name, note });
 export const findSponsorStudents = (search: string) =>
   get<{ name: string; student_name: string; campus: string | null }[]>(`${API}.find_students`, { search });
 export const giveSponsorLogin = (name: string) => post<{ user: string; already: boolean }>(`${API}.give_login`, { name });

@@ -26,6 +26,12 @@ export interface StudiesRequest {
   submitted_on: string | null;
   reviewed_on: string | null;
   review_note: string | null;
+  /** the modules the student came off when the request was approved */
+  courses_withdrawn?: string | null;
+  /** waiting requests: why the last day attending needs the Registry's check (approved only with a note) */
+  flags?: string[];
+  /** approved cancellations and interruptions: what the refund schedule credited */
+  refunded?: number | null;
 }
 
 export interface MyStudiesRequests {
@@ -35,6 +41,8 @@ export interface MyStudiesRequests {
   return_years: string[];
   interrupted_until: string | null;
   campus: string | null;
+  /** the registration date: the earliest last day attending that can be given */
+  registered_on: string | null;
   /** the programme at the other campuses, and the years a move can start from */
   transfer_offerings: { name: string; campus: string; mode_of_study: string }[];
   transfer_years: string[];
@@ -61,6 +69,8 @@ export function describeRequest(r: Pick<StudiesRequest, "request_type" | "return
   return "Cancel studies";
 }
 export const requestQueue = (status: RequestStatus) => get<RequestQueue>(`${API}.queue`, { status });
-export const approveRequest = (name: string) => post<RequestQueue>(`${API}.approve`, { name });
+/** a flagged last day needs a note; the Registry may correct the day, with a note */
+export const approveRequest = (name: string, note?: string, last_day?: string | null) =>
+  post<RequestQueue>(`${API}.approve`, { name, note: note || undefined, last_day: last_day || undefined });
 export const declineRequest = (name: string, note: string) => post<RequestQueue>(`${API}.decline`, { name, note });
 export const resumeStudies = (student: string) => post<{ student: string }>(`${API}.resume`, { student });

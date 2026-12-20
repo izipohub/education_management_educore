@@ -32,12 +32,14 @@ import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
+import { RESEARCH_ROLES } from "@/modules/records/research";
 import { REGISTRATION_ROLES } from "@/modules/registration/groups";
 import { STAFF_ROLES } from "@/modules/staff/api";
 import { SPONSOR_ROLES } from "@/modules/finance/sponsors";
 import { RETURN_ROLES } from "@/modules/institution/returns";
 import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
 import { CLEARANCE_ROLES } from "@/modules/finance/clearance";
+import { REFUND_ROLES } from "@/modules/finance/refunds";
 import { WAIVER_ROLES } from "@/modules/finance/waivers";
 
 export const router = createRouter({
@@ -351,6 +353,19 @@ export const router = createRouter({
           component: () => import("@/modules/records/DisciplinaryCasePage.vue"),
           props: true,
           meta: { title: "Disciplinary case", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"] },
+        },
+        {
+          path: "research",
+          name: "research",
+          component: () => import("@/modules/records/ResearchView.vue"),
+          meta: { title: "Postgraduate research", roles: RESEARCH_ROLES, approvals: ["research_board"] },
+        },
+        {
+          path: "research/:name",
+          name: "research-candidature",
+          component: () => import("@/modules/records/ResearchCandidaturePage.vue"),
+          props: true,
+          meta: { title: "Research candidature", roles: RESEARCH_ROLES, approvals: ["research_board"] },
         },
         {
           path: "students/:name",
@@ -715,6 +730,12 @@ export const router = createRouter({
           meta: { title: "Fee waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"] },
         },
         {
+          path: "refunds",
+          name: "refunds",
+          component: () => import("@/modules/finance/RefundsView.vue"),
+          meta: { title: "Fee refunds", roles: REFUND_ROLES, approvals: ["fee_refund"] },
+        },
+        {
           path: "fee-settings",
           name: "fee-settings",
           component: () => import("@/modules/finance/FeeSettingsView.vue"),
@@ -763,10 +784,11 @@ router.beforeEach(async (to) => {
   if (to.name === "home" && session.hasRole("Applicant") && !session.hasRole("University Staff")) {
     return { name: "application" };
   }
-  // a guardian's home is their wards; a sponsor's, its students
+  // a guardian's home is their wards; a sponsor's, its students; an external examiner's, the modules to review
   if (to.name === "home" && !session.hasRole("University Staff")) {
     if (session.hasRole("Guardian")) return { name: "my-wards" };
     if (session.hasRole("Sponsor")) return { name: "my-sponsorships" };
+    if (session.hasRole("External Examiner")) return { name: "examiner" };
   }
   return true;
 });

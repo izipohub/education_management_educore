@@ -63,6 +63,7 @@ import {
   ListChecks,
   ListTree,
   MessagesSquare,
+  Microscope,
   NotebookPen,
   PenLine,
   ScrollText,
@@ -70,6 +71,7 @@ import {
   Stamp,
   Wallet,
   BadgePercent,
+  Undo2,
   SlidersHorizontal,
   UserCheck,
   UserPlus,
@@ -104,6 +106,7 @@ import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
+import { RESEARCH_ROLES } from "@/modules/records/research";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { CARD_ROLES } from "@/core/documents";
@@ -115,6 +118,7 @@ import { REGISTRATION_ROLES } from "@/modules/registration/groups";
 import { STAFF_ROLES } from "@/modules/staff/api";
 import { SPONSOR_ROLES } from "@/modules/finance/sponsors";
 import { CLEARANCE_ROLES } from "@/modules/finance/clearance";
+import { REFUND_ROLES } from "@/modules/finance/refunds";
 import { WAIVER_ROLES } from "@/modules/finance/waivers";
 import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
 
@@ -160,8 +164,8 @@ interface NavItem {
 }
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
-/** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "External Examiner"];
+/** Staff; students, applicants, guardians, sponsors and external examiners each land on their own page */
+const STAFF_HOME = ["University Staff"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -200,6 +204,7 @@ const NAV: NavItem[] = [
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Announcements", icon: Megaphone, to: "/announcements", roles: [...ANNOUNCE_ROLES, "Internal Auditor"], section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Postgraduate research", icon: Microscope, to: "/research", roles: RESEARCH_ROLES, approvals: ["research_board"], section: "Academic" },
   { label: "Catalogue", icon: BookPlus, to: "/catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
@@ -224,6 +229,7 @@ const NAV: NavItem[] = [
   { label: "Fee corrections", icon: Scale, to: "/fee-corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"], section: "Finance" },
   { label: "Bursaries", icon: Award, to: "/bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"], section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
+  { label: "Fee refunds", icon: Undo2, to: "/refunds", roles: REFUND_ROLES, approvals: ["fee_refund"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
   { label: "Claims", icon: Coins, to: "/claims", roles: CLAIM_ROLES, approvals: ["staff_claim"], section: "Staff" },

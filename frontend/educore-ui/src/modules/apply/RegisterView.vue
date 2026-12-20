@@ -7,7 +7,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { useBranding } from "@/core/branding";
-import { register } from "./api";
+import { register, startRegistration } from "./api";
 
 const router = useRouter();
 const session = useSession();
@@ -16,22 +16,54 @@ const { branding } = useBranding();
 const firstName = ref("");
 const lastName = ref("");
 const email = ref("");
+const code = ref("");
 const password = ref("");
 const confirm = ref("");
 const busy = ref(false);
 const error = ref("");
+// step one sends a code to the email address; step two takes the code and the password
+const step = ref<"details" | "finish">("details");
+const codeSent = ref(false);
+const minutes = ref(30);
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const mismatch = computed(() => Boolean(confirm.value) && confirm.value !== password.value);
+const detailsReady = computed(
+  () => firstName.value.trim() && lastName.value.trim() && EMAIL.test(email.value.trim()) && !busy.value,
+);
 const ready = computed(
   () =>
-    firstName.value.trim() &&
-    lastName.value.trim() &&
-    EMAIL.test(email.value.trim()) &&
+    detailsReady.value &&
+    (!codeSent.value || /^\d{6}$/.test(code.value.trim())) &&
     password.value.length >= 8 &&
-    password.value === confirm.value &&
-    !busy.value,
+    password.value === confirm.value,
 );
+
+async function sendCode() {
+  if (!detailsReady.value) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const sent = await startRegistration({
+      first_name: firstName.value.trim(),
+      last_name: lastName.value.trim(),
+      email: email.value.trim(),
+    });
+    codeSent.value = sent.code_sent;
+    minutes.value = sent.minutes ?? 30;
+    code.value = "";
+    step.value = "finish";
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+function changeDetails() {
+  step.value = "details";
+  error.value = "";
+}
 
 async function createAccount() {
   if (!ready.value) return;
@@ -43,6 +75,7 @@ async function createAccount() {
       last_name: lastName.value.trim(),
       email: email.value.trim(),
       password: password.value,
+      code: codeSent.value ? code.value.trim() : undefined,
     });
     await session.login(login, password.value);
     await router.replace({ name: "application" });
@@ -61,7 +94,7 @@ async function createAccount() {
       <h1 id="register-title">Create your applicant account</h1>
       <p class="sub">Use an email address you check: the university writes to you there.</p>
 
-      <form novalidate @submit.prevent="createAccount">
+      <form v-if="step === 'details'" novalidate @submit.prevent="sendCode">
         <div class="row">
           <div class="field">
             <label for="first-name">First name</label>
@@ -75,6 +108,22 @@ async function createAccount() {
         <div class="field">
           <label for="email">Email</label>
           <InputText id="email" v-model="email" type="email" autocomplete="email" fluid />
+          <small class="sub">We send a code to this address to confirm it is yours.</small>
+        </div>
+
+        <Message v-if="error" severity="error" :closable="false" role="alert">{{ error }}</Message>
+        <Button type="submit" label="Continue" :loading="busy" :disabled="!detailsReady" fluid class="submit" />
+      </form>
+
+      <form v-else novalidate @submit.prevent="createAccount">
+        <p v-if="codeSent" class="sent">
+          We sent a 6-digit code to <strong>{{ email.trim() }}</strong>. It works for {{ minutes }} minutes.
+          <Button label="Change details" link size="small" class="inline" @click="changeDetails" />
+        </p>
+        <div v-if="codeSent" class="field">
+          <label for="code">Code from the email</label>
+          <InputText id="code" v-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" fluid />
+          <small class="sub">No email? Check your spam folder, or go back and send it again.</small>
         </div>
         <div class="field">
           <label for="password">Password</label>
@@ -146,6 +195,15 @@ form {
 
 label {
   font-size: 0.875rem;
+}
+
+.sent {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.inline {
+  padding: 0 0.25rem;
 }
 
 .error-text {

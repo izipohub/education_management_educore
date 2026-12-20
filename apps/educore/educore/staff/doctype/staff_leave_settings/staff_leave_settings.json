@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 11:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-19 13:30:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -41,6 +41,13 @@
    "label": "Maternity Leave (Calendar Days)",
    "default": "84",
    "description": "At least 84 (twelve weeks)."
+  },
+  {
+   "fieldname": "maternity_by_calendar_year",
+   "fieldtype": "Check",
+   "label": "Maternity leave by calendar year, not per confinement",
+   "default": "0",
+   "description": "Off (usual): each confinement gives the full maternity leave, taken within twelve months of its first day, and it may run into the next year. On: by calendar year, and the leave may not cross 31 December."
   }
  ],
  "permissions": [

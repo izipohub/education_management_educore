@@ -35,33 +35,59 @@ def _university_bank_accounts() -> list[str]:
 	return frappe.get_all("Bank Account", filters={"is_company_account": 1, "disabled": 0}, pluck="name")
 
 
-def unallocated_deposits(limit: int = 500) -> list:
-	"""Deposits on the university's bank accounts not yet reconciled with anything"""
-	accounts = _university_bank_accounts()
+def unallocated_deposits(limit: int | None = 500, mentioning: str | None = None, bank_accounts: list[str] | None = None) -> list:
+	"""Deposits on the university's bank accounts (or those given) not yet reconciled with anything. With
+	mentioning, every such deposit whose description or reference contains that text (e.g. "-STU-"), however
+	many there are: the matchers use it, so old lines nobody can match never crowd out new ones."""
+	accounts = bank_accounts if bank_accounts is not None else _university_bank_accounts()
 	if not accounts:
 		return []
+	or_filters = None
+	if mentioning:
+		or_filters = [["description", "like", f"%{mentioning}%"], ["reference_number", "like", f"%{mentioning}%"]]
+		limit = None
 	return frappe.get_all(
 		"Bank Transaction",
 		filters={"docstatus": 1, "bank_account": ("in", accounts), "deposit": (">", 0), "unallocated_amount": (">", 0)},
+		or_filters=or_filters,
 		fields=["name", "date", "deposit", "unallocated_amount", "description", "reference_number", "bank_account"],
 		order_by="date asc, name asc",
 		limit=limit,
 	)
 
 
+def book_each(deposits: list, book) -> int:
+	"""book(deposit) for each deposit, each on its own: one that fails (a closed period, a missing account, a
+	customer with no receivable account) is rolled back and logged for Finance, and the rest are still booked.
+	Returns how many book() booked."""
+	matched = 0
+	for deposit in deposits:
+		frappe.db.savepoint("educore_deposit")
+		try:
+			if book(deposit):
+				matched += 1
+		except Exception:
+			frappe.db.rollback(save_point="educore_deposit")
+			frappe.log_error(
+				title=_("Bank deposit {0} could not be booked").format(deposit.name),
+				reference_doctype="Bank Transaction",
+				reference_name=deposit.name,
+			)
+	return matched
+
+
 def match_bank_transactions() -> int:
 	"""Scheduled hourly: record the payments of students whose number appears on an unallocated deposit"""
-	matched = 0
-	for deposit in unallocated_deposits():
-		from educore.finance.sponsors import sponsor_numbers_in
+	from educore.finance.sponsors import sponsor_numbers_in
 
+	def book(deposit):
 		if sponsor_numbers_in(deposit.description, deposit.reference_number):
-			continue  # a sponsor's payment, though it may list its students (educore.finance.sponsors)
+			return None  # a sponsor's payment, though it may list its students (educore.finance.sponsors)
 		numbers = [n for n in student_numbers_in(deposit.description, deposit.reference_number) if frappe.db.exists("Student", n)]
 		# one student per deposit: a line naming two students is left for Finance to split
-		if len(numbers) == 1 and record_payment(numbers[0], deposit.name):
-			matched += 1
-	return matched
+		return len(numbers) == 1 and record_payment(numbers[0], deposit.name)
+
+	return book_each(unallocated_deposits(mentioning="-STU-"), book)
 
 
 def record_payment(student: str, bank_transaction: str) -> str | None:

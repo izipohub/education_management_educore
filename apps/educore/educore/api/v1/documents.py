@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import flt, formatdate, fmt_money, getdate, nowdate
 from frappe.utils.pdf import get_pdf
 
+from educore.academics import issued_documents
 from educore.registration import rules as registration_rules
 
 ADMISSIONS_ROLES = ("Admissions Officer", "Registrar", "Registry Officer")
@@ -212,9 +213,23 @@ def _code(reference: str) -> str:
 
 
 def _verify_url(reference: str) -> str:
+	"""The address in documents printed before the register: confirms the student or registration only"""
 	from frappe.utils import get_url
 
 	return f"{get_url()}/api/method/educore.api.v1.documents.verify?ref={reference}&code={_code(reference)}"
+
+
+def _doc_url(entry: str) -> str:
+	"""The address a document's QR leads to: its own entry in the register (educore.academics.issued_documents)"""
+	from frappe.utils import get_url
+
+	return f"{get_url()}/api/method/educore.api.v1.documents.verify?doc={entry}&code={_code(entry)}"
+
+
+def _card_url(card: str) -> str:
+	from frappe.utils import get_url
+
+	return f"{get_url()}/api/method/educore.api.v1.documents.verify?card={card}&code={_code(card)}"
 
 
 def _qr(url: str) -> str:
@@ -227,9 +242,82 @@ def _qr(url: str) -> str:
 	return _data_uri(buffer.getvalue(), "image/svg+xml")
 
 
+def _not_confirmed():
+	frappe.respond_as_web_page(_("Not confirmed"), _("This document could not be confirmed. Contact the Office of the Registrar."), http_status_code=404, indicator_color="red")
+
+
+def _verify_entry(entry: str):
+	"""A document in the register: what it says, and whether it still holds"""
+	from educore.academics import issued_documents as register
+
+	row = frappe.db.get_value(register.DOCTYPE, entry, ["name", "document_type", "student", "student_name", "reference", "summary", "status", "issued_on", "replaced_by", "revoked_on"], as_dict=True)
+	if not row:
+		return _not_confirmed()
+	issued = formatdate(row.issued_on, "dd MMMM yyyy")
+	what = _("{0} for {1} ({2}), issued on {3}").format(_e(row.document_type), _e(row.student_name), _e(row.student), issued)
+	if row.status == register.REVOKED:
+		frappe.respond_as_web_page(
+			_("Not valid"),
+			_("{0}. The university revoked this document on {1}. Contact the Office of the Registrar.").format(what, formatdate(row.revoked_on, "dd MMMM yyyy")),
+			http_status_code=410,
+			indicator_color="red",
+		)
+		return
+	if row.status == register.REPLACED:
+		frappe.respond_as_web_page(
+			_("Not valid"),
+			_("{0}. This copy was replaced by a newer one and is no longer valid. Contact the Office of the Registrar.").format(what),
+			http_status_code=410,
+			indicator_color="red",
+		)
+		return
+	changed = register.still_true(row)
+	if changed:
+		frappe.respond_as_web_page(_("No longer current"), f"{what}. {_e(changed)} " + _("Contact the Office of the Registrar."), indicator_color="orange")
+		return
+	frappe.respond_as_web_page(
+		_("Document confirmed"),
+		f"{what}.<br><br>" + _("It says: {0}").format(_e(row.summary)) + "<br><br>" + _("Compare this with the paper. Anything different means the paper was changed."),
+		indicator_color="green",
+	)
+
+
+def _verify_card(card: str):
+	from educore.academics import cards
+
+	row = frappe.db.get_value("Student Card", card, ["name", "student", "student_name", "status", "valid_until"], as_dict=True)
+	if not row:
+		return _not_confirmed()
+	from educore.academics import discipline
+
+	enabled = frappe.db.get_value("Student", row.student, "enabled")
+	expired = row.valid_until and getdate(row.valid_until) < getdate(nowdate())
+	# a suspension or expulsion in force: the card does not verify while it lasts
+	if row.status != cards.ACTIVE or not enabled or expired or discipline.in_force(row.student):
+		frappe.respond_as_web_page(
+			_("Card not valid"),
+			_("Card {0} of {1} is no longer valid.").format(_e(row.name), _e(row.student_name)),
+			http_status_code=410,
+			indicator_color="red",
+		)
+		return
+	frappe.respond_as_web_page(
+		_("Card confirmed"),
+		_("Card {0} belongs to {1} ({2}), a registered student, and is valid until {3}.").format(
+			_e(row.name), _e(row.student_name), _e(row.student), formatdate(row.valid_until, "dd MMMM yyyy") if row.valid_until else _("the end of the year")
+		),
+		indicator_color="green",
+	)
+
+
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-def verify(ref: str, code: str):
-	"""What a scanned proof of registration leads to: whether the registration is genuine and current"""
+def verify(ref: str | None = None, code: str | None = None, doc: str | None = None, card: str | None = None):
+	"""What a scanned document leads to. A document from the register (doc) or a student card (card) is confirmed as
+	that very document, with whether it still holds; an older document (ref) confirms the student or registration"""
+	if doc:
+		return _verify_entry(doc) if code == _code(doc) else _not_confirmed()
+	if card:
+		return _verify_card(card) if code == _code(card) else _not_confirmed()
 	if ref and code == _code(ref) and frappe.db.exists("Student", ref):
 		student = frappe.db.get_value("Student", ref, ["student_name", "educore_completed_on", "educore_completed_programme"], as_dict=True)
 		completed = (
@@ -245,8 +333,7 @@ def verify(ref: str, code: str):
 		return
 	valid = bool(ref) and code == _code(ref) and frappe.db.exists("Program Enrollment", {"name": ref, "docstatus": 1})
 	if not valid:
-		frappe.respond_as_web_page(_("Not confirmed"), _("This document could not be confirmed. Contact the Office of the Registrar."), http_status_code=404, indicator_color="red")
-		return
+		return _not_confirmed()
 	pe = frappe.db.get_value("Program Enrollment", ref, ["student_name", "program", "academic_year"], as_dict=True)
 	frappe.respond_as_web_page(
 		_("Registration confirmed"),
@@ -255,6 +342,27 @@ def verify(ref: str, code: str):
 		),
 		indicator_color="green",
 	)
+
+
+@frappe.whitelist(methods=["GET"])
+def issued(student: str) -> dict:
+	"""The documents issued to a student, newest first, for the registry; the Registrar may revoke one"""
+	from educore.api.v1.student_records import parts_seen
+
+	if "results" not in parts_seen():
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	frappe.get_doc("Student", student).check_permission("read")
+	return {
+		"documents": issued_documents.for_student(student),
+		"can_revoke": bool(set(frappe.get_roles()) & set(issued_documents.REVOKE_ROLES)),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def revoke_document(name: str, reason: str) -> dict:
+	"""The Registrar withdraws a document: its code then shows it is not valid"""
+	issued_documents.revoke(name, reason)
+	return issued(frappe.db.get_value(issued_documents.DOCTYPE, name, "student"))
 
 
 # --- offer letter ----------------------------------------------------------------------------------------
@@ -390,6 +498,12 @@ def proof_of_registration(enrollment: str):
 		else ""
 	)
 
+	entry = issued_documents.issue(
+		issued_documents.PROOF,
+		student.name,
+		pe.name,
+		_("{0}, student number {1}, registered for the {2} academic year in the {3}").format(full_name, student.name, pe.academic_year, pe.program),
+	)
 	body = (
 		"<table class='title-row'><tr>"
 		"<td><h1>PROOF OF REGISTRATION</h1></td>"
@@ -407,9 +521,9 @@ def proof_of_registration(enrollment: str):
 		"<td><div class='stamp'>Official stamp</div></td>"
 		"</tr></table>"
 		"<table class='verify'><tr>"
-		f"<td style='width:84px'><img src='{_qr(_verify_url(pe.name))}' alt=''></td>"
-		f"<td>Scan the code to confirm this registration with the university, or quote reference <b>{_e(pe.name)}</b> "
-		f"and code <b>{_code(pe.name)}</b> to the Office of the Registrar.<br>"
+		f"<td style='width:84px'><img src='{_qr(_doc_url(entry))}' alt=''></td>"
+		f"<td>Scan the code to confirm this registration with the university, or quote document <b>{_e(entry)}</b> "
+		f"and code <b>{_code(entry)}</b> to the Office of the Registrar.<br>"
 		f"Valid for the {_e(pe.academic_year)} academic year only. Issued electronically by {_e(brand['name'])}.</td>"
 		"</tr></table>"
 	)
@@ -577,6 +691,18 @@ def academic_record_html(student: str) -> str:
 	])
 	bands = ", ".join(f"{g} {t:g} and above" for g, t in exam_results.grade_bands())
 	rules = exam_results.settings()
+	entry = issued_documents.issue(
+		issued_documents.RECORD if completed else issued_documents.INTERIM,
+		doc.name,
+		None,
+		_("{0}, student number {1}, {2}: {3} credits passed; {4}").format(
+			doc.student_name,
+			doc.name,
+			latest.get("program") or "",
+			passed_total,
+			_("completed on {0}").format(date(completed)) if completed else _("not completed"),
+		),
+	)
 	body = (
 		"<table class='title-row'><tr>"
 		f"<td><h1>{'ACADEMIC RECORD' if completed else 'INTERIM ACADEMIC RECORD'}</h1></td>"
@@ -592,9 +718,9 @@ def academic_record_html(student: str) -> str:
 		"<td><div class='stamp'>Official stamp</div></td>"
 		"</tr></table>"
 		"<table class='verify'><tr>"
-		f"<td style='width:84px'><img src='{_qr(_verify_url(doc.name))}' alt=''></td>"
-		f"<td>Scan the code to confirm this record with the university, or quote student number <b>{_e(doc.name)}</b> "
-		f"and code <b>{_code(doc.name)}</b> to the Office of the Registrar.<br>"
+		f"<td style='width:84px'><img src='{_qr(_doc_url(entry))}' alt=''></td>"
+		f"<td>Scan the code to confirm this record with the university, or quote document <b>{_e(entry)}</b> "
+		f"and code <b>{_code(entry)}</b> to the Office of the Registrar.<br>"
 		f"{'Final record.' if completed else 'Interim record: the student has not completed the programme.'} Issued electronically by {_e(brand['name'])}.</td>"
 		"</tr></table>"
 	)
@@ -661,6 +787,14 @@ def award_certificate(student: str):
 	brand = _brand()
 	completed = formatdate(doc.educore_completed_on, "dd MMMM yyyy")
 	number = f"{doc.name}/{getdate(doc.educore_completed_on).year}"
+	entry = issued_documents.issue(
+		issued_documents.CERTIFICATE,
+		doc.name,
+		number,
+		_("{0} was awarded the {1} on {2}{3}").format(
+			doc.student_name, program, completed, f", {doc.educore_award_class}" if doc.get("educore_award_class") else ""
+		),
+	)
 	body = (
 		"<div class='frame'><div class='inner'>"
 		f"<div class='logo'>{_logo_html(brand)}</div>"
@@ -679,9 +813,9 @@ def award_certificate(student: str):
 		"<td><div class='line'>Registrar</div></td>"
 		"</tr></table>"
 		"<table class='foot'><tr>"
-		f"<td style='width:70px'><img src='{_qr(_verify_url(doc.name))}' alt=''></td>"
-		f"<td>Certificate <b>{_e(number)}</b> · student number <b>{_e(doc.name)}</b> · code <b>{_code(doc.name)}</b><br>"
-		"Scan the code, or quote the student number and code to the Office of the Registrar, to confirm this award.</td>"
+		f"<td style='width:70px'><img src='{_qr(_doc_url(entry))}' alt=''></td>"
+		f"<td>Certificate <b>{_e(number)}</b> · document <b>{_e(entry)}</b> · code <b>{_code(entry)}</b><br>"
+		"Scan the code, or quote the document and code to the Office of the Registrar, to confirm this award.</td>"
 		"</tr></table>"
 		"</div></div>"
 	)
@@ -937,7 +1071,7 @@ def _card_html(doc, card, brand: dict) -> str:
 		f"<div class='label'>Programme</div><div class='value'>{_e(program)}</div>"
 		f"<div class='label'>Campus · valid until</div><div class='value'>{_e((doc.get('campus') or '').replace(' Campus', ''))} · {until}</div>"
 		"</td>"
-		f"<td class='qr'><img src='{_qr(_verify_url(doc.name))}'></td>"
+		f"<td class='qr'><img src='{_qr(_card_url(card.name))}'></td>"
 		f"</tr></table><div class='number'>Card {_e(card.name)}</div><div class='foot'></div></div>"
 	)
 
@@ -954,39 +1088,32 @@ def _cards_pdf(cards: list[tuple]) -> bytes:
 
 
 def _send_cards(filename: str, cards: list[tuple]):
-	from educore.academics import cards as card_rules
-
-	for _doc, card in cards:
-		card_rules.printed(card)
-	frappe.local.flags.commit = True  # the cards issued are kept, though the PDF is fetched with GET
 	frappe.local.response.filename = filename
 	frappe.local.response.filecontent = _cards_pdf(cards)
 	frappe.local.response.type = "pdf"
 
 
-@frappe.whitelist(methods=["GET"])
-def student_card(student: str):
+@frappe.whitelist(methods=["POST"])
+def student_card(student: str, reason: str | None = None):
 	"""The student card, at bank-card size (85.6 × 54 mm): photograph, name, student number, programme, campus, the
 	date it is valid until, the card number and a code that confirms it. Issues the card for the year if there is
-	none yet (educore.academics.cards); printing again reprints the same card."""
+	none yet (educore.academics.cards); printing again reprints the same card, with a reason. POST only, so that
+	opening a link never issues or prints a card."""
 	from educore.academics import cards
 
-	cards.require()
-	card = cards.issue(student)
-	_send_cards(f"Student card {student}.pdf", [(frappe.get_doc("Student", student), card)])
+	_send_cards(f"Student card {student}.pdf", cards.to_print([student], reason))
 
 
-@frappe.whitelist(methods=["GET"])
-def student_cards(students: str):
+@frappe.whitelist(methods=["POST"])
+def student_cards(students: str, reason: str | None = None):
 	"""Cards for several students at once (comma-separated student numbers), one card a page, for the card printer.
-	A student who cannot have a card yet (no photograph) stops the batch with their name."""
+	A student who cannot have a card yet (no photograph) stops the batch with their name, and so does a card
+	already printed when no reason is given."""
 	from educore.academics import cards
 
-	cards.require()
 	names = [n.strip() for n in (students or "").split(",") if n.strip()]
 	if not names:
 		frappe.throw(_("Choose the students"))
 	if len(names) > 200:
 		frappe.throw(_("Print at most 200 cards at a time"))
-	batch = [(frappe.get_doc("Student", n), cards.issue(n)) for n in names]
-	_send_cards(f"Student cards {nowdate()}.pdf", batch)
+	_send_cards(f"Student cards {nowdate()}.pdf", cards.to_print(names, reason))

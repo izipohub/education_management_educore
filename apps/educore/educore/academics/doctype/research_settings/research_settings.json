@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "How the university runs postgraduate research, set by the Registrar.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "min_supervisors",
+  "report_months",
+  "unsatisfactory_limit",
+  "ethics_before_submission",
+  "column_examination",
+  "notice_days",
+  "examiners_masters",
+  "examiners_doctoral",
+  "external_examiners",
+  "minor_corrections_days",
+  "major_corrections_days"
+ ],
+ "fields": [
+  {
+   "fieldname": "min_supervisors",
+   "fieldtype": "Int",
+   "label": "Supervisors at Least",
+   "default": "1",
+   "non_negative": 1,
+   "description": "One of them the main supervisor."
+  },
+  {
+   "fieldname": "report_months",
+   "fieldtype": "Int",
+   "label": "Progress Report Every (Months)",
+   "default": "6",
+   "non_negative": 1,
+   "description": "From the start of the candidature; 0: no regular reports."
+  },
+  {
+   "fieldname": "unsatisfactory_limit",
+   "fieldtype": "Int",
+   "label": "Unsatisfactory Reports in a Row Before Review",
+   "default": "2",
+   "non_negative": 1,
+   "description": "The candidature is shown as at risk; 0: never."
+  },
+  {
+   "fieldname": "ethics_before_submission",
+   "fieldtype": "Check",
+   "label": "Ethics Clearance Before Submission",
+   "default": "1",
+   "description": "A thesis is not submitted while its ethics clearance is pending."
+  },
+  {
+   "fieldname": "column_examination",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "notice_days",
+   "fieldtype": "Int",
+   "label": "Notice Before Submitting (Days)",
+   "default": "60",
+   "non_negative": 1,
+   "description": "The candidate's notice of intention to submit, so examiners can be appointed; 0: no notice needed."
+  },
+  {
+   "fieldname": "examiners_masters",
+   "fieldtype": "Int",
+   "label": "Examiners for a Master's",
+   "default": "2",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "examiners_doctoral",
+   "fieldtype": "Int",
+   "label": "Examiners for a Doctorate",
+   "default": "3",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "external_examiners",
+   "fieldtype": "Int",
+   "label": "Examiners from Outside at Least",
+   "default": "1",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "minor_corrections_days",
+   "fieldtype": "Int",
+   "label": "Days for Minor Corrections",
+   "default": "90",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "major_corrections_days",
+   "fieldtype": "Int",
+   "label": "Days for Major Corrections",
+   "default": "180",
+   "non_negative": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Research Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Faculty Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Dean",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

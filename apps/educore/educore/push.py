@@ -11,6 +11,7 @@
 import base64
 import hashlib
 import json
+from urllib.parse import urlparse
 
 import frappe
 from frappe import _
@@ -18,6 +19,17 @@ from frappe.utils import now_datetime
 
 DOCTYPE = "Push Subscription"
 PRIVATE, PUBLIC = "educore_vapid_private_key", "educore_vapid_public_key"
+#: the browsers' own push services: a subscription anywhere else is refused, so EduCore never sends requests to an
+#: address a browser did not give (an internal server, say). A site can add hosts with "educore_push_hosts" in its
+#: site_config.json; a leading "." matches any host under it.
+PUSH_HOSTS = (
+	"fcm.googleapis.com",  # Chrome, Edge, Android
+	".push.services.mozilla.com",  # Firefox
+	".notify.windows.com",  # older Edge on Windows
+	".push.apple.com",  # Safari on Mac, iPhone and iPad
+)
+#: devices kept per person: a new one beyond this replaces their oldest
+MAX_DEVICES = 10
 
 
 def _b64(raw: bytes) -> str:
@@ -55,13 +67,35 @@ def subscribe(user: str, subscription: dict, device: str | None = None) -> str:
 	key = (subscription or {}).get("keys") or {}
 	if not endpoint.startswith("https://") or not key.get("p256dh") or not key.get("auth"):
 		frappe.throw(_("The browser did not give a push subscription"))
+	if not allowed_endpoint(endpoint):
+		frappe.throw(_("This browser's push service is not one EduCore sends to"))
 	existing = frappe.db.get_value(DOCTYPE, {"endpoint_hash": _hash(endpoint)})
 	values = {"user": user, "endpoint": endpoint, "p256dh": key["p256dh"], "auth": key["auth"], "device": (device or "")[:140] or _("This device")}
 	if existing:
 		# the same browser signed in as someone else now: it is theirs
 		frappe.db.set_value(DOCTYPE, existing, values)
 		return existing
+	for oldest in frappe.get_all(DOCTYPE, filters={"user": user}, pluck="name", order_by="creation desc")[MAX_DEVICES - 1 :]:
+		frappe.delete_doc(DOCTYPE, oldest, ignore_permissions=True, force=True)
 	return frappe.get_doc({"doctype": DOCTYPE, "endpoint_hash": _hash(endpoint), **values}).insert(ignore_permissions=True).name
+
+
+def allowed_endpoint(endpoint: str) -> bool:
+	"""An https address on a browser push service (PUSH_HOSTS, and the site's own additions), on the standard port"""
+	try:
+		url = urlparse(endpoint)
+		port = url.port
+	except ValueError:
+		return False
+	host = (url.hostname or "").lower()
+	if url.scheme != "https" or port not in (None, 443) or url.username or url.password or not host:
+		return False
+	extra = frappe.conf.get("educore_push_hosts") or []
+	for allowed in (*PUSH_HOSTS, *(extra if isinstance(extra, list | tuple) else [extra])):
+		allowed = str(allowed).lower()
+		if host == allowed.lstrip(".") or (allowed.startswith(".") and host.endswith(allowed)):
+			return True
+	return False
 
 
 def unsubscribe(user: str, endpoint: str | None = None, name: str | None = None):
@@ -104,6 +138,10 @@ def send(user: str, payload: dict) -> int:
 	claims = {"sub": f"mailto:noreply@{host}"}
 	sent = 0
 	for d in frappe.get_all(DOCTYPE, filters={"user": user}, fields=["name", "endpoint", "p256dh", "auth"]):
+		if not allowed_endpoint(d.endpoint):
+			# kept from before the push services were checked: removed, never sent to
+			frappe.delete_doc(DOCTYPE, d.name, ignore_permissions=True, force=True)
+			continue
 		try:
 			webpush(
 				subscription_info={"endpoint": d.endpoint, "keys": {"p256dh": d.p256dh, "auth": d.auth}},

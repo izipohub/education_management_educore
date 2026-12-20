@@ -111,3 +111,15 @@ class TestWaitingForYou(IntegrationTestCase):
 
 		frappe.set_user("student1.kmp@educore.localhost")
 		self.assertEqual(set(student.overview()["ahead"]), {"lessons", "due", "papers"})
+
+
+class TestWorkItem(IntegrationTestCase):
+	"""One queue on the home's list (educore.api.v1.dashboard._item)"""
+
+	def test_an_empty_queue_is_left_out_and_a_late_one_is_marked(self):
+		self.assertIsNone(dashboard._item("Transcripts to issue", 0, "/transcripts"))
+		plain = dashboard._item("Transcripts to issue", 3, "/transcripts")
+		self.assertEqual(plain, {"label": "Transcripts to issue", "count": 3, "to": {"path": "/transcripts"}})
+		late = dashboard._item("Student enquiries overdue", 2, "/enquiries", {"tab": "overdue"}, urgent=True)
+		self.assertTrue(late["urgent"])
+		self.assertEqual(late["to"], {"path": "/enquiries", "query": {"tab": "overdue"}})

@@ -5,7 +5,7 @@
  */
 
 export type Severity = "success" | "info" | "warn" | "danger" | "secondary" | "contrast";
-export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail" | "payroll" | "attendance" | "purchase" | "booking" | "fault" | "payment" | "amendment" | "recognition";
+export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "refund" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "research" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail" | "payroll" | "attendance" | "purchase" | "booking" | "fault" | "payment" | "amendment" | "recognition";
 
 type Entry = [label: string, severity: Severity];
 
@@ -104,7 +104,14 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Rejected: ["Rejected", "danger"],
     Withdrawn: ["Withdrawn", "secondary"],
   },
+  refund: {
+    Requested: ["Waiting for the Bursar", "warn"],
+    Approved: ["To pay", "info"],
+    Paid: ["Paid", "success"],
+    Rejected: ["Rejected", "danger"],
+  },
   sponsorship: {
+    "Waiting for approval": ["Waiting for approval", "warn"],
     Recorded: ["Recorded", "info"],
     Invoiced: ["Invoiced", "success"],
     Withdrawn: ["Withdrawn", "secondary"],
@@ -117,6 +124,17 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Appealed: ["Appealed", "warn"],
     Closed: ["Closed", "secondary"],
     Dismissed: ["Dismissed", "secondary"],
+  },
+  research: {
+    Proposal: ["Proposal", "info"],
+    "In progress": ["In progress", "info"],
+    Submitted: ["Submitted", "warn"],
+    "Under examination": ["Examination", "warn"],
+    Corrections: ["Corrections", "warn"],
+    "Final copy due": ["Final copy due", "warn"],
+    Completed: ["Completed", "success"],
+    Withdrawn: ["Withdrawn", "secondary"],
+    "Not passed": ["Not passed", "danger"],
   },
   service: {
     Submitted: ["Submitted", "info"],
@@ -212,6 +230,7 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     "Not paid": ["Declined", "danger"],
     Cancelled: ["Cancelled", "secondary"],
     Expired: ["Expired", "secondary"],
+    Test: ["Test, not booked", "warn"],
   },
   fault: {
     Reported: ["Reported", "warn"],

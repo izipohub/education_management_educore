@@ -4,7 +4,7 @@ import Checkbox from "primevue/checkbox";
 import Message from "primevue/message";
 import Select from "primevue/select";
 import { computed, ref, watch } from "vue";
-import { studentCardsUrl } from "@/core/documents";
+import { printStudentCards } from "@/core/documents";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import { type CardsWaiting, cardsWaiting } from "./api";
@@ -35,10 +35,20 @@ const all = computed({
   get: () => !!data.value?.ready.length && chosen.value.length === data.value.ready.length,
   set: (v: boolean) => (chosen.value = v ? (data.value?.ready.map((r) => r.name) ?? []) : []),
 });
-const printUrl = computed(() => (chosen.value.length ? studentCardsUrl(chosen.value.slice(0, 200)) : undefined));
-/** the batch is issued when printed: reload so the printed students leave the list */
-function printed() {
-  window.setTimeout(load, 3000);
+const printing = ref(false);
+/** the batch is issued when printed (POST): the PDF downloads for the card printer, and the list reloads */
+async function print() {
+  if (!chosen.value.length) return;
+  printing.value = true;
+  error.value = "";
+  try {
+    await printStudentCards(chosen.value.slice(0, 200));
+    await load();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    printing.value = false;
+  }
 }
 </script>
 
@@ -68,9 +78,9 @@ function printed() {
       </table>
       <p v-else class="none ec-muted">No student is waiting for a card</p>
       <template v-if="data.ready.length" #footer>
-        <a class="print" :class="{ disabled: !printUrl }" :href="printUrl" target="_blank" rel="noopener" @click="printed">
-          <IdCard :size="16" aria-hidden="true" /> Issue and print {{ chosen.length }} {{ chosen.length === 1 ? "card" : "cards" }}
-        </a>
+        <button type="button" class="print" :class="{ disabled: !chosen.length || printing }" :disabled="!chosen.length || printing" @click="print">
+          <IdCard :size="16" aria-hidden="true" /> {{ printing ? "Printing…" : `Issue and print ${chosen.length} ${chosen.length === 1 ? "card" : "cards"}` }}
+        </button>
         <span v-if="chosen.length > 200" class="ec-muted"> · the first 200 are printed; print the rest next</span>
       </template>
     </EcPanel>
@@ -107,6 +117,11 @@ function printed() {
   text-decoration: none;
 }
 .print {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
