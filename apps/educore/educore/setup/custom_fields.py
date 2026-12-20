@@ -117,11 +117,19 @@ CUSTOM_FIELDS = {
 			"insert_after": "educore_qualification_column",
 		},
 		{
+			"fieldname": "educore_research",
+			"label": "Research Component",
+			"fieldtype": "Select",
+			"options": "\nMini-dissertation\nDissertation\nThesis",
+			"insert_after": "educore_credits",
+			"description": "A programme with one is completed only once the candidate's final copy is lodged (Research candidatures).",
+		},
+		{
 			"fieldname": "educore_duration_years",
 			"label": "Minimum Duration (Years)",
 			"fieldtype": "Float",
 			"precision": "1",
-			"insert_after": "educore_credits",
+			"insert_after": "educore_research",
 			"description": "Full-time. Part-time and distance offerings may take longer.",
 		},
 		{

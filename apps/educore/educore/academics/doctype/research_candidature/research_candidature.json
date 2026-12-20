@@ -1,0 +1,307 @@
+{
+ "actions": [],
+ "autoname": "format:RC-{YYYY}-{#####}",
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "A postgraduate student's research towards a thesis or dissertation, from the proposal to the final copy.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student",
+  "student_name",
+  "program",
+  "campus",
+  "column_status",
+  "status",
+  "kind",
+  "started_on",
+  "title",
+  "supervision_section",
+  "supervisors",
+  "proposal_section",
+  "proposal_approved_on",
+  "proposal_reference",
+  "column_ethics",
+  "ethics_status",
+  "ethics_reference",
+  "ethics_cleared_on",
+  "progress_section",
+  "progress_reports",
+  "examination_section",
+  "notice_on",
+  "submitted_on",
+  "examiners_appointed_on",
+  "examiners_reference",
+  "examiners",
+  "outcome_section",
+  "outcome",
+  "outcome_on",
+  "outcome_reference",
+  "column_outcome",
+  "corrections_due",
+  "corrections_approved_on",
+  "final_copy_on",
+  "closed_on",
+  "close_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student Name",
+   "fetch_from": "student.student_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Program",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "fetch_from": "student.campus",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Proposal\nIn progress\nSubmitted\nUnder examination\nCorrections\nFinal copy due\nCompleted\nWithdrawn\nNot passed",
+   "default": "Proposal",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Thesis\nDissertation\nMini-dissertation",
+   "default": "Thesis"
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Date",
+   "label": "Started On",
+   "reqd": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Small Text",
+   "label": "Working Title",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supervision_section",
+   "fieldtype": "Section Break",
+   "label": "Supervision"
+  },
+  {
+   "fieldname": "supervisors",
+   "fieldtype": "Table",
+   "label": "Supervisors",
+   "options": "Research Supervisor"
+  },
+  {
+   "fieldname": "proposal_section",
+   "fieldtype": "Section Break",
+   "label": "Proposal and Ethics"
+  },
+  {
+   "fieldname": "proposal_approved_on",
+   "fieldtype": "Date",
+   "label": "Proposal Approved On"
+  },
+  {
+   "fieldname": "proposal_reference",
+   "fieldtype": "Data",
+   "label": "Proposal Approval Reference",
+   "description": "The board's minute or resolution."
+  },
+  {
+   "fieldname": "column_ethics",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ethics_status",
+   "fieldtype": "Select",
+   "label": "Ethics Clearance",
+   "options": "Pending\nCleared\nNot needed",
+   "default": "Pending"
+  },
+  {
+   "fieldname": "ethics_reference",
+   "fieldtype": "Data",
+   "label": "Ethics Reference"
+  },
+  {
+   "fieldname": "ethics_cleared_on",
+   "fieldtype": "Date",
+   "label": "Ethics Cleared On"
+  },
+  {
+   "fieldname": "progress_section",
+   "fieldtype": "Section Break",
+   "label": "Progress Reports"
+  },
+  {
+   "fieldname": "progress_reports",
+   "fieldtype": "Table",
+   "label": "Progress Reports",
+   "options": "Research Progress Report"
+  },
+  {
+   "fieldname": "examination_section",
+   "fieldtype": "Section Break",
+   "label": "Examination"
+  },
+  {
+   "fieldname": "notice_on",
+   "fieldtype": "Date",
+   "label": "Notice of Intention to Submit"
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Date",
+   "label": "Submitted for Examination"
+  },
+  {
+   "fieldname": "examiners_appointed_on",
+   "fieldtype": "Date",
+   "label": "Examiners Appointed On"
+  },
+  {
+   "fieldname": "examiners_reference",
+   "fieldtype": "Data",
+   "label": "Examiners Appointment Reference"
+  },
+  {
+   "fieldname": "examiners",
+   "fieldtype": "Table",
+   "label": "Examiners",
+   "options": "Research Examiner"
+  },
+  {
+   "fieldname": "outcome_section",
+   "fieldtype": "Section Break",
+   "label": "Outcome"
+  },
+  {
+   "fieldname": "outcome",
+   "fieldtype": "Select",
+   "label": "Outcome",
+   "options": "\nAccepted as it stands\nMinor corrections\nMajor corrections\nRevise and resubmit\nNot passed"
+  },
+  {
+   "fieldname": "outcome_on",
+   "fieldtype": "Date",
+   "label": "Outcome Decided On"
+  },
+  {
+   "fieldname": "outcome_reference",
+   "fieldtype": "Data",
+   "label": "Outcome Reference"
+  },
+  {
+   "fieldname": "column_outcome",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "corrections_due",
+   "fieldtype": "Date",
+   "label": "Corrections Due"
+  },
+  {
+   "fieldname": "corrections_approved_on",
+   "fieldtype": "Date",
+   "label": "Corrections Approved On"
+  },
+  {
+   "fieldname": "final_copy_on",
+   "fieldtype": "Date",
+   "label": "Final Copy Lodged On"
+  },
+  {
+   "fieldname": "closed_on",
+   "fieldtype": "Date",
+   "label": "Withdrawn or Closed On"
+  },
+  {
+   "fieldname": "close_note",
+   "fieldtype": "Small Text",
+   "label": "Why"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-17 14:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Research Candidature",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Faculty Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Registry Officer",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Dean",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "student_name",
+ "track_changes": 1
+}
