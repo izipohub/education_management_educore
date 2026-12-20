@@ -12,6 +12,7 @@ import educore.api.v1
 #: the API's methods open to guests, and why each is safe
 GUEST_METHODS = {
 	"educore.api.v1.apply.register",  # an applicant's account, rate-limited and confirmed by email
+	"educore.api.v1.apply.start_registration",  # emails a sign-up code to the address given: POST, rate-limited, capped per address
 	"educore.api.v1.apply.options",  # open intakes and entry requirements: published
 	"educore.api.v1.documents.verify",  # a scanned code confirms a document: shows only what the paper shows
 	"educore.api.v1.policies.policies",  # the public policy register
