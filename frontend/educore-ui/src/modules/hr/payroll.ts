@@ -72,6 +72,9 @@ export interface PayLine {
 export interface Run extends RunSummary {
   lines: PayLine[];
   banks: { bank: string; staff: number; amount: number }[];
+  /** Finance downloads the bank payment list; each download is recorded, and a second needs a reason */
+  can_export?: boolean;
+  exports?: string[];
   no_bank: string[];
   without_salary: { employee: string; employee_name: string; designation: string | null }[];
   can_prepare: boolean;
@@ -205,8 +208,8 @@ export const cancelAdjustment = (name: string) => post<Adjustments>(`${API}.canc
 export const confirmLeavePayout = (name: string, days: number) => post<Adjustments>(`${API}.confirm_leave_payout`, { name, days });
 export const submitRun = (name: string) => post<Run>(`${API}.submit`, { name });
 export const decideRun = (name: string, approve: boolean, note?: string) => post<Run>(`${API}.decide`, { name, approve: approve ? 1 : 0, note });
-export const paymentListUrl = (name: string, format: "csv" | "xlsx", bank?: string) =>
-  `/api/method/${API}.payment_list?name=${encodeURIComponent(name)}&format=${format}${bank ? `&bank=${encodeURIComponent(bank)}` : ""}`;
+export const paymentListUrl = (name: string, format: "csv" | "xlsx", bank?: string, reason?: string) =>
+  `/api/method/${API}.payment_list?name=${encodeURIComponent(name)}&format=${format}${bank ? `&bank=${encodeURIComponent(bank)}` : ""}${reason ? `&reason=${encodeURIComponent(reason)}` : ""}`;
 export const getSalaries = () => get<Salaries>(`${API}.salaries`);
 export const setSalary = (employee: string, from_date: string, values: Omit<Salary, "from_date">) =>
   post<Salaries>(`${API}.set_salary`, { employee, from_date, values });

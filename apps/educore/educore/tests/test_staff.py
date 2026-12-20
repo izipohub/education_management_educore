@@ -66,6 +66,27 @@ class TestStaff(IntegrationTestCase):
 		now = next(b for b in leave.balances(self._employee(LECTURER), "2026-12-07") if b["leave_type"] == leave.ANNUAL)
 		self.assertEqual((now["from"], now["pending"]), ("2026-01-15", 3))
 
+	def test_someone_acting_for_an_absent_manager_decides_and_hr_after_a_week(self):
+		frappe.set_user(LECTURER)
+		data = my_hr.apply_leave(leave.ANNUAL, "2027-03-19", "2027-03-23", "Conference")
+		name = next(a for a in data["applications"] if a["from_date"] == "2027-03-19")["name"]
+		doc = frappe.get_doc("Leave Application", name)
+		self.assertFalse(leave.can_decide(doc, REGISTRAR))
+		frappe.set_user("Administrator")
+		today = frappe.utils.nowdate()
+		frappe.get_doc(
+			{"doctype": "Acting Appointment", "acting": REGISTRAR, "acts_for": HOD, "from_date": today, "to_date": frappe.utils.add_days(today, 5), "reason": "HOD on leave"}
+		).insert(ignore_permissions=True)
+		self.assertTrue(leave.can_decide(doc, REGISTRAR))
+		frappe.set_user(REGISTRAR)
+		self.assertIn(name, [r["name"] for r in staff_leave.queue()["rows"]])
+		# HR, once the application has waited more than the university's working days
+		frappe.set_user("Administrator")
+		self.assertFalse(leave.can_decide(doc, HR))
+		frappe.db.set_value("Leave Application", name, "creation", frappe.utils.add_days(today, -14))
+		doc.reload()
+		self.assertTrue(leave.can_decide(doc, HR))
+
 	def test_without_a_manager_hr_decides_never_their_own(self):
 		frappe.set_user(VC)
 		data = my_hr.apply_leave(leave.COMPASSIONATE, "2027-02-02", "2027-02-03", "Funeral")
