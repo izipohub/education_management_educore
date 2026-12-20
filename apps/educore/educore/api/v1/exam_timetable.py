@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate
 
+from educore.academics import exam_permits
 from educore.academics import exam_timetable as et
 from educore.academics.timetable import SEMESTERS
 from educore.access import approvals
@@ -178,8 +179,51 @@ def publish(session: str, campus: str | None = None) -> dict:
 def mine() -> dict:
 	"""The signed-in student's papers and the signed-in member of staff's invigilation, in published sessions"""
 	student = frappe.db.get_value("Student", {"user": frappe.session.user})
+	papers = et.of_student(student) if student else []
+	sitting = exam_permits.of_student(student, papers) if student else None
 	return {
-		"papers": et.of_student(student) if student else [],
+		# each paper says whether the student may sit it (fee clearance, educore.academics.exam_permits)
+		"papers": sitting["papers"] if sitting else [],
+		"sitting": {k: v for k, v in sitting.items() if k != "papers"} if sitting else None,
 		"duties": et.duties_of(frappe.session.user),
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def permit(session: str):
+	"""The signed-in student's examination permit for the session, as PDF"""
+	from educore.api.v1 import documents
+
+	student = frappe.db.get_value("Student", {"user": frappe.session.user})
+	if not student:
+		frappe.throw(_("Only a student has an examination permit"), frappe.PermissionError)
+	papers = exam_permits.permit_papers(student, session)
+	s = frappe.db.get_value("Student", student, ["student_name", "image"], as_dict=True)
+	e = documents._e
+	rows = "".join(
+		f"<tr><td>{e(frappe.format(p['exam_date'], 'Date'))}</td><td>{e(p['start_time'])} to {e(p['end_time'])}</td>"
+		f"<td>{e(p['code'])} {e(p['course_name'])}</td><td>{e(', '.join(r['room_name'] for r in p['rooms']))}</td></tr>"
+		for p in papers
+	)
+	photo = f"<img src='{e(frappe.utils.get_url(s.image))}' style='height:32mm;float:right'>" if s.image else ""
+	body = (
+		f"<h1>{e(_('Examination permit'))}</h1>{photo}"
+		f"<p><b>{e(s.student_name)}</b><br>{e(_('Student number'))}: {e(student)}<br>{e(session)}</p>"
+		f"<table class='list'><tr><th>{e(_('Date'))}</th><th>{e(_('Time'))}</th><th>{e(_('Module'))}</th><th>{e(_('Room'))}</th></tr>{rows}</table>"
+		f"<p>{e(_('Not valid without your student card.'))}</p>"
+	)
+	documents._send(f"permit-{student}-{session}.pdf", documents._page(_("Examinations Office"), body))
+
+
+@frappe.whitelist(methods=["GET"])
+def not_cleared(paper: str) -> list[dict]:
+	"""For the Examinations Office: the paper's sitters not cleared to sit, and why"""
+	return exam_permits.not_cleared(paper)
+
+
+@frappe.whitelist(methods=["POST"])
+def grant_sitting(student: str, paper: str, reason: str) -> list[dict]:
+	"""The Examinations Office lets one student sit one paper though not cleared"""
+	exam_permits.grant(student, paper, reason)
+	return exam_permits.not_cleared(paper)
 

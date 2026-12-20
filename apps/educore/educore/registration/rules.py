@@ -30,12 +30,21 @@ SETTINGS_DEFAULTS = {
 	"clearance_max_owing": 0,
 	"graduation_needs_clearance": 1,
 	"free_card_reprints": 1,
+	# the refund schedule (educore.finance.refunds)
+	"refund_before_start": 100,
+	"refund_lines": "Tuition only",
 }
 
 
 def ensure_defaults():
 	"""From every migrate: the defaults above for anything a site has never set"""
 	stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype = 'Registration Settings'"))
+	if not frappe.db.get_global("educore_refund_schedule_seeded"):
+		# a flag, not a stored field: installing the DocType writes its field defaults
+		from educore.finance import refunds
+
+		refunds.seed()
+		frappe.db.set_global("educore_refund_schedule_seeded", 1)
 	for field, value in SETTINGS_DEFAULTS.items():
 		if field not in stored:
 			frappe.db.set_single_value("Registration Settings", field, value)
@@ -256,12 +265,14 @@ def outstanding(student: str, academic_year: str | None = None) -> float:
 	rows = frappe.get_all(
 		"Sales Invoice",
 		filters={"customer": party, "docstatus": 1, "outstanding_amount": (">", 0)},
-		fields=["outstanding_amount", "educore_program_enrollment"],
+		fields=["outstanding_amount", "educore_program_enrollment", "educore_adjusts_enrollment"],
 	)
 	total = 0.0
 	for row in rows:
-		if academic_year and row.educore_program_enrollment:
-			if frappe.db.get_value("Program Enrollment", row.educore_program_enrollment, "academic_year") == academic_year:
+		# the year's invoice, and the extra invoices for courses added that year (educore.finance.fee_basis)
+		enrollment = row.educore_program_enrollment or row.educore_adjusts_enrollment
+		if academic_year and enrollment:
+			if frappe.db.get_value("Program Enrollment", enrollment, "academic_year") == academic_year:
 				continue
 		total += flt(row.outstanding_amount)
 	return total
@@ -290,18 +301,20 @@ def paid_in_advance(student: str) -> float:
 	return flt(payments + credits, 2)
 
 
-def year_fees(offering: str, academic_year: str) -> float:
+def year_fees(offering: str, academic_year: str, student: str | None = None) -> float:
+	"""The year's fees; on fees per credit or module, with the tuition for the student's courses
+	(educore.finance.fee_basis), else the lines charged once"""
+	from educore.finance import fee_basis
 	from educore.finance.student_fees import fee_structure_for
 
-	structure = fee_structure_for(offering, academic_year)
-	return flt(frappe.db.get_value("Fee Structure", structure, "total_amount")) if structure else 0.0
+	return fee_basis.estimate(fee_structure_for(offering, academic_year), student, academic_year)
 
 
 def deposit_required(offering: str, academic_year: str, student: str | None = None) -> float:
 	"""The deposit before registering; for a student with sponsors or fee waivers for the year, on their own share
 	of the fees (none when the sponsors pay it all; a set amount is never more than that share)"""
 	rules = settings()
-	fees = year_fees(offering, academic_year)
+	fees = year_fees(offering, academic_year, student)
 	own = fees
 	if student:
 		from educore.finance.sponsors import sponsored_estimate

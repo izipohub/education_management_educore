@@ -23,7 +23,7 @@ const toast = useToast();
 const data = ref<Integrations | null>(null);
 const error = ref("");
 const saving = ref(false);
-const form = reactive({ moodle_enabled: false, moodle_url: "", moodle_token: "", sign_in: "Moodle password", campus_categories: true, student_role_id: 5, teacher_role_id: 3 });
+const form = reactive({ moodle_enabled: false, moodle_url: "", moodle_token: "", sign_in: "Moodle password", campus_categories: true, student_role_id: 5, teacher_role_id: 3, suspend_leavers: true });
 
 function take(d: Integrations) {
   data.value = d;
@@ -35,6 +35,7 @@ function take(d: Integrations) {
     campus_categories: Boolean(d.moodle.campus_categories),
     student_role_id: d.moodle.student_role_id,
     teacher_role_id: d.moodle.teacher_role_id,
+    suspend_leavers: Boolean(d.moodle.suspend_leavers),
   });
 }
 onMounted(async () => {
@@ -55,7 +56,8 @@ const changed = computed(() => {
     form.sign_in !== m.sign_in ||
     form.campus_categories !== Boolean(m.campus_categories) ||
     form.student_role_id !== m.student_role_id ||
-    form.teacher_role_id !== m.teacher_role_id
+    form.teacher_role_id !== m.teacher_role_id ||
+    form.suspend_leavers !== Boolean(m.suspend_leavers)
   );
 });
 
@@ -70,6 +72,7 @@ async function save() {
         campus_categories: form.campus_categories ? 1 : 0,
         student_role_id: form.student_role_id,
         teacher_role_id: form.teacher_role_id,
+        suspend_leavers: form.suspend_leavers ? 1 : 0,
         ...(form.moodle_token ? { moodle_token: form.moodle_token } : {}),
       }),
     );
@@ -148,6 +151,9 @@ async function syncNow() {
         </SettingRow>
         <SettingRow label="A course category per campus" for="campus-cat">
           <ToggleSwitch v-model="form.campus_categories" input-id="campus-cat" />
+        </SettingRow>
+        <SettingRow label="Suspend leavers' Moodle accounts" help="Once a day: students whose record is disabled and staff who have left" for="suspend-leavers">
+          <ToggleSwitch v-model="form.suspend_leavers" input-id="suspend-leavers" />
         </SettingRow>
         <SettingRow label="Moodle role IDs" help="Student and teacher, as in Moodle (5 and 3 by default)" for="role-student">
           <div class="roles">

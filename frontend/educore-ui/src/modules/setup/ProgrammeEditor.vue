@@ -24,7 +24,7 @@ const grades = computed(() => {
   for (const row of props.setup.points_scale) (byLevel[row.level] ??= []).push(row.grade);
   return byLevel;
 });
-const addRequirement = () => form.value.subject_requirements.push({ subject: "", level: "NSSCO", grade: "" });
+const addRequirement = () => form.value.subject_requirements.push({ subject: "", level: props.setup.choices.school_levels[0] ?? "", grade: "" });
 
 function save() {
   const { name, level, min_points, subject_requirements, min_prior_nqf, min_prior_average } = form.value;

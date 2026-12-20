@@ -47,3 +47,5 @@ export async function printStudentCards(students: string[], reason?: string) {
 export const CARD_ROLES = ["Registrar", "Registry Officer"];
 export const proofOfRegistrationUrl = (enrollment: string) =>
   `${METHOD}.proof_of_registration?enrollment=${encodeURIComponent(enrollment)}`;
+/** the signed-in student's examination permit for a session (educore.api.v1.exam_timetable.permit) */
+export const examPermitUrl = (session: string) => `/api/method/educore.api.v1.exam_timetable.permit?session=${encodeURIComponent(session)}`;

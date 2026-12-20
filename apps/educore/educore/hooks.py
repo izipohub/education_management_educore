@@ -48,7 +48,9 @@ scheduler_events = {
 		"educore.finance.student_payments.match_bank_transactions",
 		# and sponsors' payments, by sponsor number
 		"educore.finance.sponsors.match_bank_transactions",
-		# classes, students and lecturers kept in Moodle, once ICT connects it
+	],
+	# classes, students and lecturers kept in Moodle, once ICT connects it: only changed classes, on the long queue
+	"hourly_long": [
 		"educore.learning.moodle.sync_all",
 	],
 	# offers: reminders before the deadline, and unanswered offers lapse
@@ -58,6 +60,8 @@ scheduler_events = {
 		"educore.staff.leave.warn_carried_leave",
 		# leavers' logins close on their relieving date (educore.staff.access)
 		"educore.staff.access.close_leavers",
+		# and their Moodle accounts are suspended (educore.learning.moodle)
+		"educore.learning.moodle.suspend_leavers",
 		"educore.facilities.residences.lift_paid_damage_holds",
 		"educore.finance.corrections.review_arrangements",
 		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
@@ -119,7 +123,12 @@ doc_events = {
 		"validate": "educore.finance.student_fees.validate_fee_structure",
 		"before_submit": "educore.finance.student_fees.before_submit_fee_structure",
 	},
-	"Payment Entry": {"validate": "educore.finance.student_fees.validate_payment"},
+	"Payment Entry": {
+		"validate": "educore.finance.student_fees.validate_payment",
+		# a fee refund is paid once its payment is submitted (educore.finance.refunds)
+		"on_submit": "educore.finance.refunds.on_payment",
+		"on_cancel": "educore.finance.refunds.on_payment",
+	},
 	# no examination or class in a room closed or booked then (educore.facilities.rooms)
 	"Examination Paper": {"validate": "educore.facilities.rooms.check_paper"},
 	"Timetable Slot": {"validate": "educore.facilities.rooms.check_slot"},

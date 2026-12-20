@@ -34,6 +34,7 @@ import {
   type SheetsPage,
   ROUNDING,
   type Rounding,
+  type SittingClearance,
   getRules,
   listSheets,
   publish,
@@ -174,10 +175,18 @@ const form = reactive({
   award_measure: "Average mark" as AwardMeasure,
   award_years: "All years" as AwardYears,
   award_counts_fails: 0 as 0 | 1,
+  sitting_clearance: "Shown" as SittingClearance | null,
+  exam_permits: 0 as 0 | 1,
+  permit_days_before: 7,
 });
 // the classes of an award and the points of each grade: lists, edited apart from the rest
 const awardBands = ref<AwardBand[]>([]);
 const gradePoints = ref<GradePoint[]>([]);
+const SITTING: { value: SittingClearance; label: string }[] = [
+  { value: "Shown", label: "Shown, nobody barred" },
+  { value: "Required", label: "Required to sit" },
+  { value: "Not checked", label: "Not checked" },
+];
 function takeRules(r: NonNullable<typeof rules.value>) {
   rules.value = r;
   Object.assign(form, r);
@@ -249,6 +258,20 @@ async function saveTheRules() {
               :disabled="!rules.can_edit || !form.min_attendance"
               @update:model-value="(v: boolean) => (form.attendance_bars_exam = v ? 1 : 0)"
             />
+          </SettingRow>
+          <SettingRow label="Fee clearance to sit" help="Shown: students and the office see who owes or has a hold. Required: they may not sit unless the office allows a paper" for="sit-clear">
+            <Select v-model="form.sitting_clearance" input-id="sit-clear" :options="SITTING" option-label="label" option-value="value" :disabled="!rules.can_edit" fluid />
+          </SettingRow>
+          <SettingRow label="Students print an examination permit" help="Off: the student card is enough" for="permits">
+            <ToggleSwitch
+              :model-value="Boolean(form.exam_permits)"
+              input-id="permits"
+              :disabled="!rules.can_edit"
+              @update:model-value="(v: boolean) => (form.exam_permits = v ? 1 : 0)"
+            />
+          </SettingRow>
+          <SettingRow v-if="form.exam_permits" label="Permit printable from" help="Days before the session's first day" for="permit-days">
+            <InputNumber v-model="form.permit_days_before" input-id="permit-days" :min="0" suffix=" days" show-buttons :disabled="!rules.can_edit" fluid />
           </SettingRow>
           <SettingRow label="Pass mark" for="pass">
             <InputNumber v-model="form.pass_mark" input-id="pass" :min="0" :max="100" suffix=" %" show-buttons :disabled="!rules.can_edit" fluid />

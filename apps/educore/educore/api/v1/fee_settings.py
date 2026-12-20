@@ -2,9 +2,12 @@
 
 The amounts and accounts are Finance's (the fees booklet), not the Registrar's: the application fees (online and
 paper, local and international) and the ERPNext bank and income accounts (Admission Settings); the outstanding
-balance allowed and the deposit before registering (Registration Settings); and each year's late registration fee
-(Registration Period, whose dates the Registrar sets). The Bursar changes them; finance officers read them.
+balance allowed, the deposit before registering and the refund schedule (Registration Settings,
+educore.finance.refunds); and each year's late registration fee (Registration Period, whose dates the Registrar
+sets). The Bursar changes them; finance officers read them.
 """
+
+from itertools import pairwise
 
 import frappe
 from frappe import _
@@ -73,11 +76,67 @@ def settings() -> dict:
 			p.name: [{"due_date": str(r.due_date), "share": flt(r.share)} for r in frappe.get_doc("Instalment Plan", p.name).instalments]
 			for p in frappe.get_all("Instalment Plan")
 		},
+		# what a student gets back when they withdraw (educore.finance.refunds)
+		"refunds": _refunds(registration),
 		"academic_years": sorted(
 			{y for y in frappe.get_all("Fee Structure", filters={"docstatus": 1}, pluck="academic_year", distinct=True) if y}, reverse=True
 		),
 		"can_edit": can_edit(),
 	}
+
+
+def _refunds(registration) -> dict:
+	from educore.finance import refunds
+
+	before = registration.get("refund_before_start")
+	return {
+		"before_start": 100.0 if before is None else flt(before),
+		"lines": registration.get("refund_lines") or refunds.TUITION_ONLY,
+		"rules": [{"within_days": int(r.within_days or 0), "share": flt(r.share)} for r in sorted(registration.get("refund_rules") or [], key=lambda r: r.within_days or 0)],
+		"line_options": [refunds.TUITION_ONLY, refunds.ALL_FEES],
+		"date_basis": refunds.schedule()["date_basis"],
+		"date_basis_options": list(refunds.DATE_BASES),
+		"check_days": refunds.schedule()["check_days"],
+	}
+
+
+def _save_refunds(data: dict):
+	from educore.finance import refunds
+
+	doc = frappe.get_single("Registration Settings")
+	if "before_start" in data:
+		doc.refund_before_start = flt(data["before_start"])
+	if "lines" in data:
+		if data["lines"] not in (refunds.TUITION_ONLY, refunds.ALL_FEES):
+			frappe.throw(_("Choose which fees are refunded"))
+		doc.refund_lines = data["lines"]
+	if "date_basis" in data:
+		if data["date_basis"] not in refunds.DATE_BASES:
+			frappe.throw(_("Choose the day a refund is worked out from"))
+		doc.refund_date_basis = data["date_basis"]
+	if "check_days" in data:
+		check = frappe.utils.cint(data["check_days"])
+		if check < 0:
+			frappe.throw(_("The days before a last day attending is checked cannot be negative"))
+		doc.last_day_check_days = check
+	if "rules" in data:
+		rows, days = [], set()
+		for r in data["rules"] or []:
+			within, share = frappe.utils.cint(r.get("within_days")), flt(r.get("share"))
+			if within < 0:
+				frappe.throw(_("The days after classes start cannot be negative"))
+			if within in days:
+				frappe.throw(_("{0} days is listed twice in the refund schedule").format(within))
+			days.add(within)
+			rows.append({"within_days": within, "share": share})
+		rows.sort(key=lambda r: r["within_days"])
+		doc.set("refund_rules", rows)
+	shares = [flt(doc.refund_before_start)] + [flt(r.share) for r in doc.refund_rules]
+	if any(not 0 <= s <= 100 for s in shares):
+		frappe.throw(_("A refund share must be between 0 and 100 percent"))
+	if any(later > earlier for earlier, later in pairwise(shares)):
+		frappe.throw(_("The share refunded cannot go up the later a student withdraws"))
+	doc.save(ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -165,6 +224,9 @@ def save(data: dict | str) -> dict:
 		doc.academic_year = year
 		doc.set("instalments", [{"due_date": r["due_date"], "share": flt(r.get("share"))} for r in rows])
 		doc.save(ignore_permissions=True)
+
+	if data.get("refunds"):
+		_save_refunds(data["refunds"])
 
 	for row in data.get("late_fees") or []:
 		period = frappe.get_doc("Registration Period", row.get("name"))
