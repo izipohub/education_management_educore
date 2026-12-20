@@ -38,7 +38,7 @@ watch(
   { immediate: true },
 );
 
-const back = computed(() => ({ to: { name: "teaching", query: route.query }, label: "Teaching allocation" }));
+const back = computed(() => ({ to: { name: "teaching", query: route.query }, label: "Teaching" }));
 const nameOf = (instructor: string) => data.value?.instructors.find((i) => i.name === instructor)?.instructor_name ?? instructor;
 const departmentOf = (instructor: string) => data.value?.instructors.find((i) => i.name === instructor)?.department ?? "";
 const changed = computed(() => JSON.stringify(lecturers.value) !== JSON.stringify(data.value?.lecturers.map((l) => l.instructor) ?? []));

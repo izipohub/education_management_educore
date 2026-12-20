@@ -60,7 +60,7 @@ watch(() => props.group, load, { immediate: true });
 
 // Back: to Approvals when opened from there, else to Examinations with its tab and year
 const back = computed(() =>
-  route.query.from === "approvals" ? { to: { name: "approvals" }, label: "Academic approvals" } : { to: { name: "examinations", query: route.query }, label: "Examinations" },
+  route.query.from === "approvals" ? { to: { name: "approvals" }, label: "Approvals" } : { to: { name: "examinations", query: route.query }, label: "Examinations" },
 );
 const adjusting = computed(() => Boolean(sheet.value?.can_moderate));
 const input = (e: Entry) => ({ student: e.student, ca_mark: e.ca_mark, exam_mark: e.exam_mark, absent: e.absent });

@@ -108,7 +108,7 @@ const time = (t: string) => t.slice(0, 5);
         </table>
       </EcPanel>
 
-      <EcPanel title="Upcoming dates">
+      <EcPanel title="Upcoming">
         <p v-if="!record.ahead.lessons.length && !record.ahead.papers.length && !record.ahead.due.length" class="none ec-muted">Nothing in the next three weeks.</p>
         <ul class="notices">
           <li v-for="l in record.ahead.lessons" :key="`${l.code}${l.start_time}`">

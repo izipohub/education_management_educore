@@ -17,9 +17,9 @@ describe("the home's Needs you list", () => {
 
   it("gives a person with two positions one block for each", () => {
     const groups = groupWork([
-      item("Marks pending moderation", "/approvals", 11),
-      item("Assessment plans pending approval", "/approvals", 4),
-      item("Class registers outstanding", "/attendance", 3),
+      item("Moderation", "/approvals", 11),
+      item("Assessment plans", "/approvals", 4),
+      item("Registers due", "/attendance", 3),
     ]);
     expect(groups.map((g) => g.area)).toEqual(["Department", "Teaching"]);
     expect(groups[0]!.total).toBe(15);
@@ -28,13 +28,13 @@ describe("the home's Needs you list", () => {
 
   it("puts what is late first, and leaves out queues with nothing in them", () => {
     const groups = groupWork([
-      item("Transcript requests pending issue", "/transcripts", 14),
-      item("Student enquiries pending response", "/enquiries", 23),
-      item("Student enquiries overdue", "/enquiries", 6, true),
-      item("Graduation candidates pending confirmation", "/graduation", 0),
+      item("Transcript requests", "/transcripts", 14),
+      item("Enquiries", "/enquiries", 23),
+      item("Overdue enquiries", "/enquiries", 6, true),
+      item("Graduation candidates", "/graduation", 0),
     ]);
     expect(groups.map((g) => g.area)).toEqual(["Student enquiries", "Registry"]);
-    expect(groups[0]!.items[0]!.label).toBe("Student enquiries overdue");
+    expect(groups[0]!.items[0]!.label).toBe("Overdue enquiries");
     expect(groupNote(groups[0]!)).toBe("29 items, 6 overdue");
     expect(groupNote(groupWork([item("One", "/claims")])[0]!)).toBe("1 item");
   });
@@ -67,7 +67,7 @@ describe("the Needs you panel", async () => {
 
   it("heads each part of the job when there is more than one, late items first and flagged", () => {
     const w = mount(NeedsYou, {
-      props: { today: "2027-01-19", items: [item("Marks pending moderation", "/approvals", 11), item("Class registers outstanding", "/attendance", 3, true)] },
+      props: { today: "2027-01-19", items: [item("Moderation", "/approvals", 11), item("Registers due", "/attendance", 3, true)] },
       global: { stubs },
     });
     expect(w.findAll("h3").map((h) => h.text())).toEqual(["Teaching", "Department"]);
@@ -76,7 +76,7 @@ describe("the Needs you panel", async () => {
   });
 
   it("shows no headings for one part of the job, and says so when nothing waits", () => {
-    const one = mount(NeedsYou, { props: { today: "2027-01-19", items: [{ ...item("Transcript requests pending issue", "/transcripts", 2), since: "2027-01-14" }] }, global: { stubs } });
+    const one = mount(NeedsYou, { props: { today: "2027-01-19", items: [{ ...item("Transcript requests", "/transcripts", 2), since: "2027-01-14" }] }, global: { stubs } });
     expect(one.findAll("h3")).toHaveLength(0);
     expect(one.text()).toContain("Oldest item: 5 days");
     const none = mount(NeedsYou, { props: { today: "2027-01-19", items: [] }, global: { stubs } });

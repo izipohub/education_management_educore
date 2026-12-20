@@ -204,7 +204,7 @@ const groupName = (name: string | null) => data.value?.classes.find((c) => c.nam
 
 <template>
   <section class="page">
-    <PageHeader title="Staff claims" subtitle="Part-time teaching, marking, invigilation and external examining, paid at the university's rates">
+    <PageHeader title="Claims" subtitle="Part-time teaching, marking, invigilation and external examining, paid at the university's rates">
       <template v-if="data?.can_claim" #actions>
         <EcButton label="New claim" size="sm" @click="start()" />
       </template>

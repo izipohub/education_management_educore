@@ -122,13 +122,13 @@ const actions = computed(() => {
   const list: { label: string; to: string | { path: string; query?: Record<string, string> } }[] = [];
   switch (persona.value) {
     case "office":
-      list.push({ label: "Academic calendar", to: "/calendar" }, { label: "Statutory returns", to: "/returns" });
+      list.push({ label: "Academic calendar", to: "/calendar" }, { label: "Returns", to: "/returns" });
       break;
     case "leader":
       list.push({ label: "Management dashboards", to: "/management" }, { label: "Calendar", to: "/calendar" });
       break;
     case "head":
-      list.push({ label: "Academic approvals", to: "/approvals" }, { label: "Teaching workload", to: "/workload" });
+      list.push({ label: "Approvals", to: "/approvals" }, { label: "Workload", to: "/workload" });
       break;
     case "finance":
       list.push({ label: "Student payments", to: "/student-payments" }, { label: "Fee waivers", to: "/waivers" });
@@ -250,10 +250,10 @@ function tilesFor(p: Hat): Tile[] {
       const passed = d.results.reduce((n, r) => n + r.passed, 0);
       list.push(
         {
-          label: "Marks pending moderation",
-          value: workCount("Marks pending moderation"),
+          label: "Moderation",
+          value: workCount("Moderation"),
           hint: "submitted by lecturers",
-          to: work("Marks pending moderation")?.to ?? "/approvals",
+          to: work("Moderation")?.to ?? "/approvals",
           action: "Moderate",
           icon: BadgeCheck,
           highlight: true,
@@ -268,7 +268,7 @@ function tilesFor(p: Hat): Tile[] {
         },
         {
           label: "Assessment plans",
-          value: workCount("Assessment plans pending approval"),
+          value: workCount("Assessment plans"),
           hint: "to approve",
           to: "/approvals",
           action: "Approvals",
@@ -296,7 +296,7 @@ function tilesFor(p: Hat): Tile[] {
           icon: HandCoins,
         },
         { label: "Unallocated payments", value: workCount("Unallocated payments"), hint: "received, not yet matched", to: "/student-payments", action: "Assign", icon: ClipboardCheck },
-        { label: "Fee waivers", value: workCount("Fee waiver requests pending decision"), hint: "to decide", to: "/waivers", action: "Waivers", icon: FileText },
+        { label: "Fee waivers", value: workCount("Fee waivers"), hint: "to decide", to: "/waivers", action: "Waivers", icon: FileText },
       );
       break;
     case "teacher": {
@@ -312,8 +312,8 @@ function tilesFor(p: Hat): Tile[] {
           highlight: true,
         },
         { label: "Marks to enter", value: t.marks_open, hint: plural(t.marks_open, "class", "classes") + " not yet submitted", to: "/marks", action: "Marks", icon: NotebookPen },
-        { label: "Registers to take", value: workCount("Class registers outstanding"), hint: "this week", to: "/attendance", action: "Attendance", icon: ListChecks },
-        { label: "Invigilation", value: workCount("Upcoming invigilation duties"), hint: "duties ahead", to: "/my-timetable", action: "My timetable", icon: CalendarDays },
+        { label: "Registers to take", value: workCount("Registers due"), hint: "this week", to: "/attendance", action: "Attendance", icon: ListChecks },
+        { label: "Invigilation", value: workCount("Invigilation duties"), hint: "duties ahead", to: "/my-timetable", action: "My timetable", icon: CalendarDays },
       );
       break;
     }
@@ -392,7 +392,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
       <div class="row" :class="{ 'wide-narrow': lecturer || comingUp }">
         <NeedsYou :items="stats.work" :today="stats.today" />
         <div v-if="lecturer || comingUp" class="side">
-          <EcPanel v-if="lecturer" title="Today's schedule" :note="formatDate(stats.today)" :flush="stats.lessons.length > 0">
+          <EcPanel v-if="lecturer" title="Today" :note="formatDate(stats.today)" :flush="stats.lessons.length > 0">
             <table v-if="stats.lessons.length" class="ec-table">
               <tbody>
                 <tr v-for="l in stats.lessons" :key="`${l.group}-${l.start_time}`">
@@ -407,7 +407,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
             </table>
             <p v-else class="none ec-muted">No lessons today.</p>
           </EcPanel>
-          <EcPanel v-if="comingUp && stats.upcoming" title="Upcoming dates" flush>
+          <EcPanel v-if="comingUp && stats.upcoming" title="Upcoming" flush>
             <template #note><RouterLink to="/calendar" class="more">Calendar</RouterLink></template>
             <ul class="dates">
               <li v-for="u in upcoming" :key="u.key">
@@ -496,7 +496,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
         />
         <StatTile
           v-if="s.registration?.academic_year"
-          label="Registrations pending approval"
+          label="Registrations"
           :value="s.registration.submitted ?? 0"
           :hint="`${s.registration.approved ?? 0} approved · ${s.registration.returned ?? 0} returned`"
           :to="{ path: '/registrations', query: { group: 'senior' } }"
@@ -690,7 +690,7 @@ const showCampusDonut = computed(() => Boolean(s.value.students && !chosen.value
           <p v-else class="none ec-muted">No applications waiting.</p>
         </EcPanel>
 
-        <EcPanel v-if="s.registration?.academic_year && approvesRegistrations" title="Registrations pending approval" flush>
+        <EcPanel v-if="s.registration?.academic_year && approvesRegistrations" title="Registrations" flush>
           <template #note><RouterLink :to="{ path: '/registrations', query: { group: 'senior' } }" class="more">View all</RouterLink></template>
           <table v-if="toApprove.length" class="ec-table">
             <thead>

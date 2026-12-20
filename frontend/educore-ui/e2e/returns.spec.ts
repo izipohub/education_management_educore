@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("Finance makes a sponsor's claim and downloads it", async ({ page }) => {
   await signIn(page, "bursar");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Statutory returns" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Returns" }).click();
   await expect(page.getByRole("heading", { name: "Returns" })).toBeVisible();
   await expect(page.getByLabel("Sponsor")).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Credits passed" })).toBeVisible();
@@ -33,5 +33,5 @@ test("Quality Assurance makes the NQA return", async ({ page }) => {
 
 test("a lecturer has no returns", async ({ page }) => {
   await signIn(page, "lecturer.comp.whk");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Statutory returns" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Returns" })).toHaveCount(0);
 });

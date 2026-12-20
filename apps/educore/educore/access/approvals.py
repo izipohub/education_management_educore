@@ -35,7 +35,7 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		("Faculty Officer", "Registrar"),
 	),
 	"studies_request": (
-		"Registration", "Study status changes", "Approve interrupting or cancelling studies, or moving campus",
+		"Registration", "Status changes", "Approve interrupting or cancelling studies, or moving campus",
 		("Registrar", "Registry Officer"),
 	),
 	"curriculum_version": (

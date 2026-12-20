@@ -91,7 +91,7 @@ async function keep(work: () => Promise<{ columns: Column[] }>) {
 
 <template>
   <section class="returns">
-    <PageHeader title="Statutory returns" subtitle="Claims and returns for sponsors, the NQA and the NTA, as Excel or CSV" />
+    <PageHeader title="Returns" subtitle="Claims and returns for sponsors, the NQA and the NTA, as Excel or CSV" />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!data" class="card"><EcSkeleton shape="lines" :rows="5" label="Loading" /></div>
     <template v-else>

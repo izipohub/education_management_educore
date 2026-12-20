@@ -38,7 +38,7 @@ watch(
   { immediate: true },
 );
 
-const back = computed(() => ({ to: { name: "clearance", query: route.query }, label: "Financial clearance" }));
+const back = computed(() => ({ to: { name: "clearance", query: route.query }, label: "Clearance" }));
 const subtitle = computed(() => (data.value ? [data.value.name, data.value.campus].filter(Boolean).join(" · ") : ""));
 
 async function act(run: () => Promise<StudentClearance>, done: string) {

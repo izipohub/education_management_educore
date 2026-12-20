@@ -276,7 +276,7 @@ async function mark(a: PoolAsset, flags: { vehicle?: boolean; lendable?: boolean
 
 <template>
   <section class="page">
-    <PageHeader title="Facility bookings" subtitle="Book a room, a pool vehicle or equipment; student societies book through a member of staff">
+    <PageHeader title="Bookings" subtitle="Book a room, a pool vehicle or equipment; student societies book through a member of staff">
       <template v-if="data" #actions>
         <EcButton v-if="manages && data.hire_rooms.length" label="Outside hire" variant="ghost" @click="openHire" />
         <EcButton label="Book" variant="primary" @click="openBook" />
@@ -307,8 +307,8 @@ async function mark(a: PoolAsset, flags: { vehicle?: boolean; lendable?: boolean
         </table>
       </EcPanel>
 
-      <EcPanel v-else-if="tab === 'decide'" title="Pending your approval" note="Halls, laboratories and pool vehicles on your campus" flush>
-        <p v-if="!data.to_decide.length" class="empty ec-muted">No items pending your action.</p>
+      <EcPanel v-else-if="tab === 'decide'" title="For approval" note="Halls, laboratories and pool vehicles on your campus" flush>
+        <p v-if="!data.to_decide.length" class="empty ec-muted">No pending items.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>What</th><th>When</th><th>For</th><th></th></tr>

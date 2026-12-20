@@ -35,7 +35,7 @@ test("the Bursar downloads the bank payments of an approved month", async ({ pag
 
 test("a lecturer has their November payslip on My HR", async ({ page }) => {
   await signIn(page, "lecturer.comp.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "HR self-service" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My HR" }).click();
   await page.getByRole("tab", { name: "Payslips" }).click();
   await expect(page.getByRole("row").filter({ hasText: "11-2026" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Payroll" })).toHaveCount(0);

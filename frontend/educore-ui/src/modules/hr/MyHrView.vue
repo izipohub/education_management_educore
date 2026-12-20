@@ -195,7 +195,7 @@ const describe = (values: Record<string, string | null>) =>
 
 <template>
   <section class="page">
-    <PageHeader title="HR self-service" :subtitle="data?.name ? `${data.name}${data.appointment?.designation ? ' · ' + data.appointment.designation : ''}` : 'Leave, payslips and your details'" />
+    <PageHeader title="My HR" :subtitle="data?.name ? `${data.name}${data.appointment?.designation ? ' · ' + data.appointment.designation : ''}` : 'Leave, payslips and your details'" />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!data" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
     <Message v-else-if="!data.employee" severity="info" :closable="false">

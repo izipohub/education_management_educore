@@ -164,7 +164,7 @@ const methodLabel = (m: Method) => ({ Cash: "Cash", Card: "Card", Cheque: "Chequ
 
 <template>
   <section class="page">
-    <PageHeader title="Cashier counter" subtitle="Payments taken in person, each with a numbered receipt, and the day's cash-up">
+    <PageHeader title="Cashier" subtitle="Payments taken in person, each with a numbered receipt, and the day's cash-up">
       <template v-if="data?.is_cashier" #actions>
         <EcButton label="Take a payment" size="sm" :disabled="cashedUp" @click="startPayment" />
       </template>

@@ -169,9 +169,9 @@ class TestInstitution(IntegrationTestCase):
 		for keeper in (REGISTRAR, QA):
 			frappe.set_user(keeper)
 			labels = [i["label"] for i in dashboard._work()]
-			self.assertIn("Policies overdue for review", labels)
+			self.assertIn("Policies overdue", labels)
 		frappe.set_user(LECTURER)
-		self.assertNotIn("Policies overdue for review", [i["label"] for i in dashboard._work()])
+		self.assertNotIn("Policies overdue", [i["label"] for i in dashboard._work()])
 
 	def test_the_registrar_and_quality_assurance_keep_the_register(self):
 		for keeper in (REGISTRAR, QA):

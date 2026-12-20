@@ -3,7 +3,7 @@ import { signIn } from "./support";
 
 test("a member of staff books a room that is free, confirmed at once", async ({ page }) => {
   await signIn(page, "registry-officer.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Facility bookings", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Bookings", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Registry staff meeting" })).toContainText("Confirmed");
 
   await page.getByRole("button", { name: "Book", exact: true }).click();
@@ -35,7 +35,7 @@ test("a member of staff books a room that is free, confirmed at once", async ({ 
 
 test("the Facilities Manager approves the hall and sees the campus's bookings", async ({ page }) => {
   await signIn(page, "facilities-manager.whk");
-  await page.getByRole("link", { name: "Facility bookings pending approval" }).click();
+  await page.getByRole("link", { name: "Bookings" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Graduation rehearsal" })).toContainText("Main Hall");
   await expect(page.getByRole("row").filter({ hasText: "School visits for student recruitment" })).toContainText("Rehoboth and Mariental");
   await page.getByRole("tab", { name: "On campus" }).click();
@@ -56,7 +56,7 @@ test("the Facilities Manager keeps the rooms: facilities, safety rules, hire", a
 
 test("a student reports a fault, with or without a photo", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Maintenance requests" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Maintenance" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Broken window" })).toContainText("Reported");
   await page.getByRole("button", { name: "New maintenance request" }).click();
   const dialog = page.getByRole("dialog", { name: "New maintenance request" });
@@ -73,7 +73,7 @@ test("a student reports a fault, with or without a photo", async ({ page }) => {
 
 test("the Facilities Manager assigns faults by priority", async ({ page }) => {
   await signIn(page, "facilities-manager.whk");
-  await page.getByRole("link", { name: "Maintenance requests pending assignment" }).click();
+  await page.getByRole("link", { name: "Unassigned faults" }).click();
   const fault = page.getByRole("row").filter({ hasText: "Broken window" });
   await expect(fault).toContainText("student");
   await expect(page.getByRole("row").filter({ hasText: "Air conditioning not cooling" })).toContainText("Coastal Air Conditioning");

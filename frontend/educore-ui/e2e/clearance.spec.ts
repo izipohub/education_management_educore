@@ -3,7 +3,7 @@ import { record, signIn, tableRow } from "./support";
 
 test("finance sees students on hold and what stops their clearance", async ({ page }) => {
   await signIn(page, "student-fees-officer.osh");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Financial clearance", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Clearance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Financial clearance" })).toBeVisible();
   await expect(tableRow(page, "Tangeni Iiyambo")).toBeVisible();
   await expect(tableRow(page, "Petrus Kooper")).toHaveCount(0); // another campus
@@ -26,7 +26,7 @@ test("the registry sees the hold on the student record, and the student on My st
   await tableRow(page, "Tangeni Iiyambo").getByRole("link", { name: "Tangeni Iiyambo" }).click();
   await expect(record(page).getByRole("heading", { name: "Holds" })).toBeVisible();
   await expect(record(page).getByText(/^Finance · since/)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Financial clearance", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Clearance", exact: true })).toHaveCount(0);
 });
 
 test("a student on hold is told why", async ({ page }) => {

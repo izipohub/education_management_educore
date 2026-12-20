@@ -85,7 +85,7 @@ const columns: Column[] = [
 
 <template>
   <section class="list-page">
-    <PageHeader title="Academic approvals" subtitle="Assessment plans to approve and marks to moderate, first and second sittings">
+    <PageHeader title="Approvals" subtitle="Assessment plans to approve and marks to moderate, first and second sittings">
       <template #actions>
         <Select v-model="year" :options="page?.academic_years ?? []" placeholder="Year" aria-label="Academic year" size="small" class="year" />
       </template>
@@ -132,7 +132,7 @@ const columns: Column[] = [
       :to="(r) => ({ name: 'mark-sheet', params: { group: String(r.group) }, query: { from: 'approvals' } })"
       :loading="loading"
       noun="modules"
-      empty-title="No items pending approval"
+      empty-title="No pending approvals"
     >
       <template #toolbar>
         <IconField class="search">

@@ -15,7 +15,7 @@ const panel = ref<InstanceType<typeof Popover> | null>(null);
 
 const links = computed(() => [
   { label: "My profile", icon: UserRound, to: "/profile" },
-  ...(session.me?.staff_record ? [{ label: "HR self-service", icon: IdCard, to: "/my-hr" }] : []),
+  ...(session.me?.staff_record ? [{ label: "My HR", icon: IdCard, to: "/my-hr" }] : []),
   ...(session.me?.student ? [{ label: "My studies", icon: BookOpen, to: "/my-studies" }] : []),
 ]);
 async function go(to: string) {

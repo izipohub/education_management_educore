@@ -10,7 +10,7 @@ test("the registrar's dashboard shows the whole academic office", async ({ page 
   }
   await expect(page.locator(".stat").filter({ hasText: /^Results/ }).getByText(/^\d+ of \d+$/)).toBeVisible();
   // the next dates and meetings beside the work
-  const coming = page.locator("section, article, div").filter({ has: page.getByRole("heading", { name: "Upcoming dates" }) }).last();
+  const coming = page.locator("section, article, div").filter({ has: page.getByRole("heading", { name: "Upcoming" }) }).last();
   await expect(coming.getByRole("link", { name: "Senate" }).or(coming.getByRole("link", { name: /Faculty Board/ })).first()).toBeVisible();
 
   // one campus at a time
@@ -64,7 +64,7 @@ test("a lecturer's home shows today's lessons and their registers", async ({ pag
 
 test("a student's studies open on what is coming up", async ({ page }) => {
   await signIn(page, "student1.kmp");
-  await expect(page.getByRole("heading", { name: "Upcoming dates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upcoming" })).toBeVisible();
 });
 
 test("signing out asks first", async ({ page }) => {

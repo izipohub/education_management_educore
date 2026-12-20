@@ -36,7 +36,7 @@ const columns: Column[] = [
 <template>
   <section class="list-page">
     <PageHeader
-      title="External moderation"
+      title="Moderation"
       :subtitle="waiting ? `${waiting} ${waiting === 1 ? 'module waits' : 'modules wait'} for your review before the examination board` : 'The modules you are appointed to examine'"
     />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>

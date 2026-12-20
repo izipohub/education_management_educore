@@ -225,7 +225,7 @@ async function ask() {
     <template v-else-if="data">
       <EcTabs v-model="tab" :tabs="tabs" label="Fee adjustments" />
       <EcPanel :title="tabs.find((t) => t.value === tab)?.label ?? ''" flush>
-        <p v-if="!rows.length" class="empty">{{ tab === "decide" ? "No items pending your approval." : "No records yet." }}</p>
+        <p v-if="!rows.length" class="empty">{{ tab === "decide" ? "No pending approvals." : "No records yet." }}</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Student</th><th>Correction</th><th>Asked</th><th>Status</th><th></th></tr>

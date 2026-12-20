@@ -59,7 +59,7 @@ const columns: Column[] = [
 
 <template>
   <section class="list-page">
-    <PageHeader title="Financial clearance" subtitle="Holds placed by Finance, and what students owe">
+    <PageHeader title="Clearance" subtitle="Holds placed by Finance, and what students owe">
       <EcTabs v-model="tab" :tabs="tabs" label="Clearance" class="tabs" />
     </PageHeader>
 

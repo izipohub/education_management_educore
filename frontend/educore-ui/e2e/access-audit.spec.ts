@@ -25,7 +25,7 @@ test("the internal auditor sees who changed access, and ICT viewing as someone",
 
   const ict = await browser.newPage();
   await signIn(ict, "ict-administrator");
-  await ict.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "View as user" }).click();
+  await ict.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "View as" }).click();
   await ict.getByLabel("Person").pressSequentially("Shipanga");
   await ict.getByRole("option", { name: /Selma Shipanga/ }).click();
   await ict.getByLabel("Reason").fill("Checking the access audit");

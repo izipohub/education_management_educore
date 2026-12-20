@@ -184,7 +184,7 @@ async function keepCampus() {
 
 <template>
   <section class="page">
-    <PageHeader title="Course catalogue" subtitle="New courses and programmes, where each programme is offered, and the faculties and campuses">
+    <PageHeader title="Catalogue" subtitle="New courses and programmes, where each programme is offered, and the faculties and campuses">
       <template v-if="data" #actions>
         <EcButton v-if="tab === 'proposals' && data.can.propose" label="Propose a course or programme" variant="primary" @click="openPropose()" />
         <EcButton v-if="tab === 'offerings' && data.can.offerings" label="Open an offering" variant="primary" @click="openOffering()" />

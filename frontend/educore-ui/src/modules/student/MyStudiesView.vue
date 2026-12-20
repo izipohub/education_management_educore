@@ -182,7 +182,7 @@ const feeStatus = computed(() => {
       <DisciplineCard v-if="view === 'studies'" />
       <!-- the overview: what is coming up -->
       <section v-if="view === 'studies'" class="ec-card ahead" aria-labelledby="ahead-title">
-        <h2 id="ahead-title">Upcoming dates</h2>
+        <h2 id="ahead-title">Upcoming</h2>
         <ul v-if="comingUp.length" class="ahead-list">
           <li v-for="c in comingUp" :key="c.key">
             <span class="when">{{ c.when }}</span>

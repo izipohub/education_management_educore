@@ -186,7 +186,7 @@ watch(
 
 <template>
   <section class="page">
-    <PageHeader title="Maintenance requests" subtitle="Report a fault in a room or with equipment; Facilities fixes it and tells you">
+    <PageHeader title="Maintenance" subtitle="Report a fault in a room or with equipment; Facilities fixes it and tells you">
       <template v-if="data" #actions>
         <EcButton label="New maintenance request" variant="primary" @click="openReport" />
       </template>
