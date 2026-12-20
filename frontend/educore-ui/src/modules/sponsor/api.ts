@@ -6,7 +6,7 @@ export interface SponsorPortalStudent {
   name: string;
   reference: string | null;
   cover: string;
-  status: "Recorded" | "Invoiced" | "Withdrawn";
+  status: "Waiting for approval" | "Recorded" | "Invoiced" | "Withdrawn";
   amount: number;
   owing: number;
   program: string | null;

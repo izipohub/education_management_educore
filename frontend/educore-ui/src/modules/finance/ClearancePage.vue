@@ -13,10 +13,11 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { type Hold, type StudentClearance, getClearance, liftHold, placeHold } from "./clearance";
+import { requestRefund } from "./refunds";
 import { WAIVE_KINDS, type WaiveKind, type Waiver, requestWaiver, waiverWhat, withdrawWaiver } from "./waivers";
 
 /** One student's financial clearance: what stops it, their invoices and sponsors, the holds placed and lifted, and
- * the fee waivers requested for them (decided by the Bursar on the Fee waivers page) */
+ * the fee waivers and refunds requested for them (decided by the Bursar on the Fee waivers and Fee refunds pages) */
 const props = defineProps<{ name: string }>();
 const route = useRoute();
 const toast = useToast();
@@ -100,6 +101,23 @@ async function withdraw() {
   if (ok) withdrawing.value = null;
 }
 
+// paying back a credit balance: the Bursar decides on the Fee refunds page
+const refunding = ref(false);
+const refundAmount = ref<number | null>(null);
+const refundReason = ref("");
+function openRefund() {
+  refundAmount.value = data.value?.credit_balance ?? null;
+  refundReason.value = "";
+  refunding.value = true;
+}
+async function askRefund() {
+  const ok = await act(async () => {
+    await requestRefund({ student_id: props.name, amount: refundAmount.value ?? 0, reason: refundReason.value });
+    return getClearance(props.name);
+  }, "Refund requested: the Bursar decides");
+  if (ok) refunding.value = false;
+}
+
 const lifting = ref<Hold | null>(null);
 const note = ref("");
 async function lift() {
@@ -113,6 +131,7 @@ async function lift() {
       <span v-if="data" class="state">{{ data.cleared ? "Cleared" : "Not cleared" }}</span>
     </template>
     <template v-if="data" #actions>
+      <EcButton v-if="data.credit_balance > 0" label="Refund the credit" variant="ghost" @click="openRefund" />
       <EcButton label="Request a fee waiver" variant="ghost" @click="openRequest" />
       <EcButton label="Place a hold" @click="(placing = true), (reason = '')" />
     </template>
@@ -176,6 +195,23 @@ async function lift() {
       </EcPanel>
     </template>
 
+    <template v-if="data">
+      <EcPanel v-if="data.refunds.length || data.credit_balance > 0" title="Refunds" :note="data.credit_balance > 0 ? `${formatMoney(data.credit_balance)} in credit` : undefined" :flush="data.refunds.length > 0">
+        <table v-if="data.refunds.length" class="ec-table">
+          <tbody>
+            <tr v-for="r in data.refunds" :key="r.name">
+              <td>
+                {{ formatMoney(r.amount) }}<template v-if="r.payment_entry"> · {{ r.payment_entry }}</template>
+                <div class="ec-muted">{{ r.reason }}<template v-if="r.decision_note"> · {{ r.decision_note }}</template></div>
+              </td>
+              <td class="num ec-nowrap"><StatusTag kind="refund" :value="r.status" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="none ec-muted">Payments not set against an invoice, or credits left over, can be paid back</p>
+      </EcPanel>
+    </template>
+
     <template v-if="data" #aside>
       <EcPanel title="Sponsors">
         <dl v-if="data.sponsors.length" class="ec-facts stacked">
@@ -188,6 +224,19 @@ async function lift() {
       </EcPanel>
     </template>
   </RecordPage>
+
+  <EcModal :open="refunding" title="Refund the credit" :description="`${data?.student_name ?? ''}: the Bursar approves or rejects it`" @update:open="(v: boolean) => (refunding = v)">
+    <EcField label="Amount (N$)" for="refund-amount" :hint="data ? `Up to ${formatMoney(data.credit_balance)}` : undefined">
+      <InputNumber v-model="refundAmount" input-id="refund-amount" :min="0" :max="data?.credit_balance" :max-fraction-digits="2" fluid />
+    </EcField>
+    <EcField label="Reason" for="refund-reason" hint="The Bursar decides on this">
+      <Textarea id="refund-reason" v-model="refundReason" rows="2" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="refunding = false" />
+      <EcButton label="Request" variant="primary" :loading="busy" :disabled="!refundReason.trim() || !(refundAmount ?? 0)" @click="askRefund" />
+    </template>
+  </EcModal>
 
   <EcModal :open="placing" title="Place a hold" :description="`${data?.student_name ?? ''}: blocks registration and clearance until lifted`" @update:open="(v: boolean) => (placing = v)">
     <EcField label="Reason" for="hold-reason" hint="Shown to the student and the registry">

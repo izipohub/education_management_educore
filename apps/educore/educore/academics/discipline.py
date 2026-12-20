@@ -177,6 +177,10 @@ def decide(doc, finding: str, sanction: str | None, reasons: str, fine: float = 
 		}
 	)
 	doc.save(ignore_permissions=True)
+	if doc.sanction == EXPULSION:
+		from educore.academics import cards
+
+		cards.withdraw(doc.student, _("Expelled: disciplinary case {0}").format(doc.name))
 	if doc.sanction == FINE:
 		doc.db_set("fine_invoice", charges.invoice(doc.student, doc.campus, FINE_ITEM, _("Disciplinary fine"), doc.fine, _("Disciplinary case {0}").format(doc.name)))
 	notify.send(
@@ -274,5 +278,21 @@ def barring(student: str, on=None) -> list[str]:
 		if c.sanction == EXPULSION:
 			out.append(_("Expelled after a disciplinary decision"))
 		elif c.suspended_until and getdate(c.suspended_until) >= on:
+			out.append(_("Suspended until {0} after a disciplinary decision").format(frappe.utils.formatdate(c.suspended_until)))
+	return out
+
+
+def in_force(student: str, on=None) -> list[str]:
+	"""The suspensions and expulsions in force on a day (else today): unlike barring, not one still to start"""
+	on = getdate(on or nowdate())
+	out = []
+	for c in frappe.get_all(
+		"Disciplinary Case",
+		filters={"student": student, "status": ("in", (DECIDED, APPEALED, CLOSED)), "sanction": ("in", (SUSPENSION, EXPULSION))},
+		fields=["sanction", "suspended_from", "suspended_until"],
+	):
+		if c.sanction == EXPULSION:
+			out.append(_("Expelled after a disciplinary decision"))
+		elif c.suspended_from and c.suspended_until and getdate(c.suspended_from) <= on <= getdate(c.suspended_until):
 			out.append(_("Suspended until {0} after a disciplinary decision").format(frappe.utils.formatdate(c.suspended_until)))
 	return out

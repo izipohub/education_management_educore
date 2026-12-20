@@ -66,7 +66,7 @@ function go(offset: number) {
 const pathwayByName = computed(() => new Map((options.value?.pathways ?? []).map((p) => [p.name, p])));
 const pathway = computed<Pathway | undefined>(() => (app.value?.pathway ? pathwayByName.value.get(app.value.pathway) : undefined));
 const evidence = computed<Evidence>(() => pathway.value?.evidence ?? "School results");
-/** school details and NSSC results: school leavers and transfers from home schools */
+/** school details and school-leaving results: school leavers and transfers from home schools */
 const usesSchool = computed(() => ["School results", "Studies elsewhere"].includes(evidence.value));
 const usesResults = computed(() => usesSchool.value && !app.value?.international);
 const STEP_TWO: Record<Evidence, string> = {
@@ -176,7 +176,7 @@ function resetForms() {
     examYear: a.exam_year,
   });
   results.value = a.results.map((r) => ({ ...r }));
-  if (!results.value.length) results.value = [{ subject: "", level: "NSSCO", grade: "" }];
+  if (!results.value.length) results.value = [{ subject: "", level: levels.value[0] ?? "", grade: "" }];
   prior.value = a.prior_qualifications.map((r) => ({ ...r }));
   employment.value = a.employment.map((r) => ({ ...r }));
   referees.value = a.referees.map((r) => ({ ...r }));
@@ -202,10 +202,10 @@ async function searchSchools(event: { query: string }) {
 const schoolLabel = (s: School) => `${s.school_name}${s.town ? `, ${s.town}` : ""}`;
 
 const gradesFor = (level: Level) => options.value?.grades[level] ?? [];
-const levels = computed(() => LEVELS.filter((l) => gradesFor(l).length));
+const levels = computed(() => (options.value?.school_levels ?? LEVELS).filter((l) => gradesFor(l).length));
 
 function addResult() {
-  results.value.push({ subject: "", level: "NSSCO", grade: "" });
+  results.value.push({ subject: "", level: levels.value[0] ?? "", grade: "" });
 }
 
 /** step 2: whatever this pathway is judged on */
@@ -472,7 +472,7 @@ async function submit() {
                 <SelectButton v-model="personal.international" :options="RESIDENCY" option-label="label" option-value="value" :allow-empty="false" aria-label="Residency" />
               </div>
             </div>
-            <ApplicantDetails v-model="details" :international="personal.international" :dial-codes="options?.dial_codes ?? []" :home-country="options?.home_country ?? 'Namibia'" :funding-routes="options?.funding_routes ?? []" :countries="options?.countries ?? []">
+            <ApplicantDetails v-model="details" :international="personal.international" :dial-codes="options?.dial_codes ?? []" :home-country="options?.home_country ?? 'Namibia'" :funding-routes="options?.funding_routes ?? []" :countries="options?.countries ?? []" :regions="options?.regions" :equity-groups="options?.equity_groups">
               <template #email>
                 <EcField label="Email" for="email" hint="Your sign-in; it becomes your student login">
                   <InputText id="email" :model-value="app?.personal.student_email_id ?? ''" type="email" fluid readonly />
@@ -518,7 +518,7 @@ async function submit() {
                 </div>
               </div>
               <h2>Results</h2>
-              <p class="sub">Every subject on your latest NSSC statement. Your admission points are the best {{ options?.best_subjects }} subjects.</p>
+              <p class="sub">Every subject on your latest {{ options?.results_statement || "school-leaving results statement" }}. Your admission points are the best {{ options?.best_subjects }} subjects.</p>
               <div v-for="(result, index) in results" :key="index" class="result">
                 <Select v-model="result.subject" :options="options?.subjects ?? []" placeholder="Subject" filter :aria-label="`Subject ${index + 1}`" class="subject" />
                 <Select v-model="result.level" :options="levels" :aria-label="`Level ${index + 1}`" @change="result.grade = ''" />

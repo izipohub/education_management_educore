@@ -61,6 +61,21 @@ class TestAdmissionSetup(IntegrationTestCase):
 		self.assertFalse(settings.scale_is_placeholder)
 		self.assertRaises(frappe.ValidationError, api.save_points_scale, rows + [{"level": "NSSCO", "grade": "a", "points": 1}])
 
+	def test_the_application_form_is_the_universitys_own(self):
+		from educore.admissions import form_settings
+		from educore.api.v1 import apply
+
+		self.assertIn("NSSCO", form_settings.school_levels())  # Namibia's, until the university sets its own
+		data = api.save_settings({"school_levels": "KCSE\n KCSE \n", "regions": [], "equity_groups": [], "results_statement": "KCSE certificate"})
+		self.assertEqual(data["settings"]["school_levels"], ["KCSE"])
+		self.assertEqual(data["choices"]["school_levels"], ["KCSE"])
+		options = apply.options()
+		self.assertEqual((options["school_levels"], options["regions"], options["equity_groups"]), (["KCSE"], [], []))
+		self.assertEqual(options["results_statement"], "KCSE certificate")
+		api.save_points_scale([{"level": "KCSE", "grade": "A", "points": 12}])
+		self.assertRaises(frappe.ValidationError, api.save_points_scale, [{"level": "NSSCO", "grade": "A", "points": 9}])
+		self.assertRaises(frappe.ValidationError, api.save_settings, {"school_levels": []})
+
 	def test_a_pathway_is_changed_and_a_new_one_added(self):
 		data = api.save_pathway({"min_age": 25, "referees_required": 1}, name="Mature Age Entry")
 		mature = next(p for p in data["pathways"] if p["name"] == "Mature Age Entry")

@@ -92,7 +92,7 @@ async function askToEnd() {
                 <span class="sub">{{ [s.student, s.program, s.year_of_study ? `year ${s.year_of_study}` : null].filter(Boolean).join(" · ") }}</span>
                 <span v-if="s.reference" class="sub">Your reference {{ s.reference }}</span>
               </td>
-              <td>{{ s.cover }}<span class="sub">{{ s.status === "Withdrawn" ? "Ended" : s.status === "Recorded" ? "Invoiced once registered" : formatMoney(s.amount) }}</span></td>
+              <td>{{ s.cover }}<span class="sub">{{ s.status === "Withdrawn" ? "Ended" : s.status === "Waiting for approval" ? "Being confirmed by the university" : s.status === "Recorded" ? "Invoiced once registered" : formatMoney(s.amount) }}</span></td>
               <td v-if="data.sees_results">
                 <template v-if="s.progress && s.progress.results">
                   {{ s.progress.passed }} of {{ s.progress.results }} modules passed

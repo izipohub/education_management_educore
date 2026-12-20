@@ -1,7 +1,7 @@
 """Application fees, for Finance: what is outstanding, paid or waived, and waiving one with a reason.
 
 Fees are paid by EFT (matched from the bank statement, educore.admissions.fees) or at a campus cashier for a
-paper form; waiving is Finance's decision (fees.WAIVE_ROLES), through educore.api.v1.admissions.waive_fee.
+paper form, which Finance confirms from the receipt number on it; waiving is Finance's decision (fees.WAIVE_ROLES), through educore.api.v1.admissions.waive_fee.
 """
 
 import frappe
@@ -30,7 +30,7 @@ def fees(status: str = "Unpaid", search: str | None = None) -> dict:
 		fields=[
 			"name", "title as applicant", "campus", "academic_year", "application_date",
 			"educore_applicant_user as online", "educore_fee_amount as amount", "educore_fee_paid_on as paid_on",
-			"educore_fee_note as note", "educore_international as international",
+			"educore_fee_note as note", "educore_fee_receipt as receipt", "educore_international as international",
 		],
 		order_by="application_date asc, name asc",
 		limit=500,
@@ -41,3 +41,12 @@ def fees(status: str = "Unpaid", search: str | None = None) -> dict:
 		"rows": rows,
 		"counts": {s: frappe.db.count("Student Applicant", {**base, "educore_fee_status": s}) for s in STATUSES},
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_receipt(name: str) -> dict:
+	"""Finance confirms the cashier's receipt on a paper application: the fee is paid"""
+	from educore.admissions import fees as fee_rules
+
+	fee_rules.confirm_receipt(name)
+	return dict(zip(("status", "note"), frappe.db.get_value("Student Applicant", name, ["educore_fee_status", "educore_fee_note"])))

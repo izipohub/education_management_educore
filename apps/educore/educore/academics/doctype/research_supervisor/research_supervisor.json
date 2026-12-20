@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "A supervisor of a research candidature.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "instructor",
+  "instructor_name",
+  "role"
+ ],
+ "fields": [
+  {
+   "fieldname": "instructor",
+   "fieldtype": "Link",
+   "label": "Supervisor",
+   "options": "Instructor",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "instructor_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "fetch_from": "instructor.instructor_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Select",
+   "label": "Role",
+   "options": "Main supervisor\nCo-supervisor",
+   "default": "Co-supervisor",
+   "in_list_view": 1
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Research Supervisor",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

@@ -47,6 +47,8 @@ onMounted(async () => {
   try {
     const [o, c] = await Promise.all([getOptions(), getCaptureOptions()]);
     options.value = o;
+    // the first result row starts at the university's first level
+    if (results.value.length === 1 && !results.value[0].subject) results.value[0].level = o.school_levels?.[0] ?? results.value[0].level;
     intakes.value = c.intakes;
     paperFees.value = c.fees;
     form.intake = c.intakes[0]?.name ?? "";
@@ -94,9 +96,9 @@ async function searchSchools(event: { query: string }) {
   schoolSuggestions.value = await findSchools(event.query).catch(() => []);
 }
 const schoolLabel = (s: School) => `${s.school_name}${s.town ? `, ${s.town}` : ""}`;
-const results = ref<Result[]>([{ subject: "", level: "NSSCO", grade: "" }]);
+const results = ref<Result[]>([{ subject: "", level: LEVELS[0], grade: "" }]);
 const gradesFor = (level: Level) => options.value?.grades[level] ?? [];
-const levels = computed(() => LEVELS.filter((l) => gradesFor(l).length));
+const levels = computed(() => (options.value?.school_levels ?? LEVELS).filter((l) => gradesFor(l).length));
 
 // --- studies, work, referees ------------------------------------------------------------------------------
 const prior = ref<PriorQualification[]>([]);
@@ -193,14 +195,14 @@ async function save() {
             <Checkbox v-model="form.international" input-id="international" binary />
             <label for="international">International applicant</label>
           </div>
-          <EcField :label="`Application fee ${formatMoney(fee)}`" for="receipt" hint="The cashier's receipt number, once paid">
+          <EcField :label="`Application fee ${formatMoney(fee)}`" for="receipt" hint="The cashier's receipt number, once paid: Finance confirms it before the fee counts as paid">
             <InputText id="receipt" v-model="form.receipt" placeholder="Receipt number" fluid />
           </EcField>
         </div>
       </EcPanel>
 
       <EcPanel title="Applicant">
-        <ApplicantDetails v-model="details" staff :international="form.international" :dial-codes="options.dial_codes" :home-country="options.home_country" :funding-routes="options.funding_routes" :countries="options.countries">
+        <ApplicantDetails v-model="details" staff :international="form.international" :dial-codes="options.dial_codes" :home-country="options.home_country" :funding-routes="options.funding_routes" :countries="options.countries" :regions="options.regions" :equity-groups="options.equity_groups">
           <template #email>
             <EcField
               label="Email"
@@ -265,7 +267,7 @@ async function save() {
                 </tr>
               </tbody>
             </table>
-            <div><EcButton label="Add a subject" size="sm" variant="ghost" @click="results.push({ subject: '', level: 'NSSCO', grade: '' })" /></div>
+            <div><EcButton label="Add a subject" size="sm" variant="ghost" @click="results.push({ subject: '', level: levels[0] ?? '', grade: '' })" /></div>
           </template>
         </div>
       </EcPanel>

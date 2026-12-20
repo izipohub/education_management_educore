@@ -1,6 +1,6 @@
 """The online application, for the Vue app's applicant portal (docs/architecture/online-applications.md).
 
-- register() and options() are open to guests: anyone may create an applicant account and see what is on offer.
+- start_registration(), register() and options() are open to guests: anyone may create an applicant account and see what is on offer.
 - Everything else works on the signed-in applicant's own application only: it is found by the session's user
   (Student Applicant.educore_applicant_user), never by a name or number the browser sends. Writes are made by
   these functions after that check, so applicants need no permission on Student Applicant itself, and the
@@ -8,8 +8,11 @@
   the university, never taken from the browser.
 """
 
+import hashlib
+import hmac
 import os
 import re
+import secrets
 
 import frappe
 from frappe import _
@@ -17,7 +20,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, getdate, nowdate, validate_email_address
 
 from educore.admissions import application as rules
-from educore.admissions import fees, notify, offers, pathways
+from educore.admissions import fees, form_settings, notify, offers, pathways
 
 ALLOWED_FILE_TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
@@ -73,18 +76,108 @@ REFEREE_FIELDS = ("full_name", "position", "institution", "email", "phone")
 # --- account -------------------------------------------------------------------------------------------
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=5, seconds=60 * 60)
-def register(first_name: str, last_name: str, email: str, password: str) -> dict:
-	"""An applicant account (a portal login with the Applicant position); then sign in as usual"""
-	from educore.access.demo_users import new_user
+#: an emailed registration code: how long it lasts, how many wrong tries it allows, and how many may be
+#: sent to one address an hour
+CODE_MINUTES = 30
+CODE_TRIES = 5
+CODES_PER_HOUR = 3
 
+
+def _registration_email(email: str) -> str:
 	email = (email or "").strip().lower()
 	validate_email_address(email, throw=True)
+	return email
+
+
+def _check_new_account(first_name: str, last_name: str, email: str):
 	if not (first_name or "").strip() or not (last_name or "").strip():
 		frappe.throw(_("Give your first name and last name"))
 	if frappe.db.exists("User", email):
 		frappe.throw(_("There is already an account for {0}. Sign in instead.").format(email))
+
+
+def _needs_code() -> bool:
+	return not cint(rules.settings().get("skip_applicant_email_code"))
+
+
+def _code_key(email: str) -> str:
+	return f"educore:applicant-code:{email}"
+
+
+def _code_hash(email: str, code: str) -> str:
+	from frappe.utils.password import get_encryption_key
+
+	return hmac.new(get_encryption_key().encode(), f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _new_code() -> str:
+	return f"{secrets.randbelow(10**6):06d}"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=5, seconds=60 * 60)
+def start_registration(first_name: str, last_name: str, email: str) -> dict:
+	"""Step one of an applicant account: email a 6-digit code to the address, which register() then needs.
+	Proving the address first stops anyone opening an account, and the logins that follow it (Moodle finds
+	people by email), with someone else's address."""
+	email = _registration_email(email)
+	_check_new_account(first_name, last_name, email)
+	if not _needs_code():
+		return {"email": email, "code_sent": False}
+	if not notify.can_send():
+		frappe.throw(_("New applicant accounts are confirmed by email, and this university's email is not set up yet. Please contact the admissions office."))
+	sent_key = f"educore:applicant-code-sent:{email}"
+	sent = cint(frappe.cache.get_value(sent_key))
+	if sent >= CODES_PER_HOUR:
+		frappe.throw(_("Several codes have been sent to {0} already. Wait an hour, or use the last code you received.").format(email))
+	frappe.cache.set_value(sent_key, sent + 1, expires_in_sec=60 * 60)
+	code = _new_code()
+	frappe.cache.set_value(_code_key(email), {"hash": _code_hash(email, code), "tries": 0}, expires_in_sec=CODE_MINUTES * 60)
+	from educore_theme.branding import get_branding
+
+	institution = get_branding().get("institution_name")
+	frappe.sendmail(
+		recipients=[email],
+		subject=_("Your applicant account code: {0}").format(code),
+		message=_(
+			"<p>Hello {0},</p><p>Your code to create your applicant account{1} is <b>{2}</b>. It works for {3} minutes.</p>"
+			"<p>If you did not ask for this, you can ignore this email: no account is made without the code.</p>"
+		).format(
+			frappe.utils.escape_html(first_name.strip()),
+			_(" at {0}").format(frappe.utils.escape_html(institution)) if institution else "",
+			code,
+			CODE_MINUTES,
+		),
+	)
+	return {"email": email, "code_sent": True, "minutes": CODE_MINUTES}
+
+
+def _check_code(email: str, code: str | None):
+	key = _code_key(email)
+	held = frappe.cache.get_value(key)
+	if not held:
+		frappe.throw(_("Ask for a new code: there is no code for {0}, or it has run out.").format(email))
+	if not hmac.compare_digest(held["hash"], _code_hash(email, (code or "").strip())):
+		held["tries"] = cint(held.get("tries")) + 1
+		if held["tries"] >= CODE_TRIES:
+			frappe.cache.delete_value(key)
+			frappe.throw(_("That code is wrong, and it has now been tried too often. Ask for a new code."))
+		frappe.cache.set_value(key, held, expires_in_sec=CODE_MINUTES * 60)
+		frappe.throw(_("That code is wrong. Check the email we sent and try again."))
+	frappe.cache.delete_value(key)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=5, seconds=60 * 60)
+def register(first_name: str, last_name: str, email: str, password: str, code: str | None = None) -> dict:
+	"""An applicant account (a portal login with the Applicant position), made once the emailed code from
+	start_registration() is given (unless Admission Settings turns codes off); then sign in as usual"""
+	from educore.access.demo_users import new_user
+
+	email = _registration_email(email)
+	_check_new_account(first_name, last_name, email)
+	if _needs_code():
+		_check_code(email, code)
 	# Frappe checks the password against the site's password policy when the user is saved
 	new_user(email=email, first_name=first_name.strip(), last_name=last_name.strip(), password=password, positions=["Applicant"])
 	return {"email": email}
@@ -165,6 +258,8 @@ def options() -> dict:
 		"max_file_size_mb": settings.max_file_size_mb,
 		"max_choices": rules.max_choices(),
 		"home_country": settings.home_country or "Namibia",
+		# the university's own levels, results statement, regions and equity groups (educore.admissions.form_settings)
+		**form_settings.form(),
 		"countries": frappe.get_all("Country", pluck="name", order_by="name asc"),
 		"dial_codes": _dial_codes(),
 		"pathways": pathways.active(),
