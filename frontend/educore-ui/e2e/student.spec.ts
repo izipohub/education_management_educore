@@ -40,7 +40,7 @@ test("staff have no student page", async ({ page }) => {
 test("a student asks the Registry to interrupt their studies", async ({ page }) => {
   await signIn(page, "student1.whk");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Requests", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Changes to studies" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Status changes" })).toBeVisible();
   await page.getByRole("button", { name: "Ask the Registry" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Send" })).toBeDisabled();

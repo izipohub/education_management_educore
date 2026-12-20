@@ -35,7 +35,7 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		("Faculty Officer", "Registrar"),
 	),
 	"studies_request": (
-		"Registration", "Changes to studies", "Approve interrupting or cancelling studies, or moving campus",
+		"Registration", "Status changes", "Approve interrupting or cancelling studies, or moving campus",
 		("Registrar", "Registry Officer"),
 	),
 	"curriculum_version": (
@@ -95,11 +95,11 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		("Dean",),
 	),
 	"post_request": (
-		"Human resources", "Post requests (Dean)", "Support or decline a head of department's request for a new post in the faculty",
+		"Human resources", "Position requests (Dean)", "Support or decline a head of department's request for a new post in the faculty",
 		("Dean",),
 	),
 	"post_request_hr": (
-		"Human resources", "Post requests (HR)", "Approve or decline a new post the Dean supports, and open its vacancy",
+		"Human resources", "Position requests (HR)", "Approve or decline a new post the Dean supports, and open its vacancy",
 		("HR Manager",),
 	),
 	"salary_change": (
@@ -131,7 +131,7 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		("Finance Officer",),
 	),
 	"fee_correction": (
-		"Finance", "Fee corrections", "Approve reversing a payment, an adjustment to a student's fees or a payment arrangement the fees office asks for",
+		"Finance", "Fee adjustments", "Approve reversing a payment, an adjustment to a student's fees or a payment arrangement the fees office asks for",
 		("Finance Officer",),
 	),
 	"payroll": (

@@ -217,7 +217,7 @@ async function storePoint(c: CampusPoint) {
       </EcPanel>
 
       <EcPanel v-else-if="tab === 'review'" title="Flagged days to decide" note="The last 31 days; only an absence can become unpaid leave" flush>
-        <p v-if="!team.review.length" class="empty ec-muted">Nothing to decide.</p>
+        <p v-if="!team.review.length" class="empty ec-muted">No pending decisions.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Staff member</th><th>Day</th><th>Flagged</th><th>Explanation</th><th></th></tr>

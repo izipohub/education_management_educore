@@ -32,7 +32,7 @@ STAFF, STUDENT = "staff", "student"
 #: topic: (label, what it covers, who chooses it)
 TOPICS = {
 	"waiting": ("Work waiting for you", "The morning summary of what waits in your queues", (STAFF,)),
-	"approvals": ("Requests to decide", "Leave, purchases, bookings, payroll and other requests waiting for your decision", (STAFF,)),
+	"approvals": ("Requests pending your decision", "Leave, purchases, bookings, payroll and other requests waiting for your decision", (STAFF,)),
 	"leave_pay": ("My leave, pay and attendance", "Your leave, your details and your check-in days", (STAFF,)),
 	"teaching": ("Teaching and examinations", "Assessment plans, marks, invigilation and curriculum", (STAFF,)),
 	"studies": ("My studies", "Registration, enquiries, changes to studies, transcripts and fees", (STUDENT,)),
@@ -225,18 +225,27 @@ def email(user: str, subject: str, paragraphs: list[str], page: str, record, sig
 # --- the inbox --------------------------------------------------------------------------------------------
 
 
-def inbox(user: str | None = None, limit: int = 30) -> dict:
+#: the inbox's views: everything, what is not yet read, what waits on the person
+INBOX_VIEWS = {"all": {}, "unread": {"read": 0}, "waiting": {"kind": "Waiting"}}
+
+
+def inbox(user: str | None = None, limit: int = 30, start: int = 0, view: str = "all") -> dict:
+	"""The newest notices first, a page at a time (the bell shows the first page; the Notifications page the rest)"""
 	user = user or frappe.session.user
+	if view not in INBOX_VIEWS:
+		frappe.throw(_("Unknown view {0}").format(view))
 	rows = frappe.get_all(
 		DOCTYPE,
-		filters={"user": user},
+		filters={"user": user, **INBOX_VIEWS[view]},
 		fields=["name", "subject", "message", "link", "read", "creation", "kind"],
 		order_by="creation desc",
+		limit_start=start,
 		limit=limit,
 	)
 	return {
 		"rows": [{**r, "creation": str(r.creation), "read": bool(r.read)} for r in rows],
 		"unread": frappe.db.count(DOCTYPE, {"user": user, "read": 0}),
+		"waiting": frappe.db.count(DOCTYPE, {"user": user, "read": 0, "kind": "Waiting"}),
 	}
 
 

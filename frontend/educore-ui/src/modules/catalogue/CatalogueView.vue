@@ -200,7 +200,7 @@ async function keepCampus() {
       <EcTabs v-model="tab" :tabs="tabs" label="Catalogue" />
 
       <EcPanel v-if="tab === 'proposals'" title="New courses and programmes" note="Proposed by the faculty, approved by the Dean. A new programme's courses come through a curriculum version." flush>
-        <p v-if="!data.proposals.length" class="empty ec-muted">Nothing proposed yet.</p>
+        <p v-if="!data.proposals.length" class="empty ec-muted">No proposals yet.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Proposal</th><th>Unit</th><th>Proposed</th><th>Status</th><th></th></tr>

@@ -37,7 +37,7 @@ import {
 
 /**
  * Fee corrections (educore.finance.corrections): the fees office asks for a payment to be reversed, a credit or a
- * charge on a student's fees, or a payment arrangement; the holder of the "Fee corrections" approval decides, never
+ * charge on a student's fees, or a payment arrangement; the holder of the "Fee adjustments" approval decides, never
  * on what they asked for themselves.
  */
 type Tab = "decide" | "reversals" | "adjustments" | "arrangements";
@@ -214,7 +214,7 @@ async function ask() {
 
 <template>
   <section class="page">
-    <PageHeader title="Fee corrections" subtitle="Payment reversals, credits and charges, and payment arrangements, approved by Finance">
+    <PageHeader title="Fee adjustments" subtitle="Payment reversals, credits and charges, and payment arrangements, approved by Finance">
       <template v-if="data?.can_request" #actions>
         <EcButton label="Ask for a correction" size="sm" @click="startAsk" />
       </template>
@@ -223,9 +223,9 @@ async function ask() {
     <EcSkeleton v-if="!data && !error" shape="list" :rows="4" />
 
     <template v-else-if="data">
-      <EcTabs v-model="tab" :tabs="tabs" label="Fee corrections" />
+      <EcTabs v-model="tab" :tabs="tabs" label="Fee adjustments" />
       <EcPanel :title="tabs.find((t) => t.value === tab)?.label ?? ''" flush>
-        <p v-if="!rows.length" class="empty">{{ tab === "decide" ? "Nothing is waiting for your approval." : "None yet." }}</p>
+        <p v-if="!rows.length" class="empty">{{ tab === "decide" ? "No pending approvals." : "No records yet." }}</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Student</th><th>Correction</th><th>Asked</th><th>Status</th><th></th></tr>

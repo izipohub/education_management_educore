@@ -5,8 +5,8 @@
   semester (educore.academics.workload): the hours a week its lecturers teach above the university's most, and the
   hours a week of its classes that have no lecturer yet. Where the university requires it (Institution Settings),
   a post is requested only when that shortfall is above nothing.
-- The holder of the "Post requests (Dean)" approval for the faculty supports or declines it; then, where the
-  university requires it, the holder of "Post requests (HR)" approves or declines it. Nobody decides a request they
+- The holder of the "Position requests (Dean)" approval for the faculty supports or declines it; then, where the
+  university requires it, the holder of "Position requests (HR)" approves or declines it. Nobody decides a request they
   made, and HR does not approve one they supported as Dean.
 - An approved request opens a vacancy (an HRMS Job Opening, unpublished) for HR to publish, where the university
   wants that; else HR links the vacancy it opened itself. HR shortlists applicants on the Desk as usual.

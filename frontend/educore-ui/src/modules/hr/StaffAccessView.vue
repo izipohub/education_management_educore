@@ -123,7 +123,7 @@ const withdraw = (r: AccessRequest) => run(() => withdrawAccess(r.name), "Reques
     <template v-else>
       <EcTabs v-model="tab" :tabs="tabs" label="Requests" />
       <EcPanel :title="tab === 'waiting' ? 'Waiting for confirmation' : 'Decided'" note="A leaver's login closes on their relieving date, with every position removed." flush>
-        <p v-if="!rows.length" class="empty ec-muted">{{ tab === "waiting" ? "Nothing is waiting." : "Nothing decided yet." }}</p>
+        <p v-if="!rows.length" class="empty ec-muted">{{ tab === "waiting" ? "No pending items." : "No decisions yet." }}</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Member of staff</th><th>Position</th><th>Asked by</th><th>Status</th><th></th></tr>

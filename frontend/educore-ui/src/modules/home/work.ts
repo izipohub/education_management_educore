@@ -1,7 +1,7 @@
 import type { WorkItem } from "./api";
 
 /**
- * The home's "Needs you" list, grouped by the part of the job each queue belongs to, so a person who holds several
+ * The home's "Action required" list, grouped by the part of the job each queue belongs to, so a person who holds several
  * positions (a Head of Department who also teaches, a Registrar who also decides appeals) sees one block per hat.
  * The group comes from where the item leads: the same screen is always the same part of the job, whatever the
  * position that sees it, and no server change is needed when a queue is added to a screen that has a group.
@@ -60,10 +60,10 @@ export function groupWork(items: WorkItem[]): WorkGroup[] {
   return [...list.filter((g) => g.urgent), ...list.filter((g) => !g.urgent)];
 }
 
-/** "3 things, 1 late" for a group's heading */
+/** "3 items, 1 overdue" for a group's heading */
 export function groupNote(g: WorkGroup): string {
   const late = g.items.filter((i) => i.urgent).reduce((n, i) => n + i.count, 0);
-  return `${g.total} ${g.total === 1 ? "thing" : "things"}${late ? `, ${late} late` : ""}`;
+  return `${g.total} ${g.total === 1 ? "item" : "items"}${late ? `, ${late} overdue` : ""}`;
 }
 
 /** the calendar's next dates within this many days of today show as deadlines beside the work */
@@ -88,12 +88,12 @@ export function whenLabel(date: string, today: string): string {
 export function waitLabel(item: WorkItem, today: string): string | null {
   if (item.due) {
     const n = daysUntil(item.due, today);
-    return n < 0 ? `Was due ${whenLabel(item.due, today)}` : `Due ${whenLabel(item.due, today).replace(/^In /, "in ").replace(/^(Today|Tomorrow)$/, (d) => d.toLowerCase())}`;
+    return n < 0 ? `Overdue since ${whenLabel(item.due, today)}` : `Due ${whenLabel(item.due, today).replace(/^In /, "in ").replace(/^(Today|Tomorrow)$/, (d) => d.toLowerCase())}`;
   }
   if (item.since) {
     const n = -daysUntil(item.since, today);
-    if (n <= 0) return "Oldest from today";
-    return `Oldest waiting ${n} ${n === 1 ? "day" : "days"}`;
+    if (n <= 0) return "Received today";
+    return `Oldest item: ${n} ${n === 1 ? "day" : "days"}`;
   }
   return null;
 }
