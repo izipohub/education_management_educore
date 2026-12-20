@@ -2,10 +2,11 @@
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, get_datetime, getdate, nowdate
 
 from educore.api.v1 import registration
 from educore.api.v1 import studies_requests as api
+from educore.finance import refunds
 from educore.registration import rules
 
 NDAPEWA = "student1.whk@educore.localhost"  # Windhoek, registered for 2026, free to register for 2027
@@ -124,3 +125,89 @@ class TestStudiesRequests(IntegrationTestCase):
 		self.assertEqual(events[0]["event"], f"Moved to {to['campus']}")
 		self.assertTrue(any(e["event"].startswith("Registered for 2026") for e in events))
 		self.assertTrue(any(e["event"] == "Admitted" for e in events))
+
+
+class TestLastDayAttending(IntegrationTestCase):
+	"""The last day attending is checked, and the refund counts from the day the university chooses"""
+
+	def setUp(self):
+		self.student = frappe.db.get_value("Student", {"user": NDAPEWA}, "name")
+		if not self.student or not frappe.db.exists("User", REGISTRY_WHK):
+			self.skipTest("run the demo setup first")
+		frappe.db.savepoint("last_day_test")
+		self.registration = frappe.db.get_value("Program Enrollment", {"student": self.student, "academic_year": "2026", "docstatus": 1})
+		frappe.db.set_value("Program Enrollment", self.registration, "enrollment_date", add_days(nowdate(), -60))
+		self._settings(refunds.LATER, 14)
+		frappe.set_user(NDAPEWA)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="last_day_test")
+		frappe.clear_document_cache("Registration Settings", "Registration Settings")
+
+	def _settings(self, basis, days):
+		frappe.db.set_single_value("Registration Settings", {"refund_date_basis": basis, "last_day_check_days": days})
+		frappe.clear_document_cache("Registration Settings", "Registration Settings")
+
+	def _row(self):
+		frappe.set_user(REGISTRY_WHK)
+		return api.queue()["rows"][0]
+
+	def test_the_refund_counts_from_the_day_the_university_chooses(self):
+		request = frappe._dict(last_day=getdate("2026-03-01"), submitted_on=get_datetime("2026-04-10 09:00"))
+		frappe.set_user("Administrator")
+		self.assertEqual(refunds.refund_day(request), getdate("2026-04-10"))  # the later, by default
+		self._settings(refunds.LAST_DAY, 14)
+		self.assertEqual(refunds.refund_day(request), getdate("2026-03-01"))
+		self._settings(refunds.REQUEST_DATE, 14)
+		self.assertEqual(refunds.refund_day(request), getdate("2026-04-10"))
+		self._settings(refunds.LATER, 14)
+		self.assertEqual(refunds.refund_day(frappe._dict(last_day=getdate("2026-04-12"), submitted_on=get_datetime("2026-04-10 09:00"))), getdate("2026-04-12"))
+
+	def test_a_last_day_before_registering_is_refused(self):
+		self.assertRaises(frappe.ValidationError, api.request, "Cancellation", add_days(nowdate(), -61), "Moving")
+		self.assertEqual(api.mine()["registered_on"], str(add_days(nowdate(), -60)))
+
+	def test_a_last_day_long_before_the_request_needs_the_registrys_note(self):
+		api.request("Cancellation", add_days(nowdate(), -20), "Left in the first term")
+		row = self._row()
+		self.assertTrue(any("20 days before the request" in f for f in row["flags"]))
+		self.assertRaises(frappe.ValidationError, api.approve, row["name"])
+		api.approve(row["name"], "Confirmed with the lecturers: she stopped coming then")
+		doc = frappe.get_doc("Studies Request", row["name"])
+		self.assertEqual(doc.status, api.APPROVED)
+		self.assertEqual(doc.review_note, "Confirmed with the lecturers: she stopped coming then")
+		self.assertTrue(doc.courses_withdrawn)  # which modules she came off stays on record
+
+	def test_a_recent_last_day_needs_no_note_and_the_age_check_can_be_off(self):
+		api.request("Interruption", add_days(nowdate(), -3), "Medical", "2027")
+		self.assertEqual(self._row()["flags"], [])
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="last_day_test")
+		frappe.db.savepoint("last_day_test")
+		frappe.db.set_value("Program Enrollment", self.registration, "enrollment_date", add_days(nowdate(), -60))
+		self._settings(refunds.LATER, 0)
+		frappe.set_user(NDAPEWA)
+		api.request("Interruption", add_days(nowdate(), -40), "Medical", "2027")
+		row = self._row()
+		self.assertFalse(any("before the request" in f for f in row["flags"]))
+
+	def test_the_registry_corrects_the_last_day_with_a_note(self):
+		api.request("Cancellation", add_days(nowdate(), -20), "Moving")
+		row = self._row()
+		self.assertRaises(frappe.ValidationError, api.approve, row["name"], None, add_days(nowdate(), -5))
+		self.assertRaises(frappe.ValidationError, api.approve, row["name"], "Typo", add_days(nowdate(), -61))
+		api.approve(row["name"], "The student gave the wrong month", add_days(nowdate(), -5))
+		doc = frappe.get_doc("Studies Request", row["name"])
+		self.assertEqual(doc.last_day, getdate(add_days(nowdate(), -5)))
+		self.assertIn("Last day attending changed from", doc.review_note)
+
+	def test_attendance_after_the_last_day_is_flagged(self):
+		present = frappe.get_all(
+			"Student Attendance", filters={"student": self.student, "status": "Present", "docstatus": 1}, pluck="date", order_by="date desc", limit=1
+		)
+		if not present or getdate(present[0]) <= getdate(add_days(nowdate(), -59)):
+			self.skipTest("no attendance recorded for the student in the last two months")
+		frappe.set_user(NDAPEWA)
+		api.request("Cancellation", add_days(getdate(present[0]), -1), "Moving")
+		self.assertTrue(any("recorded present" in f for f in self._row()["flags"]))

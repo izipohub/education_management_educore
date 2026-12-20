@@ -39,7 +39,13 @@
   "eft_account_name",
   "eft_account_number",
   "eft_branch_code",
-  "card_payments_enabled"
+  "card_payments_enabled",
+  "application_form_section",
+  "school_levels",
+  "results_statement",
+  "application_form_column",
+  "regions",
+  "equity_groups"
  ],
  "fields": [
   {
@@ -276,11 +282,48 @@
    "read_only": 1,
    "hidden": 1,
    "description": "No longer used: paying online is set on Integrations (Online Payment Settings)."
+  },
+  {
+   "fieldname": "application_form_section",
+   "fieldtype": "Section Break",
+   "label": "Application form"
+  },
+  {
+   "fieldname": "school_levels",
+   "fieldtype": "Small Text",
+   "label": "School-leaving levels, lowest first",
+   "default": "NSSCO\nNSSCAS\nNSSCH",
+   "description": "One a line, as applicants report their results (NSSCO, KCSE, WAEC, A-level). The points scale gives each level's grades."
+  },
+  {
+   "fieldname": "results_statement",
+   "fieldtype": "Data",
+   "label": "The school-leaving results statement",
+   "default": "NSSC statement of results",
+   "description": "As applicants know it, for the form's help text."
+  },
+  {
+   "fieldname": "application_form_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "regions",
+   "fieldtype": "Small Text",
+   "label": "Regions or provinces of origin",
+   "default": "Erongo\nHardap\nKaras\nKavango East\nKavango West\nKhomas\nKunene\nOhangwena\nOmaheke\nOmusati\nOshana\nOshikoto\nOtjozondjupa\nZambezi",
+   "description": "One a line. Empty: the form does not ask."
+  },
+  {
+   "fieldname": "equity_groups",
+   "fieldtype": "Small Text",
+   "label": "Equity groups",
+   "default": "San\nOvahimba\nOvazemba\nOvatue\nOvatjimba",
+   "description": "Groups the university reports or admits under equity rules, one a line. Empty: the form does not ask."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admissions",
  "name": "Admission Settings",

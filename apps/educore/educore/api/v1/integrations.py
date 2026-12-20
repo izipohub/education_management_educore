@@ -8,7 +8,7 @@ from educore.learning import moodle, moodle_sso
 
 ICT_ROLES = ("System Manager",)
 SSO = "Single sign-on"
-FIELDS = ("moodle_enabled", "moodle_url", "sign_in", "campus_categories", "student_role_id", "teacher_role_id")
+FIELDS = ("moodle_enabled", "moodle_url", "sign_in", "campus_categories", "student_role_id", "teacher_role_id", "suspend_leavers")
 
 
 def _require():
@@ -27,7 +27,9 @@ def settings() -> dict:
 	)
 	return {
 		"moodle": {
-			**{f: s.get(f) for f in FIELDS},
+			**{f: s.get(f) for f in FIELDS if f != "suspend_leavers"},
+			# leavers' Moodle accounts suspended once a day (educore.learning.moodle.suspend_leavers)
+			"suspend_leavers": 0 if s.get("keep_leavers_active") else 1,
 			"has_token": bool(s.get_password("moodle_token", raise_exception=False)),
 			"last_sync_on": str(s.last_sync_on) if s.last_sync_on else None,
 			"last_sync_result": s.last_sync_result,
@@ -48,8 +50,12 @@ def save(data: dict | str) -> dict:
 	_require()
 	data = frappe.parse_json(data)
 	s = moodle.settings()
+	before = (s.moodle_url or "").strip().rstrip("/")
 	for field in FIELDS:
-		if field in data:
+		if field == "suspend_leavers":
+			if field in data:
+				s.keep_leavers_active = 0 if data[field] in (1, "1", True, "true") else 1
+		elif field in data:
 			s.set(field, data[field])
 	if data.get("moodle_token"):
 		s.moodle_token = data["moodle_token"].strip()
@@ -60,6 +66,8 @@ def save(data: dict | str) -> dict:
 	if s.moodle_enabled and not (s.moodle_url and (data.get("moodle_token") or s.get_password("moodle_token", raise_exception=False))):
 		frappe.throw(_("Give the Moodle address and web service token before connecting"))
 	s.save(ignore_permissions=True)
+	if before and before != (s.moodle_url or ""):
+		moodle.forget_user_ids()  # another Moodle site: its users have other ids
 	# single sign-on: Moodle a trusted client of EduCore's sign-in, sending people back to its address
 	if s.sign_in == SSO and s.moodle_url:
 		moodle_sso.ensure_client(s.moodle_url)
@@ -84,7 +92,7 @@ def sync_now() -> dict:
 	_require()
 	if not moodle.settings().moodle_enabled:
 		frappe.throw(_("Connect Moodle first"))
-	frappe.enqueue("educore.learning.moodle.sync_all", queue="long", job_id="educore-moodle-sync", deduplicate=True)
+	frappe.enqueue("educore.learning.moodle.sync_all", queue="long", job_id="educore-moodle-sync", deduplicate=True, force=True)
 	return {"queued": True}
 
 

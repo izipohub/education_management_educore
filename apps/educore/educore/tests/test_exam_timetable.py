@@ -108,3 +108,44 @@ class TestExamTimetable(IntegrationTestCase):
 		a, _b, _student = self.shared
 		frappe.set_user("lecturer.comp.whk@educore.localhost")
 		self.assertRaises(frappe.PermissionError, api.save_paper, {"session": SESSION, "student_group": a})
+
+
+class TestSittingClearance(IntegrationTestCase):
+	"""Fee clearance to sit, and one-off exceptions (educore.academics.exam_permits)"""
+
+	setUp = TestExamTimetable.setUp
+	tearDown = TestExamTimetable.tearDown
+	_paper = TestExamTimetable._paper
+
+	def test_a_student_not_cleared_is_shown_then_barred_unless_excepted(self):
+		from educore.academics import exam_permits
+		from educore.finance import clearance
+
+		group, _other, student = self.shared
+		paper = self._paper(group).insert(ignore_permissions=True).name
+		clearance.place(student, "Test: a returned payment", clearance.FINANCE)
+		self.assertEqual(exam_permits.rule(), exam_permits.SHOWN)
+		self.assertTrue(exam_permits.reasons(student))
+		self.assertFalse(exam_permits.barred(student, paper))  # shown, nobody barred
+		self.assertIn(student, [r["student"] for r in exam_permits.not_cleared(paper)])
+
+		frappe.db.set_single_value("Examination Settings", "sitting_clearance", exam_permits.REQUIRED)
+		self.assertTrue(exam_permits.barred(student, paper))
+		state = exam_permits.of_student(student, [{"name": paper, "session": SESSION}])
+		self.assertTrue(state["papers"][0]["barred"])
+		self.assertFalse(state["cleared"])
+
+		self.assertRaises(frappe.ValidationError, exam_permits.grant, student, paper, " ")
+		exam_permits.grant(student, paper, "Payment clearing at the bank")
+		self.assertFalse(exam_permits.barred(student, paper))
+		self.assertTrue(exam_permits.of_student(student, [{"name": paper, "session": SESSION}])["papers"][0]["excepted"])
+
+		frappe.db.set_single_value("Examination Settings", "sitting_clearance", exam_permits.NOT_CHECKED)
+		self.assertEqual(exam_permits.reasons(student), [])
+
+	def test_no_permit_where_the_university_does_not_use_them(self):
+		from educore.academics import exam_permits
+
+		frappe.db.set_single_value("Examination Settings", "exam_permits", 0)
+		self.assertRaises(frappe.ValidationError, exam_permits.permit_papers, self.shared[2], SESSION)
+		self.assertEqual(exam_permits.of_student(self.shared[2], [])["permits"], [])
