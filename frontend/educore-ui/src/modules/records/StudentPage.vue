@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { CURRICULUM_ROLES, type StudentVersion, getStudentVersion, moveStudent, semesterLabel } from "@/modules/curriculum/api";
-import { FileText, IdCard } from "@lucide/vue";
+import { ChevronDown, FileText, IdCard } from "@lucide/vue";
+import Menu from "primevue/menu";
+import type { MenuItem } from "primevue/menuitem";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, ref, watch } from "vue";
@@ -25,6 +27,7 @@ import { type RecordHold, type RecordPart, type StudentRecord, correctionDocumen
 import Checkbox from "primevue/checkbox";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import StatTile from "@/core/ui/StatTile.vue";
+import LifecyclePanel from "./LifecyclePanel.vue";
 
 const session = useSession();
 
@@ -319,6 +322,45 @@ async function uploadPhoto(event: Event) {
 }
 
 const identity = computed(() => p.value.educore_national_id || p.value.educore_passport_number);
+
+// every document and action this person may take on the record, in two menus at the top (the panels keep their own)
+const docsMenu = ref<InstanceType<typeof Menu> | null>(null);
+const actionsMenu = ref<InstanceType<typeof Menu> | null>(null);
+const open = (url: string) => () => void window.open(url, "_blank", "noopener");
+const documents = computed<MenuItem[]>(() => {
+  const r = record.value;
+  if (!r) return [];
+  return [
+    ...(sees("results") ? [{ label: "Academic record", command: open(academicRecordUrl(r.name)) }] : []),
+    ...(registered.value ? [{ label: `Proof of registration ${registered.value.academic_year}`, command: open(proofOfRegistrationUrl(registered.value.name)) }] : []),
+    ...(sees("fees") ? [{ label: "Fee statement", command: open(feeStatementUrl(r.name)) }] : []),
+    ...(r.completion && session.hasRole(...CERTIFICATE_ROLES) ? [{ label: "Award certificate", command: open(awardCertificateUrl(r.name)) }] : []),
+  ];
+});
+const actions = computed<MenuItem[]>(() => {
+  const r = record.value;
+  if (!r) return [];
+  const status: MenuItem[] = [
+    ...(r.hold_office ? [{ label: "Place a hold", command: () => ((holdReason.value = ""), (placing.value = true)) }] : []),
+    ...(r.studies.interrupted_until && session.holds("studies_request") ? [{ label: "Early return", command: () => void resume() }] : []),
+    ...(version.value?.newer.length ? [{ label: "Change curriculum version", command: startMove }] : []),
+    ...(r.corrections?.can_correct ? [{ label: "Correct particulars", command: () => (correcting.value = true) }] : []),
+  ];
+  const card: MenuItem[] = [
+    ...(r.may_set_photo ? [{ label: r.photo ? "Retake photograph" : "Take photograph", command: () => (camera.value = true) }] : []),
+    ...(r.cards && r.photo && r.enabled && registered.value ? [{ label: printedBefore.value ? "Print card again" : "Issue and print card", command: startPrint }] : []),
+    ...(r.cards && activeCard.value ? [{ label: "Replace card", command: () => ((replaceReason.value = ""), (replaceLost.value = true), (replacing.value = true)) }] : []),
+  ];
+  const support: MenuItem[] = [
+    ...(r.may_set_accommodations ? [{ label: "Approved accommodations", command: editAccommodations }] : []),
+    { label: "Report misconduct", command: () => (reporting.value = true) },
+  ];
+  return [
+    ...(status.length ? [{ label: "Status", items: status }] : []),
+    ...(card.length ? [{ label: "Student card", items: card }] : []),
+    { label: "Support and conduct", items: support },
+  ];
+});
 </script>
 
 <template>
@@ -332,24 +374,22 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
     </template>
 
     <template v-if="record" #actions>
-      <a v-if="sees('results')" class="pdf" :href="academicRecordUrl(record.name)" target="_blank" rel="noopener">
-        <FileText :size="16" aria-hidden="true" /> Academic record
-      </a>
-      <a v-if="record.completion && session.hasRole(...CERTIFICATE_ROLES)" class="pdf" :href="awardCertificateUrl(record.name)" target="_blank" rel="noopener">
-        <FileText :size="16" aria-hidden="true" /> Award certificate
-      </a>
-      <a v-if="registered" class="pdf" :href="proofOfRegistrationUrl(registered.name)" target="_blank" rel="noopener">
-        <FileText :size="16" aria-hidden="true" /> Proof of registration {{ registered.academic_year }}
-      </a>
-      <a v-if="sees('fees')" class="pdf" :href="feeStatementUrl(record.name)" target="_blank" rel="noopener">
-        <FileText :size="16" aria-hidden="true" /> Statement
-      </a>
-      <EcButton label="Report misconduct" variant="ghost" size="sm" @click="reporting = true" />
+      <template v-if="documents.length">
+        <EcButton :icon="FileText" aria-haspopup="true" aria-controls="student-documents" @click="docsMenu?.toggle($event)">
+          Documents <ChevronDown :size="15" aria-hidden="true" />
+        </EcButton>
+        <Menu id="student-documents" ref="docsMenu" :model="documents" popup />
+      </template>
+      <EcButton variant="primary" aria-haspopup="true" aria-controls="student-actions" @click="actionsMenu?.toggle($event)">
+        Actions <ChevronDown :size="15" aria-hidden="true" />
+      </EcButton>
+      <Menu id="student-actions" ref="actionsMenu" :model="actions" popup />
     </template>
 
     <template v-if="record">
-      <div v-if="record.alerts.length" class="alerts" role="status">
-        <strong>Requires attention</strong>
+      <LifecyclePanel v-if="record.lifecycle" :lifecycle="record.lifecycle" :alerts="record.alerts" />
+      <div v-else-if="record.alerts.length" class="alerts" role="status">
+        <strong>Action required</strong>
         <ul>
           <li v-for="a in record.alerts" :key="a">{{ a }}</li>
         </ul>
@@ -378,7 +418,7 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
             </tbody>
           </table>
         </EcPanel>
-        <EcPanel title="Record history" :flush="record.history.length > 0">
+        <EcPanel title="Status changes" :flush="record.history.length > 0">
           <ol v-if="record.history.length" class="history">
             <li v-for="(h, n) in record.history" :key="n" :class="`h-${h.kind}`">
               <span class="when ec-nowrap">{{ formatDate(h.date) }}</span>
@@ -901,24 +941,6 @@ const identity = computed(() => p.value.educore_national_id || p.value.educore_p
   font-size: 0.8125rem;
 }
 
-.pdf {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  height: 2.375rem;
-  padding: 0 0.95rem;
-  border: 1px solid var(--ec-border);
-  border-radius: var(--ec-radius-sm);
-  background: var(--ec-surface);
-  color: var(--ec-ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.pdf:hover {
-  border-color: color-mix(in srgb, var(--ec-accent) 40%, var(--ec-border));
-}
 
 .link {
   color: var(--ec-accent);

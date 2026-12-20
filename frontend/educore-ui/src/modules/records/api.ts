@@ -78,6 +78,8 @@ export interface StudentRecord {
   snapshot: Snapshot;
   /** what to know first, in plain words */
   alerts: string[];
+  /** where they stand from application to completion, and the one next step (educore.academics.lifecycle) */
+  lifecycle: Lifecycle;
   results: CourseResult[] | null;
   attendance: { group: string; course: string; code: string | null; academic_year: string; present: number; absent: number; excused: number; rate: number | null; below: boolean }[] | null;
   requests: { kind: string; name: string; what: string | null; status: string; on: string; route: string | null }[] | null;
@@ -165,6 +167,24 @@ export const setAccommodations = (student: string, accommodations: string) =>
 export const liftRecordHold = (hold: string, note: string) => post<StudentRecord>(`${API}.lift_hold`, { hold, note });
 
 export type RecordPart = "results" | "attendance" | "fees" | "requests" | "discipline" | "particulars" | "documents" | "support";
+
+export type LifecycleState = "done" | "current" | "upcoming" | "blocked" | "paused" | "ended";
+export interface LifecycleStage {
+  key: string;
+  label: string;
+  state: LifecycleState;
+  date: string | null;
+  detail: string | null;
+}
+export interface Lifecycle {
+  /** one word: Registered, On hold, Interrupted, Suspended, Completed, Withdrawn… */
+  status: string;
+  stages: LifecycleStage[];
+  /** block: nothing moves until it is cleared; action: someone has a step to take; info: nothing is due */
+  next_step: { title: string; tone: "block" | "action" | "info"; office: string | null; detail: string | null };
+  /** every reason registration for the coming year is stopped (registration's own check) */
+  blockers: string[];
+}
 
 export interface Snapshot {
   year_of_study: number | null;
