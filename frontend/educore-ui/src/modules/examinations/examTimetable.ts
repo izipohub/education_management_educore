@@ -31,6 +31,17 @@ export interface Paper {
   sitting: number;
   /** on the student's and invigilator's lists: the day has passed */
   written?: boolean;
+  /** on the student's list: may not sit it (fee clearance required, educore.academics.exam_permits) */
+  barred?: boolean;
+  /** not cleared, but the Examinations Office let them sit this paper */
+  excepted?: boolean;
+}
+
+export interface Sitting {
+  rule: "Shown" | "Required" | "Not checked";
+  cleared: boolean;
+  reasons: string[];
+  permits: { session: string; opens_on: string; available: boolean; papers: number }[];
 }
 
 export interface ExamTimetablePage {
@@ -78,4 +89,4 @@ export const saveSession = (session: SessionInput) => post<ExamTimetablePage>(`$
 export const savePaper = (paper: PaperInput) => post<ExamTimetablePage>(`${API}.save_paper`, { paper });
 export const deletePaper = (name: string) => post<ExamTimetablePage>(`${API}.delete_paper`, { name });
 export const publishSession = (session: string, campus?: string | null) => post<ExamTimetablePage>(`${API}.publish`, { session, campus });
-export const getMyExams = () => get<{ papers: Paper[]; duties: Paper[] }>(`${API}.mine`);
+export const getMyExams = () => get<{ papers: Paper[]; duties: Paper[]; sitting: Sitting | null }>(`${API}.mine`);

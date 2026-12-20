@@ -17,7 +17,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, getdate, nowdate, validate_email_address
 
 from educore.admissions import application as rules
-from educore.admissions import fees, notify, offers, pathways
+from educore.admissions import fees, form_settings, notify, offers, pathways
 
 ALLOWED_FILE_TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
@@ -165,6 +165,8 @@ def options() -> dict:
 		"max_file_size_mb": settings.max_file_size_mb,
 		"max_choices": rules.max_choices(),
 		"home_country": settings.home_country or "Namibia",
+		# the university's own levels, results statement, regions and equity groups (educore.admissions.form_settings)
+		**form_settings.form(),
 		"countries": frappe.get_all("Country", pluck="name", order_by="name asc"),
 		"dial_codes": _dial_codes(),
 		"pathways": pathways.active(),

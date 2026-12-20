@@ -10,4 +10,5 @@ educore.patches.v1_1.approved_assessment_plans
 educore.patches.v1_2.hold_offices
 educore.patches.v1_2.year_of_study
 educore.patches.v1_3.second_sittings
+educore.patches.v1_3.refund_date_settings
 educore.patches.v1_4.card_enquiries_to_registry
