@@ -19,12 +19,14 @@ SECTIONS = {
 	"portals_section": ("Bursar", "Financial Aid Officer"),
 	"bursaries_section": ("Financial Aid Officer",),
 	"claims_section": ("HR Manager", "Bursar"),
+	"payroll_section": ("HR Manager", "Bursar"),
 	"residences_section": ("Accommodation Officer",),
 	"fees_office_section": ("Bursar", "Finance Officer"),
 	"academic_integrity_section": ("Examinations Officer",),
 	"recruitment_section": ("HR Manager",),
 	"library_section": ("Librarian",),
 	"announcements_section": ("Student Affairs Officer",),
+	"positions_section": ("System Manager",),
 }
 KEEPERS = ("Registrar",)
 
@@ -53,6 +55,20 @@ def number(field: str) -> float:
 def text(field: str) -> str:
 	saved = _saved(field)
 	return (_default(field) if saved is None else saved) or ""
+
+
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def weekend() -> set[int]:
+	"""The weekend's days as Python weekdays (Monday 0): the university's own, else Saturday and Sunday"""
+	out = set()
+	for part in text("weekend_days").replace(";", ",").split(","):
+		part = part.strip().lower()
+		for i, day in enumerate(DAYS):
+			if part and day.lower().startswith(part[:3]):
+				out.add(i)
+	return out if out and len(out) < 7 else {5, 6}
 
 
 def _value(df):
@@ -124,6 +140,10 @@ def save(values: dict) -> dict:
 			frappe.throw(_("{0} must be one of the choices").format(df.label))
 		frappe.db.set_single_value(DOCTYPE, field, value)
 		changed.append(field)
+	if "weekend_days" in changed:
+		from educore.staff import leave
+
+		leave.sync_holidays()  # the staff holiday list holds the weekend
 	if changed:
 		frappe.get_doc(
 			{

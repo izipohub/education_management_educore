@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import DatePicker from "primevue/datepicker";
 import InputText from "primevue/inputtext";
 import Select from "primevue/select";
@@ -24,9 +25,15 @@ const fromYear = ref<string | null>(null);
 const reason = ref("");
 const busy = ref(false);
 
-onMounted(async () => {
-  state.value = await myStudiesRequests().catch(() => null);
-});
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  state.value = await myStudiesRequests().catch(() => {
+    failed.value = true;
+    return null;
+  });
+}
+onMounted(load);
 
 const types = computed(() => [
   { value: "Interruption" as RequestType, label: "Interrupt studies" },
@@ -75,6 +82,7 @@ const describe = describeRequest;
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your studies requests" @retry="load" />
   <section v-if="state && (state.requests.length || state.can_request)" class="block studies">
     <div class="head">
       <h2>Status changes</h2>

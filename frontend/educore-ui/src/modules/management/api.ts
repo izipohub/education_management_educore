@@ -41,6 +41,8 @@ export interface Dashboard {
   section: Section;
   year: string | number;
   years: (string | number)[];
+  /** how each year is written, where a financial year runs across two calendar years ("2026-2027") */
+  year_labels?: Record<string, string>;
   campuses: string[];
   as_of: string | null;
   last_as_of: string | null;

@@ -77,6 +77,8 @@ export interface Purchasing {
 }
 export interface Budget {
   year: number;
+  /** how the financial year is written: "2026", or "2026-2027" when it runs across two calendar years */
+  label?: string;
   set: boolean;
   amount: number;
   committed: number;

@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 15:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-19 16:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -88,6 +88,17 @@
    "fieldtype": "Datetime",
    "label": "Confirmed On",
    "read_only": 1
+  },
+  {
+   "fieldname": "tables_valid_from",
+   "fieldtype": "Date",
+   "label": "These tables apply from",
+   "description": "The tax year they are for: a payroll outside these dates cannot go for approval."
+  },
+  {
+   "fieldname": "tables_valid_to",
+   "fieldtype": "Date",
+   "label": "These tables apply to"
   }
  ],
  "permissions": [

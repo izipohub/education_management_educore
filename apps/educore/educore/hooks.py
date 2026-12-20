@@ -70,8 +70,8 @@ scheduler_events = {
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)
 		"*/10 * * * *": ["educore.finance.online_payments.check_open"],
-		# working mornings: what waits for each member of staff (educore.notifications)
-		"30 6 * * 1-5": ["educore.notifications.morning_summary"],
+		# each morning, on the university's working days: what waits for each member of staff (educore.notifications)
+		"30 6 * * *": ["educore.notifications.morning_summary"],
 	},
 }
 
@@ -147,6 +147,13 @@ doc_events = {
 	"Asset": {"validate": "educore.procurement.assets.validate_asset"},
 	"Asset Movement": {"validate": "educore.procurement.assets.movement_validate", "on_submit": "educore.procurement.assets.movement_submitted"},
 	"Sales Invoice": {"before_submit": "educore.procurement.assets.check_sale", "on_submit": "educore.procurement.assets.sale_submitted"},
+	# unpaid leave decided or taken back after its month was paid is corrected in the next payroll (educore.staff.payroll)
+	"Leave Application": {
+		"before_submit": "educore.staff.payroll.check_leave",
+		"before_cancel": "educore.staff.payroll.check_leave",
+		"on_submit": "educore.staff.payroll.leave_changed",
+		"on_cancel": "educore.staff.payroll.leave_changed",
+	},
 }
 
 # writing off or donating an asset only once its disposal is approved

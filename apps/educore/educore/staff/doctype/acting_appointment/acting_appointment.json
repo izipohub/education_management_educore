@@ -1,0 +1,102 @@
+{
+ "creation": "2026-12-19 16:30:00.000000",
+ "modified": "2026-12-19 16:30:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Acting Appointment",
+ "autoname": "ACT-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "acting_name",
+ "description": "Someone acts for an approver who is away: they decide what waits on that approver (educore.staff.acting)",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "field_order": [
+  "acting",
+  "acting_name",
+  "acts_for",
+  "acts_for_name",
+  "from_date",
+  "to_date",
+  "reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "acting",
+   "fieldtype": "Link",
+   "label": "Acting",
+   "options": "User",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "acting_name",
+   "fieldtype": "Data",
+   "label": "Acting name",
+   "fetch_from": "acting.full_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "acts_for",
+   "fieldtype": "Link",
+   "label": "Acts for",
+   "options": "User",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "acts_for_name",
+   "fieldtype": "Data",
+   "label": "Acts for name",
+   "fetch_from": "acts_for.full_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Why"
+  }
+ ]
+}

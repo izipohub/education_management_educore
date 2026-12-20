@@ -17,7 +17,8 @@ import frappe
 
 CLIENT = "Moodle"
 #: what Moodle asks for when signing someone in; the client allows these
-SCOPES = "openid profile email all"
+#: what Moodle's sign-in needs, nothing more: "all" would let whoever runs Moodle act as each person in EduCore's API
+SCOPES = "openid profile email"
 AUTHORIZE = "/api/method/frappe.integrations.oauth2.authorize"
 TOKEN = "/api/method/frappe.integrations.oauth2.get_token"
 USERINFO = "/api/method/frappe.integrations.oauth2.openid_profile"
@@ -56,6 +57,17 @@ def ensure_client(moodle_url: str) -> str:
 	doc.flags.ignore_permissions = True
 	doc.save() if name else doc.insert()
 	return doc.name
+
+
+def narrow_scopes():
+	"""From every migrate: a client registered with wider scopes gets Moodle's, and tokens given with them are revoked"""
+	name = client_name()
+	if not name or frappe.db.get_value("OAuth Client", name, "scopes") == SCOPES:
+		return
+	frappe.db.set_value("OAuth Client", name, "scopes", SCOPES)
+	for token in frappe.get_all("OAuth Bearer Token", filters={"client": name, "status": "Active"}, fields=["name", "scopes"]):
+		if set((token.scopes or "").split()) - set(SCOPES.split()):
+			frappe.db.set_value("OAuth Bearer Token", token.name, "status", "Revoked")
 
 
 def remove_client():

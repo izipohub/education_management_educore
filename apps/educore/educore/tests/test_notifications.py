@@ -97,6 +97,19 @@ class TestNotifications(IntegrationTestCase):
 		self.assertEqual(notice["subject"], f"Meeting: {BOARD}")
 		self.assertIn("FST Boardroom", notice["message"])
 
+	def test_the_summary_goes_on_working_days_only(self):
+		from unittest.mock import patch
+
+		self.assertFalse(notifications.working_day("2027-03-06"))  # a Saturday, a day off on the staff holiday list
+		self.assertTrue(notifications.working_day("2027-03-08"))
+		with patch("frappe.enqueue") as enqueue, patch("educore.notifications.nowdate", return_value="2027-03-06"):
+			notifications.morning_summary()
+		enqueue.assert_not_called()
+		with patch("frappe.enqueue") as enqueue, patch("educore.notifications.nowdate", return_value="2027-03-08"):
+			notifications.morning_summary()
+		self.assertTrue(enqueue.called)
+		self.assertTrue(all(len(c.kwargs["users"]) <= notifications.BATCH for c in enqueue.call_args_list))
+
 	def test_what_waits_comes_once_each_morning_and_only_when_it_changed(self):
 		frappe.cache.delete_value(f"educore_summary:{HOD}")
 		first = notifications.summarise(HOD)

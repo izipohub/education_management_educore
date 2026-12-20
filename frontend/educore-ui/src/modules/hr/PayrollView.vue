@@ -4,6 +4,7 @@ import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
+import MultiSelect from "primevue/multiselect";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
@@ -21,21 +22,33 @@ import SettingRow from "@/core/ui/SettingRow.vue";
 import StatTile from "@/core/ui/StatTile.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  type Adjustment,
+  type Adjustments,
+  type NewAdjustment,
   type PayrollOverview,
   type Run,
+  type SalaryChange,
   type SalaryRow,
+  type Salaries,
   type TaxTables,
+  addAdjustment,
+  cancelAdjustment,
+  confirmLeavePayout,
   confirmTaxTables,
   decideRun,
+  decideSalaryChange,
+  getAdjustments,
   getPayroll,
   getRun,
   getSalaries,
   getTaxTables,
   paymentListUrl,
+  prepareOffCycle,
   prepareRun,
   saveTaxTables,
   setSalary,
   submitRun,
+  withdrawSalaryChange,
 } from "./payroll";
 
 /**
@@ -43,15 +56,16 @@ import {
  * approver (the Bursar) approves a month nobody approves their own; then the payslips are in My HR and Finance
  * downloads the bank payment list.
  */
-type Tab = "months" | "salaries" | "tables";
+type Tab = "months" | "adjustments" | "salaries" | "tables";
 const toast = useToast();
 const route = useRoute();
 const router = useRouter();
 const tab = ref<Tab>((route.query.tab as Tab) || "months");
 const overview = ref<PayrollOverview | null>(null);
 const run = ref<Run | null>(null);
-const salaries = ref<{ rows: SalaryRow[]; can_edit: boolean } | null>(null);
+const salaries = ref<Salaries | null>(null);
 const tables = ref<TaxTables | null>(null);
+const adjustments = ref<Adjustments | null>(null);
 const error = ref("");
 const busy = ref(false);
 
@@ -87,11 +101,13 @@ watch(
 watch(tab, async (t) => {
   if (t === "salaries" && !salaries.value) salaries.value = (await act(getSalaries)) ?? null;
   if (t === "tables" && !tables.value) loadTables(await act(getTaxTables));
+  if (t === "adjustments" && !adjustments.value) adjustments.value = (await act(() => getAdjustments())) ?? null;
 }, { immediate: true });
 
 const tabs = computed(() => [
   { value: "months" as Tab, label: "Months", count: overview.value?.to_decide || undefined },
-  { value: "salaries" as Tab, label: "Salaries" },
+  { value: "adjustments" as Tab, label: "Adjustments", count: overview.value?.pending_adjustments || undefined },
+  { value: "salaries" as Tab, label: "Salaries", count: overview.value?.salary_changes_to_decide || undefined },
   { value: "tables" as Tab, label: "Tax tables", count: overview.value && !overview.value.settings.confirmed ? 1 : undefined },
 ]);
 
@@ -101,7 +117,7 @@ const monthName = (iso: string) => fromIsoDate(iso).toLocaleDateString("en-GB", 
 const months = computed(() => {
   if (!overview.value) return [];
   const start = fromIsoDate(overview.value.this_month);
-  const done = new Set(overview.value.runs.map((r) => r.period));
+  const done = new Set(overview.value.runs.filter((r) => r.run_type !== "Off-cycle").map((r) => r.period));
   return [-3, -2, -1, 0, 1]
     .map((k) => toIsoDate(new Date(start.getFullYear(), start.getMonth() + k, 1)))
     .filter((m) => !done.has(m))
@@ -121,7 +137,7 @@ async function refresh(next: Run | undefined, done?: string) {
   router.replace({ query: { ...route.query, run: next.name } });
   if (done) toast.add({ severity: "success", summary: done, life: 3000 });
 }
-const prepare = async (period: string) => refresh(await act(() => prepareRun(period)), "Payroll calculated");
+const prepare = async (period: string, name?: string) => refresh(await act(() => prepareRun(period, name)), "Payroll calculated");
 const submit = async () => run.value && refresh(await act(() => submitRun(run.value!.name)), "Sent for approval");
 
 const deciding = ref<boolean | null>(null);
@@ -133,6 +149,62 @@ async function decide() {
   deciding.value = null;
   note.value = "";
 }
+// --- extra (off-cycle) payroll -------------------------------------------------------------------------------
+const extra = reactive({ open: false, employees: [] as string[], note: "" });
+const staffChoices = ref<{ employee: string; employee_name: string }[]>([]);
+async function openExtra() {
+  Object.assign(extra, { open: true, employees: [], note: "" });
+  if (!staffChoices.value.length) staffChoices.value = (await act(() => getAdjustments()))?.staff ?? [];
+}
+async function prepareExtra() {
+  if (!run.value) return;
+  const next = await act(() => prepareOffCycle(run.value!.period, extra.employees, extra.note));
+  if (next) extra.open = false;
+  await refresh(next, "Extra payroll calculated");
+}
+
+// --- adjustments --------------------------------------------------------------------------------------------
+const KINDS: NewAdjustment["kind"][] = ["Arrears", "Final pay", "Correction", "Other"];
+const adding = ref(false);
+const adj = reactive<NewAdjustment>({ employee: "", amount: 0, basic_amount: 0, kind: "Correction", reason: "" });
+function newAdjustment() {
+  Object.assign(adj, { employee: "", amount: 0, basic_amount: 0, kind: "Correction", reason: "" });
+  adding.value = true;
+}
+async function saveAdjustment() {
+  const out = await act(() => addAdjustment({ ...adj }), "Adjustment added for the next payroll");
+  if (out) {
+    adjustments.value = out;
+    adding.value = false;
+    overview.value = await getPayroll();
+  }
+}
+// the bank payment list again: Finance says why
+const againWhy = ref("");
+// a leaver's leave paid on leaving: HR confirms the days
+const confirming = ref<Adjustment | null>(null);
+const confirmDays = ref<number | null>(null);
+function openConfirm(a: Adjustment) {
+  confirming.value = a;
+  confirmDays.value = a.leave_days;
+}
+async function saveConfirm() {
+  if (!confirming.value || confirmDays.value === null) return;
+  const out = await act(() => confirmLeavePayout(confirming.value!.name, confirmDays.value!), "Leave days confirmed");
+  if (out) {
+    adjustments.value = out;
+    confirming.value = null;
+    overview.value = await getPayroll();
+  }
+}
+async function cancelAdj(name: string) {
+  const out = await act(() => cancelAdjustment(name), "Adjustment cancelled");
+  if (out) {
+    adjustments.value = out;
+    overview.value = await getPayroll();
+  }
+}
+
 const allowances = (l: { housing_allowance: number; transport_allowance: number; other_allowance: number }) =>
   (l.housing_allowance || 0) + (l.transport_allowance || 0) + (l.other_allowance || 0);
 
@@ -158,13 +230,36 @@ async function saveSalary() {
   const { from, pension_member, ...values } = form;
   const out = await act(
     () => setSalary(editing.value!.employee, toIsoDate(from!), { ...values, pension_member: pension_member ? 1 : 0 }),
-    "Salary saved",
+    salaries.value?.needs_approval ? "Salary change sent for approval" : "Salary saved",
   );
   if (out) {
     salaries.value = out;
     editing.value = null;
   }
 }
+const waiting = computed(() => (salaries.value?.changes ?? []).filter((c) => c.status === "Pending"));
+const decided = computed(() => (salaries.value?.changes ?? []).filter((c) => c.status !== "Pending").slice(0, 10));
+const changeTotal = (c: SalaryChange) => c.basic + allowances(c);
+const declining = ref<SalaryChange | null>(null);
+const declineNote = ref("");
+async function afterChange(out: Salaries | undefined) {
+  if (!out) return;
+  salaries.value = out;
+  declining.value = null;
+  overview.value = await getPayroll();
+}
+async function approveChange(c: SalaryChange) {
+  await afterChange(await act(() => decideSalaryChange(c.name, true), "Salary change approved"));
+}
+async function declineChange() {
+  if (!declining.value) return;
+  const name = declining.value.name;
+  await afterChange(await act(() => decideSalaryChange(name, false, declineNote.value), "Salary change declined"));
+}
+async function withdrawChange(c: SalaryChange) {
+  await afterChange(await act(() => withdrawSalaryChange(c.name), "Salary change withdrawn"));
+}
+const KIND_LABELS = { salary: "Salary changed", new: "New", left: "Not paid", net: "Net pay moved" } as const;
 
 // --- tax tables ---------------------------------------------------------------------------------------------
 const t = reactive({
@@ -247,9 +342,27 @@ async function confirmTables() {
             <p v-if="run.status === 'Submitted' && run.own && overview.can_approve" class="ec-muted own">
               You prepared this payroll, so another approver must decide it.
             </p>
-            <template v-if="run.can_prepare || run.can_decide" #footer>
+            <p v-if="run.run_type === 'Off-cycle' && run.note" class="ec-muted own">Why this extra payroll: {{ run.note }}</p>
+            <div v-if="run.changes?.length" class="changes">
+              <h3>Changes since the month before</h3>
+              <table class="ec-table">
+                <thead>
+                  <tr><th>Staff member</th><th>Change</th><th class="num">Net before</th><th class="num">Net now</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="c in run.changes" :key="`${c.kind}-${c.employee}`">
+                    <td>{{ c.employee_name }}<span class="sub">{{ KIND_LABELS[c.kind] }}</span></td>
+                    <td>{{ c.detail }}</td>
+                    <td class="num">{{ c.net_before === null ? "" : formatMoney(c.net_before) }}</td>
+                    <td class="num">{{ c.net === null ? "" : formatMoney(c.net) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <template v-if="run.can_prepare || run.can_decide || run.can_off_cycle" #footer>
+              <EcButton v-if="run.can_off_cycle" label="Extra payroll" variant="ghost" size="sm" @click="openExtra" />
               <template v-if="run.can_prepare">
-                <EcButton label="Recalculate" variant="ghost" size="sm" :loading="busy" @click="prepare(run.period)" />
+                <EcButton label="Recalculate" variant="ghost" size="sm" :loading="busy" @click="prepare(run.period, run.name)" />
                 <EcButton label="Send for approval" variant="primary" size="sm" :disabled="!run.settings.confirmed" :loading="busy" @click="submit" />
               </template>
               <template v-if="run.can_decide">
@@ -270,17 +383,23 @@ async function confirmTables() {
                   <td class="num">{{ b.staff }}</td>
                   <td class="num">{{ formatMoney(b.amount) }}</td>
                   <td class="act">
-                    <template v-if="b.bank">
-                      <a :href="paymentListUrl(run.name, 'csv', b.bank)">CSV</a>
-                      <a :href="paymentListUrl(run.name, 'xlsx', b.bank)">Excel</a>
+                    <template v-if="b.bank && run.can_export && (!run.exports?.length || againWhy.trim())">
+                      <a :href="paymentListUrl(run.name, 'csv', b.bank, againWhy.trim() || undefined)">CSV</a>
+                      <a :href="paymentListUrl(run.name, 'xlsx', b.bank, againWhy.trim() || undefined)">Excel</a>
                     </template>
                   </td>
                 </tr>
               </tbody>
             </table>
-            <template #footer>
-              <a class="all" :href="paymentListUrl(run.name, 'xlsx')">All banks (Excel)</a>
-              <a class="all" :href="paymentListUrl(run.name, 'csv')">All banks (CSV)</a>
+            <div v-if="run.exports?.length" class="exports">
+              <p class="ec-muted">Downloaded already:</p>
+              <p v-for="e in run.exports" :key="e" class="sub">{{ e }}</p>
+              <InputText v-if="run.can_export" v-model="againWhy" placeholder="Why it is needed again" aria-label="Why the payment list is needed again" size="small" fluid />
+            </div>
+            <p v-if="!run.can_export" class="exports ec-muted">Finance downloads the bank payment list.</p>
+            <template v-if="run.can_export && (!run.exports?.length || againWhy.trim())" #footer>
+              <a class="all" :href="paymentListUrl(run.name, 'xlsx', undefined, againWhy.trim() || undefined)">All banks (Excel)</a>
+              <a class="all" :href="paymentListUrl(run.name, 'csv', undefined, againWhy.trim() || undefined)">All banks (CSV)</a>
             </template>
           </EcPanel>
 
@@ -299,7 +418,10 @@ async function confirmTables() {
                     {{ l.paid_days }}<span v-if="l.paid_days !== l.working_days" class="sub">of {{ l.working_days }}</span>
                   </td>
                   <td class="num">{{ formatMoney(l.basic) }}</td>
-                  <td class="num">{{ formatMoney(allowances(l)) }}<span v-if="l.claims" class="sub">Claims {{ formatMoney(l.claims) }}</span></td>
+                  <td class="num">
+                    {{ formatMoney(allowances(l)) }}<span v-if="l.claims" class="sub">Claims {{ formatMoney(l.claims) }}</span>
+                    <span v-if="l.adjustments" class="sub" :title="l.adjustments_note ?? undefined">Adjustments {{ formatMoney(l.adjustments) }}</span>
+                  </td>
                   <td class="num">{{ formatMoney(l.pension_employee) }}</td>
                   <td class="num">{{ formatMoney(l.ssc_employee) }}</td>
                   <td class="num">{{ formatMoney(l.paye) }}</td>
@@ -341,7 +463,78 @@ async function confirmTables() {
         </template>
       </template>
 
-      <EcPanel v-else-if="tab === 'salaries'" title="Salaries" note="A change applies from the date given; months already paid keep the salary they paid" flush>
+      <EcPanel
+        v-else-if="tab === 'adjustments'"
+        title="Adjustments"
+        note="Paid or deducted in the next payroll, and shown on the payslip. Months already paid are worked out again when a salary is backdated or unpaid leave changes."
+        flush
+      >
+        <Message v-if="overview.corrects_paid_months === false" severity="info" :closable="false">
+          Months already paid are not worked out again (Institution Settings, Payroll corrections): backdated salaries and late unpaid leave are refused.
+        </Message>
+        <EcSkeleton v-if="!adjustments" shape="lines" :rows="4" label="Loading" />
+        <p v-else-if="!adjustments.rows.length" class="empty ec-muted">Nothing waiting for a payroll.</p>
+        <table v-else class="ec-table">
+          <thead>
+            <tr><th>Staff member</th><th>Why</th><th class="num">Amount</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in adjustments.rows" :key="a.name">
+              <td>{{ a.employee_name }}<span class="sub">{{ a.kind }}{{ a.for_month ? `, ${a.for_month}` : "" }}</span></td>
+              <td>
+                {{ a.reason }}
+                <span class="sub">{{
+                  a.source === "Recalculation"
+                    ? "Worked out by the payroll"
+                    : a.source === "Leave payout"
+                      ? a.confirmed_by_name
+                        ? `Days confirmed by ${a.confirmed_by_name}`
+                        : a.needs_confirmation
+                          ? "Waiting for HR to confirm the days"
+                          : "Worked out from the leave balance"
+                      : a.added_by_name
+                }}</span>
+              </td>
+              <td class="num">{{ formatMoney(a.amount) }}</td>
+              <td><StatusTag kind="adjustment" :value="a.status" /><span v-if="a.payroll_run" class="sub">{{ a.payroll_run }}</span></td>
+              <td class="act">
+                <EcButton v-if="a.can_confirm" label="Confirm days" variant="ghost" size="sm" :loading="busy" @click="openConfirm(a)" />
+                <EcButton v-if="a.can_cancel" label="Cancel" variant="ghost" size="sm" :loading="busy" @click="cancelAdj(a.name)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <template v-if="adjustments?.can_add" #footer>
+          <EcButton label="Add adjustment" variant="primary" size="sm" @click="newAdjustment" />
+        </template>
+      </EcPanel>
+
+      <template v-else-if="tab === 'salaries'">
+      <EcPanel v-if="waiting.length" title="Salary changes waiting for approval" note="Made once someone other than the person who asked approves them" flush>
+        <table class="ec-table">
+          <thead>
+            <tr><th>Staff member</th><th class="num">Before</th><th class="num">New a month</th><th>From</th><th>Asked for by</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in waiting" :key="c.name">
+              <td>{{ c.employee_name }}<span v-if="c.note" class="sub">{{ c.note }}</span></td>
+              <td class="num">{{ formatMoney(c.current_basic + c.current_allowances) }}</td>
+              <td class="num strong">{{ formatMoney(changeTotal(c)) }}<span class="sub">Basic {{ formatMoney(c.basic) }}</span></td>
+              <td>{{ formatDate(c.from_date) }}</td>
+              <td>{{ c.requested_by_name }}<span class="sub">{{ formatDate(c.requested_on) }}</span></td>
+              <td class="act">
+                <template v-if="c.can_decide">
+                  <EcButton label="Decline" variant="ghost" size="sm" @click="(declining = c), (declineNote = '')" />
+                  <EcButton label="Approve" variant="primary" size="sm" :loading="busy" @click="approveChange(c)" />
+                </template>
+                <EcButton v-else-if="c.can_withdraw" label="Withdraw" variant="ghost" size="sm" @click="withdrawChange(c)" />
+                <span v-else class="ec-muted">Another approver decides</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </EcPanel>
+      <EcPanel title="Salaries" :note="salaries?.needs_approval ? 'A change applies from the date given once someone else approves it; a date in a month already paid is settled in the next payroll' : 'A change applies from the date given; a date in a month already paid is settled in the next payroll'" flush>
         <EcSkeleton v-if="!salaries" shape="lines" :rows="6" label="Loading" />
         <table v-else class="ec-table">
           <thead>
@@ -357,11 +550,34 @@ async function confirmTables() {
                 <td>{{ s.salary.pension_member ? "Member" : "Not a member" }}</td>
               </template>
               <td v-else colspan="4" class="ec-muted">No salary set</td>
-              <td class="act"><EcButton v-if="salaries.can_edit" :label="s.salary ? 'Change' : 'Set'" variant="ghost" size="sm" @click="edit(s)" /></td>
+              <td class="act">
+                <span v-if="s.waiting" class="ec-muted">Change waiting for approval</span>
+                <span v-else-if="s.own && salaries.can_edit" class="ec-muted">Your own salary</span>
+                <EcButton v-else-if="salaries.can_edit" :label="s.salary ? 'Change' : 'Set'" variant="ghost" size="sm" @click="edit(s)" />
+              </td>
             </tr>
           </tbody>
         </table>
       </EcPanel>
+      <EcPanel v-if="decided.length" title="Recently decided salary changes" flush>
+        <table class="ec-table">
+          <thead>
+            <tr><th>Staff member</th><th class="num">New a month</th><th>From</th><th>Decision</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in decided" :key="c.name">
+              <td>{{ c.employee_name }}<span class="sub">Asked for by {{ c.requested_by_name }}</span></td>
+              <td class="num">{{ formatMoney(changeTotal(c)) }}</td>
+              <td>{{ formatDate(c.from_date) }}</td>
+              <td>
+                <StatusTag kind="salaryChange" :value="c.status" />
+                <span class="sub">{{ [c.decided_by_name, c.decision_note].filter(Boolean).join(": ") }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </EcPanel>
+      </template>
 
       <template v-else-if="tab === 'tables'">
         <EcSkeleton v-if="!tables" shape="lines" :rows="6" label="Loading" />
@@ -450,9 +666,82 @@ async function confirmTables() {
   </EcModal>
 
   <EcModal
+    :open="extra.open"
+    :title="`Extra payroll for ${run?.month ?? ''}`"
+    description="For staff the month's payroll left out, or adjustments that cannot wait for next month. It needs approval like any payroll."
+    @update:open="(v: boolean) => !v && (extra.open = false)"
+  >
+    <div class="form">
+      <EcField label="Staff" for="extra-staff">
+        <MultiSelect
+          v-model="extra.employees"
+          input-id="extra-staff"
+          :options="staffChoices"
+          option-label="employee_name"
+          option-value="employee"
+          display="chip"
+          filter
+          fluid
+        />
+      </EcField>
+      <EcField label="Why" for="extra-note">
+        <Textarea id="extra-note" v-model="extra.note" rows="2" auto-resize fluid />
+      </EcField>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="extra.open = false" />
+      <EcButton label="Calculate" variant="primary" :disabled="!extra.employees.length || !extra.note.trim()" :loading="busy" @click="prepareExtra" />
+    </template>
+  </EcModal>
+
+  <EcModal
+    :open="adding"
+    title="Add an adjustment"
+    description="Paid in the next payroll; a negative amount is deducted. The payroll approver sees it, and the staff member reads the reason on their payslip."
+    @update:open="(v: boolean) => !v && (adding = false)"
+  >
+    <div class="form">
+      <EcField label="Staff member" for="adj-staff">
+        <Select v-model="adj.employee" input-id="adj-staff" :options="adjustments?.staff ?? []" option-label="employee_name" option-value="employee" filter fluid />
+      </EcField>
+      <EcField label="Kind" for="adj-kind">
+        <Select v-model="adj.kind" input-id="adj-kind" :options="KINDS" fluid />
+      </EcField>
+      <EcField label="Amount" for="adj-amount" hint="Negative to deduct">
+        <InputNumber v-model="adj.amount" input-id="adj-amount" prefix="N$ " :max-fraction-digits="2" fluid />
+      </EcField>
+      <EcField label="Of which basic salary" for="adj-basic" hint="Pension and Social Security are worked out on this part">
+        <InputNumber v-model="adj.basic_amount" input-id="adj-basic" prefix="N$ " :max-fraction-digits="2" fluid />
+      </EcField>
+      <EcField label="Reason" for="adj-reason">
+        <Textarea id="adj-reason" v-model="adj.reason" rows="2" auto-resize fluid />
+      </EcField>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="adding = false" />
+      <EcButton label="Add" variant="primary" :disabled="!adj.employee || !adj.amount || !adj.reason.trim()" :loading="busy" @click="saveAdjustment" />
+    </template>
+  </EcModal>
+
+  <EcModal
+    :open="declining !== null"
+    :title="`Decline the salary change: ${declining?.employee_name ?? ''}`"
+    description="The person who asked for it is told why."
+    @update:open="(v: boolean) => !v && (declining = null)"
+  >
+    <EcField label="Why" for="decline-note">
+      <Textarea id="decline-note" v-model="declineNote" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="declining = null" />
+      <EcButton label="Decline" variant="danger" :disabled="!declineNote.trim()" :loading="busy" @click="declineChange" />
+    </template>
+  </EcModal>
+
+  <EcModal
     :open="editing !== null"
     :title="`Salary: ${editing?.employee_name ?? ''}`"
-    description="Amounts a month. A month already paid cannot change."
+    description="Amounts a month. If the date is in a month already paid, the difference is paid or deducted in the next payroll."
     @update:open="(v: boolean) => !v && (editing = null)"
   >
     <div class="form">
@@ -481,9 +770,37 @@ async function confirmTables() {
       <EcButton label="Save" variant="primary" :disabled="!form.from || !form.basic" :loading="busy" @click="saveSalary" />
     </template>
   </EcModal>
+
+  <EcModal
+    :open="confirming !== null"
+    :title="`Leave owed: ${confirming?.employee_name ?? ''}`"
+    description="Annual leave not taken by the last day, paid with the last payroll. Correct the days if the balance is wrong."
+    @update:open="(v: boolean) => !v && (confirming = null)"
+  >
+    <div class="form">
+      <EcField label="Leave days owed" for="leave-owed" :hint="confirming?.daily_rate ? `${formatMoney(confirming.daily_rate)} a day` : undefined">
+        <InputNumber v-model="confirmDays" input-id="leave-owed" :min="0" :max-fraction-digits="1" fluid />
+      </EcField>
+      <p v-if="confirming?.daily_rate && confirmDays !== null" class="ec-muted">Paid: {{ formatMoney(confirmDays * confirming.daily_rate) }}</p>
+    </div>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="confirming = null" />
+      <EcButton label="Confirm days" variant="primary" :disabled="confirmDays === null" :loading="busy" @click="saveConfirm" />
+    </template>
+  </EcModal>
 </template>
 
 <style scoped>
+.changes {
+  margin-top: 1rem;
+}
+
+.changes h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
 .page {
   display: grid;
   gap: 1rem;
@@ -559,5 +876,8 @@ async function confirmTables() {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+.exports {
+  padding: 0.75rem 1.25rem;
 }
 </style>

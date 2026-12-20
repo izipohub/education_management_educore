@@ -239,7 +239,7 @@ const NAV: NavItem[] = [
   { label: "Position requests", icon: BriefcaseBusiness, to: "/post-requests", roles: POST_REQUEST_ROLES, approvals: ["post_request", "post_request_hr"], section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
-  { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
+  { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll", "salary_change"], section: "Staff" },
   { label: "Staff access", icon: UserCog, to: "/staff-access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS, section: "Staff" },
   { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff"], approvals: ["facility_booking"], section: "Campus" },
   { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff"], section: "Campus" },

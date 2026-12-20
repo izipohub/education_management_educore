@@ -3,7 +3,8 @@
 - Administrative staff check in when they arrive and out when they leave, from their phone or computer. Positions
   HR exempts do not (by default the lecturers and academic leaders: their teaching shows in the class registers
   and the timetable).
-- On campus: the browser's location must lie within the campus's radius of the point HR sets for it (Campus).
+- On campus: the browser's location must lie within the campus's radius of the point HR sets for it (Campus), with
+  an accuracy no worse than that radius, at the staff member's own campus (Employee branch, where it is a campus).
   Away from campus (fieldwork, a meeting elsewhere), or when the device gives no location, they check in with
   a reason their line manager sees. Until HR sets a campus location, check-ins are recorded without the test.
 - The working day and the grace are HR's (Staff Attendance Settings). From the day checking in begins, each
@@ -101,7 +102,9 @@ def can_review(employee: str, user: str | None = None) -> bool:
 		return False
 	manager = leave.approver(employee)
 	if manager:
-		return manager == user
+		from educore.staff import acting
+
+		return manager == user or acting.covers(user, manager)
 	return leave.is_hr(user) and employee in leave.hr_scope(user)
 
 
@@ -182,6 +185,15 @@ def check(employee: str, latitude=None, longitude=None, accuracy=None, reason: s
 		if found:
 			campus, distance, inside = found
 			away = not inside
+			# a reading less precise than the campus's radius does not confirm the place (a browser's location is
+			# self-reported, and a rough fix from far away can land inside the circle)
+			radius = cint(frappe.db.get_value("Campus", campus, "check_in_radius")) or 300
+			if accuracy not in (None, "") and flt(accuracy) > radius:
+				away = True
+			# another campus than their own: allowed, with a reason their manager sees
+			own = frappe.db.get_value("Employee", employee, "branch")
+			if own and frappe.db.exists("Campus", own) and own != campus:
+				away = True
 		else:
 			away = True  # no location from the device: it cannot be confirmed
 	reason = (reason or "").strip()
@@ -400,13 +412,6 @@ def explain(employee: str, on, explanation: str):
 	return doc
 
 
-def _payroll_closed(on) -> bool:
-	from educore.staff import payroll
-
-	status = frappe.db.get_value("Payroll Run", payroll.run_name(on), "status")
-	return status in (payroll.SUBMITTED, payroll.APPROVED)
-
-
 def decide(employee: str, on, outcome: str, note: str | None = None):
 	"""The line manager's (or HR's) decision on a flagged day"""
 	if not can_review(employee):
@@ -425,8 +430,9 @@ def decide(employee: str, on, outcome: str, note: str | None = None):
 	if outcome == UNPAID:
 		if ABSENT not in day["flags"]:
 			frappe.throw(_("Only an absence can become unpaid leave"))
-		if _payroll_closed(on):
-			frappe.throw(_("The payroll for {0} is already submitted: the absence can no longer become unpaid leave").format(getdate(on).strftime("%B %Y")))
+		from educore.staff import payroll
+
+		payroll.check_change(employee, on, on)  # a paid month is corrected in the next payroll
 		doc.leave_application = _unpaid_leave(employee, on, note).name
 	doc.set("flagged", ", ".join(day["flags"]))
 	doc.outcome, doc.decision_note = outcome, note or None

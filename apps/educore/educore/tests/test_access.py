@@ -16,15 +16,36 @@ class TestRolesAndPositions(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Role", "Faculty Officer", "desk_access"), 1)
 		self.assertEqual(frappe.db.get_value("Role", "Applicant", "desk_access"), 0)
 
-	def test_a_position_is_put_back_as_defined(self):
+	def test_a_position_the_university_changed_is_kept_unless_it_follows_educore(self):
+		from educore.institution import rules
+
+		frappe.db.savepoint("positions_test")
+		self.addCleanup(frappe.db.rollback, save_point="positions_test")
 		roles.sync()
 		profile = frappe.get_doc("Role Profile", "Registrar")
 		profile.roles = [r for r in profile.roles if r.role != "Education Manager"]
 		profile.append("roles", {"role": "System Manager"})
 		profile.save(ignore_permissions=True)
+		changed = {r.role for r in profile.roles}
+		roles.sync()
+		self.assertEqual({r.role for r in frappe.get_doc("Role Profile", "Registrar").roles}, changed)  # the university's
+		frappe.db.set_single_value(rules.DOCTYPE, "positions_follow_educore", 1)
 		roles.sync()
 		synced = {r.role for r in frappe.get_doc("Role Profile", "Registrar").roles}
 		self.assertEqual(synced, set(roles.all_positions()["Registrar"]))
+
+	def test_a_permission_the_university_changed_is_kept(self):
+		from educore.setup import permissions
+
+		frappe.db.savepoint("perms_test")
+		self.addCleanup(frappe.db.rollback, save_point="perms_test")
+		permissions.sync()
+		doctype, role = permissions.READ_ACCESS[0]
+		row = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0})
+		frappe.db.set_value("Custom DocPerm", row, "report", 0)  # the university took the report right away
+		permissions.sync()
+		self.assertEqual(frappe.db.get_value("Custom DocPerm", row, "report"), 0)
+		self.assertEqual(frappe.db.get_value("Custom DocPerm", row, "read"), 1)
 
 	def test_a_user_with_two_positions_gets_both_sets_of_roles(self):
 		roles.sync()
@@ -79,3 +100,16 @@ class TestRolesAndPositions(IntegrationTestCase):
 	def test_demo_user_emails(self):
 		self.assertEqual(demo_users.email_for("Faculty Officer"), "faculty-officer@educore.localhost")
 		self.assertEqual(demo_users.email_for("Vice-Chancellor"), "vice-chancellor@educore.localhost")
+
+	def test_a_portal_login_is_never_a_staff_or_student_login(self):
+		from educore.access import portal_logins
+
+		frappe.db.savepoint("portal_test")
+		self.addCleanup(frappe.db.rollback, save_point="portal_test")
+		staff = frappe.db.get_value("Has Role", {"role": "University Staff", "parenttype": "User", "parent": ("not in", ("Administrator",))}, "parent")
+		if staff:
+			frappe.db.set_value("User", staff, "enabled", 0)  # a leaver in the grace days
+			self.assertRaises(frappe.ValidationError, portal_logins.give, staff, "A guardian", "Guardian")
+			self.assertEqual(frappe.db.get_value("User", staff, "enabled"), 0)
+		email = portal_logins.give("new.guardian@example.com", "New Guardian", "Guardian")
+		self.assertIn("Guardian", [r.role_profile for r in frappe.get_doc("User", email).role_profiles])

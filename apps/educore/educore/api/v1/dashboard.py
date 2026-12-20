@@ -642,6 +642,7 @@ def _approval_work(mine: list[str]) -> list:
 			_item(_("Fee waivers"), count(waivers.waivers_list()["rows"], lambda w: w.get("status") == "Requested"), "/waivers")
 		],
 		"payroll": lambda: [_item(_("Payroll"), payroll_api.overview()["to_decide"], "/payroll")],
+		"salary_change": lambda: [_item(_("Salary changes"), payroll_api.changes_to_decide(), "/payroll", {"tab": "salaries"})],
 		"bursary_award": _bursary_award_work,
 		"sponsorship": _sponsorship_work,
 		"staff_claim": _claims_work,
