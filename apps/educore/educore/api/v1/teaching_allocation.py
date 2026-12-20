@@ -282,7 +282,7 @@ def _hours_a_week(academic_year: str, semester: str, instructors: list[str]) -> 
 	from educore.academics import timetable, workload
 
 	out: dict[str, float] = {}
-	for each in timetable.SEMESTERS if semester == "Year" else (semester,):
+	for each in timetable.semesters_of(academic_year) if semester == "Year" else (semester,):
 		for name, load in workload.for_lecturers(academic_year, each, instructors).items():
 			out[name] = max(out.get(name, 0), load["hours"])
 	return out

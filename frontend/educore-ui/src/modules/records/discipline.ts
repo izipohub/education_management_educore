@@ -6,7 +6,7 @@ const API = "educore.api.v1.discipline";
 
 export const DISCIPLINE_ROLES = ["Student Affairs Officer", "Registrar"];
 
-export type CaseStatus = "Reported" | "Investigating" | "Hearing" | "Decided" | "Appealed" | "Closed" | "Dismissed";
+export type CaseStatus = "Reported" | "Investigating" | "Notified" | "Hearing" | "Decided" | "Appealed" | "Closed" | "Dismissed";
 export type Sanction = "Warning" | "Written warning" | "Fine" | "Suspension" | "Expulsion";
 export const SANCTIONS: Sanction[] = ["Warning", "Written warning", "Fine", "Suspension", "Expulsion"];
 /** what Student Affairs decides itself in a minor case; the rest is the committee's after a hearing */
@@ -32,6 +32,11 @@ export interface MyCase {
   status: CaseStatus;
   level: string | null;
   charge: string | null;
+  /** a minor case: the allegation put to the student, and their response */
+  allegation: string | null;
+  response_due: string | null;
+  student_response: string | null;
+  responded_on: string | null;
   hearing_on: string | null;
   hearing_venue: string | null;
   finding: "Responsible" | "Not responsible" | null;
@@ -55,6 +60,7 @@ export interface MyCase {
   suspended_from: string | null;
   suspended_until: string | null;
   can_appeal?: boolean;
+  can_respond?: boolean;
 }
 
 export interface DisciplinaryCase extends MyCase {
@@ -76,6 +82,19 @@ export interface DisciplinaryCase extends MyCase {
   earlier: number;
   can_handle: boolean;
   can_decide_appeal: boolean;
+  /** whoever reported a case does not decide it */
+  reported_by_me: boolean;
+  /** a minor case once the student responded or the response date passed */
+  can_decide_minor: boolean;
+  /** the earliest hearing date, after the university's notice */
+  hearing_from: string;
+}
+export interface DisciplineRules {
+  appeal_days: number;
+  appeal_body: string;
+  response_days: number;
+  hearing_notice_days: number;
+  sanctions_wait_for_appeal: boolean;
 }
 
 export async function reportMisconduct(student: string, incidentDate: string, incident: string, file: File | null) {
@@ -91,9 +110,10 @@ export async function reportMisconduct(student: string, incidentDate: string, in
   }
 }
 
-export const listCases = () => get<{ rows: CaseRow[]; appeal_days: number; appeal_body: string; can_set_rules: boolean; can_handle: boolean }>(`${API}.cases`);
+export const listCases = () => get<{ rows: CaseRow[]; can_set_rules: boolean; can_handle: boolean } & DisciplineRules>(`${API}.cases`);
 export const getCase = (name: string) => get<DisciplinaryCase>(`${API}.case`, { name });
 export const investigateCase = (name: string) => post<DisciplinaryCase>(`${API}.investigate`, { name });
+export const notifyStudent = (name: string, allegation: string) => post<DisciplinaryCase>(`${API}.notify_student`, { name, allegation });
 export const dismissCase = (name: string, note: string) => post<DisciplinaryCase>(`${API}.dismiss`, { name, note });
 export const scheduleHearing = (name: string, data: { charge: string; hearing_on: string; venue: string; committee?: string; note?: string }) =>
   post<DisciplinaryCase>(`${API}.schedule_hearing`, { name, ...data });
@@ -109,10 +129,11 @@ export interface DecisionInput {
 export const decideCase = (name: string, data: DecisionInput) => post<DisciplinaryCase>(`${API}.decide`, { name, ...data });
 export const decideAppeal = (name: string, data: { outcome: string; note: string; sanction?: string | null; fine?: number; suspended_from?: string | null; suspended_until?: string | null; body: string; reference: string }) =>
   post<DisciplinaryCase>(`${API}.decide_appeal`, { name, ...data });
-export const saveDisciplineRules = (appealDays: number, appealBody: string) =>
-  post<{ appeal_days: number; appeal_body: string }>(`${API}.save_rules`, { appeal_days: appealDays, appeal_body: appealBody });
+export const saveDisciplineRules = (rules: DisciplineRules) =>
+  post<DisciplineRules>(`${API}.save_rules`, { ...rules, sanctions_wait_for_appeal: rules.sanctions_wait_for_appeal ? 1 : 0 });
 export const evidenceUrl = (name: string) => `/api/method/${API}.evidence?name=${encodeURIComponent(name)}`;
 
 // the student
 export const myCases = () => get<MyCase[]>(`${API}.mine`);
+export const respondToCase = (name: string, response: string) => post<MyCase[]>(`${API}.respond`, { name, response });
 export const appealCase = (name: string, reason: string) => post<MyCase[]>(`${API}.appeal`, { name, reason });

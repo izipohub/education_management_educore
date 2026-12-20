@@ -297,7 +297,7 @@ def _semester(academic_year: str | None = None, semester: str | None = None) -> 
 	years = _years()
 	current_year, current_semester = timetable.current_semester()
 	academic_year = academic_year if academic_year in years else (current_year if current_year in years else (years[0] if years else None))
-	return academic_year, semester if semester in timetable.SEMESTERS else current_semester
+	return academic_year, semester if semester in timetable.semesters_of(academic_year) else current_semester
 
 
 @frappe.whitelist(methods=["GET"])
@@ -313,7 +313,7 @@ def workload(academic_year: str | None = None, semester: str | None = None) -> d
 		"academic_year": academic_year,
 		"academic_years": _years(),
 		"semester": semester,
-		"semesters": timetable.SEMESTERS,
+		"semesters": timetable.semesters_of(academic_year),
 		"rule": lecturer_workload.rule(),
 		"can_edit_rule": _has(RULE_ROLES),
 		"rows": [

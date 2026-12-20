@@ -121,15 +121,19 @@ export interface OnlinePayment {
   applicant: string | null;
   payer_name: string | null;
   amount: number;
-  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired" | "Test";
+  status: "Started" | "Paid" | "Not paid" | "Cancelled" | "Expired" | "Test" | "Needs attention" | "Closed";
   voucher: string | null;
   note: string | null;
   test_mode: 0 | 1;
+  /** Finance may book it as received or close it, after checking DPO's portal */
+  can_resolve?: boolean;
 }
+export const resolveOnlinePayment = (name: string, book: boolean, reason: string) =>
+  post<{ status: string }>("educore.api.v1.student_payments.resolve_online", { name, book: book ? 1 : 0, reason });
 export const listStudentPayments = <T>(view: "received" | "waiting" | "online", search?: string) =>
   get<{ rows: T[]; counts: { waiting: number; online_notes: number } }>("educore.api.v1.student_payments.payments", { view, search });
-export const assignDeposit = (bankTransaction: string, payer: { student?: string; sponsor?: string }) =>
-  post<{ payment_entry: string }>("educore.api.v1.student_payments.assign", { bank_transaction: bankTransaction, ...payer });
+export const assignDeposit = (bankTransaction: string, payer: { student?: string; sponsor?: string }, reason: string) =>
+  post<{ payment_entry: string }>("educore.api.v1.student_payments.assign", { bank_transaction: bankTransaction, ...payer, reason });
 export const findPayingSponsors = (search: string) =>
   get<{ name: string; sponsor_name: string }[]>("educore.api.v1.student_payments.find_sponsors", { search });
 export const matchStudentPayments = () => post<{ matched: number }>("educore.api.v1.student_payments.match_now", {});

@@ -30,6 +30,8 @@ SPONSOR_DEBTORS = "Sponsor Debtors"
 CUSTOMER_GROUP = "Sponsor"
 FULL, PERCENT, AMOUNT = "Full fees", "Percent of fees", "Amount"
 WAITING, RECORDED, INVOICED, WITHDRAWN = "Waiting for approval", "Recorded", "Invoiced", "Withdrawn"
+#: another sponsor or a waiver already covers what this sponsorship would pay
+NOTHING = "Nothing to invoice"
 APPROVAL = "sponsorship"
 #: set only by approve(), decline(), apply() and withdraw(), never by a save
 DECISION_FIELDS = ("status", "amount", "sponsor_invoice", "credit_note", "recorded_by", "approved_by", "approved_on", "decision_note")
@@ -179,24 +181,26 @@ def apply_for(student: str, academic_year: str) -> list[str]:
 	for name in frappe.get_all(
 		"Sponsorship", filters={"student": student, "academic_year": academic_year, "status": RECORDED}, pluck="name", order_by="creation asc"
 	):
-		if apply(name):
+		# on registration approval: a sponsorship with nothing left to pay is marked, never stops the approval
+		if apply(name, quiet=True):
 			done.append(name)
 	return done
 
 
-def apply(sponsorship: str) -> str | None:
-	"""Move the sponsor's share off the student's invoice onto an invoice to the sponsor; the sponsor invoice"""
+def apply(sponsorship: str, quiet: bool = False) -> str | None:
+	"""Move the sponsor's share off the student's invoice onto an invoice to the sponsor; the sponsor invoice.
+	quiet: when others already cover the fees, mark it "Nothing to invoice" instead of refusing."""
 	from educore.finance.student_fees import _as_system
 
 	with _as_system():
-		return _apply(sponsorship)
+		return _apply(sponsorship, quiet)
 
 
 def _sponsorable(invoice) -> list:
 	return [item for item in invoice.items if item.item_code not in NOT_SPONSORED and flt(item.amount) > 0]
 
 
-def _apply(name: str) -> str | None:
+def _apply(name: str, quiet: bool = False) -> str | None:
 	from educore.finance.student_fees import credit_note, credited, ensure_fiscal_year, split
 
 	doc = frappe.get_doc("Sponsorship", name)
@@ -213,7 +217,13 @@ def _apply(name: str) -> str | None:
 	taken = flt(sum(off.get(i.item_code, 0) for i in lines), 2)
 	amount = _share(doc.cover_type, doc.cover_value, base, base - taken)
 	if amount <= 0:
-		frappe.throw(_("{0}'s fees for {1} are sponsored or waived in full already").format(doc.student_name, doc.academic_year))
+		message = _("{0}'s fees for {1} are sponsored or waived in full already").format(doc.student_name, doc.academic_year)
+		if not quiet:
+			frappe.throw(message)
+		doc.db_set("status", NOTHING)
+		doc.add_comment("Info", message)
+		frappe.msgprint(_("{0}: {1} has nothing to invoice").format(message, doc.sponsor_name), alert=True)
+		return None
 
 	shares = split(lines, amount, base)
 	sponsor = frappe.get_doc("Sponsor", doc.sponsor)

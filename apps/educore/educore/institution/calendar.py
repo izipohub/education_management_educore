@@ -38,17 +38,44 @@ def validate_event(doc):
 		doc.no_classes = 1
 
 
-def no_classes_on(day) -> str | None:
-	"""The calendar date on which no classes are held on this day, if any"""
+def applies(e, campus: str | None = None, mode: str | None = None) -> bool:
+	"""A calendar date for everyone, or for this campus and mode of study (blank on the date: everyone)"""
+	return (not e.get("campus") or e.campus == campus) and (not e.get("mode_of_study") or e.mode_of_study == mode)
+
+
+def no_classes_on(day, campus: str | None = None, mode: str | None = None) -> str | None:
+	"""The calendar date on which no classes are held on this day, if any, for the campus and mode of study"""
 	day = getdate(day)
 	for e in frappe.get_all(
 		"Calendar Event",
 		filters={"no_classes": 1, "cancelled": 0, "starts_on": ("<=", day)},
-		fields=["title", "starts_on", "ends_on"],
+		fields=["title", "starts_on", "ends_on", "campus", "mode_of_study"],
 	):
-		if getdate(e.ends_on or e.starts_on) >= day:
+		if getdate(e.ends_on or e.starts_on) >= day and applies(e, campus, mode):
 			return e.title
 	return None
+
+
+def import_holidays(year: int, country: str, subdivision: str | None = None) -> int:
+	"""The country's public holidays for a calendar year onto the calendar (no classes), each once: the holiday
+	library ERPNext uses for its holiday lists"""
+	try:
+		from holidays import country_holidays
+	except ImportError:
+		frappe.throw(_("The holiday list for countries is not installed on this site"))
+	try:
+		found = country_holidays(country, subdiv=subdivision or None, years=int(year))
+	except NotImplementedError:
+		frappe.throw(_("No public holidays are known for {0}").format(country))
+	added = 0
+	for day, title in sorted(found.items()):
+		if frappe.db.exists("Calendar Event", {"category": HOLIDAY, "starts_on": day, "cancelled": 0}):
+			continue
+		frappe.get_doc(
+			{"doctype": "Calendar Event", "title": title, "category": HOLIDAY, "starts_on": day, "no_classes": 1, "for_students": 1}
+		).insert(ignore_permissions=True)
+		added += 1
+	return added
 
 
 def years() -> list[dict]:
@@ -149,9 +176,14 @@ def dates(year: str) -> list[dict]:
 	for e in frappe.get_all(
 		"Calendar Event",
 		filters={"starts_on": ("between", [start, end]), "cancelled": 0, **({} if staff else {"for_students": 1})},
-		fields=["name", "title", "category", "starts_on", "ends_on", "no_classes", "for_students", "notes"],
+		fields=["name", "title", "category", "starts_on", "ends_on", "no_classes", "for_students", "notes", "campus", "mode_of_study"],
 	):
-		rows.append(_row(e.title, e.category, e.starts_on, e.ends_on, "event", e.name, no_classes=bool(e.no_classes), for_students=bool(e.for_students), notes=e.notes))
+		rows.append(
+			_row(
+				e.title, e.category, e.starts_on, e.ends_on, "event", e.name, no_classes=bool(e.no_classes), for_students=bool(e.for_students), notes=e.notes,
+				campus=e.campus, mode_of_study=e.mode_of_study,
+			)
+		)
 	if staff:
 		for m in frappe.get_all(
 			"Committee Meeting",

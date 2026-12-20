@@ -49,8 +49,13 @@ def payments(view: str = "received", search: str | None = None) -> dict:
 			order_by="creation desc",
 			limit=500,
 		)
+		from educore.finance import online_payments
+
+		can_resolve = bool(set(frappe.get_roles()) & set(online_payments.FINANCE_ROLES))
 		for r in rows:
 			r["creation"] = str(r.creation)
+			# DPO answered something EduCore cannot act on, or it expired while pending: Finance books or closes it
+			r["can_resolve"] = can_resolve and r.status in (online_payments.ATTENTION, online_payments.EXPIRED)
 		if search:
 			q = search.strip().lower()
 			rows = [r for r in rows if q in f"{r.name} {r.student or ''} {r.applicant or ''} {r.payer_name or ''}".lower()]
@@ -78,23 +83,40 @@ def payments(view: str = "received", search: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def assign(bank_transaction: str, student: str | None = None, sponsor: str | None = None) -> dict:
-	"""A deposit without a usable student or sponsor number, recorded as that student's or sponsor's payment"""
+def assign(bank_transaction: str, student: str | None = None, sponsor: str | None = None, reason: str | None = None) -> dict:
+	"""A deposit without a usable student or sponsor number, recorded as that student's or sponsor's payment. Who
+	assigned it and why are kept on the payment and on the student or sponsor: assignment is where money is most
+	easily sent to the wrong account."""
 	from educore.finance import sponsors
 
 	_require_role()
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Say how you know whose payment this is"))
 	if not flt(frappe.db.get_value("Bank Transaction", bank_transaction, "unallocated_amount")):
 		frappe.throw(_("{0} is already matched").format(bank_transaction))
 	if sponsor:
 		if not frappe.db.exists("Sponsor", sponsor):
 			frappe.throw(_("Choose a sponsor"))
-		return {"payment_entry": sponsors.record_payment(sponsor, bank_transaction)}
+		entry = sponsors.record_payment(sponsor, bank_transaction)
+		student_payments.note_assignment(entry, "Sponsor", sponsor, bank_transaction, reason)
+		return {"payment_entry": entry}
 	if not student or not frappe.db.exists("Student", student):
 		frappe.throw(_("Choose a student"))
 	entry = student_payments.record_payment(student, bank_transaction)
 	if not entry:
 		frappe.throw(_("{0} has no customer account to receive the payment").format(student))
+	student_payments.note_assignment(entry, "Student", student, bank_transaction, reason)
 	return {"payment_entry": entry}
+
+
+@frappe.whitelist(methods=["POST"])
+def resolve_online(name: str, book: int | str, reason: str) -> dict:
+	"""Finance, after checking DPO's portal: book an online payment as received, or close it"""
+	from educore.finance import online_payments
+
+	_require_role()
+	return {"status": online_payments.resolve(name, str(book) in ("1", "true", "True"), reason)}
 
 
 @frappe.whitelist(methods=["GET"])

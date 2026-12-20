@@ -23,8 +23,8 @@ from frappe.utils import add_days, cint, flt, getdate, now_datetime, nowdate
 
 SUBMITTED, IN_PROGRESS, RESOLVED, DECLINED, WITHDRAWN = "Submitted", "In progress", "Resolved", "Declined", "Withdrawn"
 OPEN = (SUBMITTED, IN_PROGRESS)
-#: the office a category names, and the position that works its queue
-OFFICES = {
+#: the offices a university starts with (Service Office records), and the position that works each queue
+STARTING_OFFICES = {
 	"Registry": "Registry Officer",
 	"Student Affairs": "Student Affairs Officer",
 	"Faculty": "Faculty Officer",
@@ -42,15 +42,26 @@ MAX_FILE_MB = 5
 #: the categories a university starts with (category, office, working days, fee, document needed, what to include)
 STARTING = (
 	("Letter of enrolment", "Registry", 2, 0, 0, "Who the letter is for (an embassy, an employer, a sponsor) and anything it must say."),
-	("ID card replacement", "Student Affairs", 5, 0, 0, "Whether the card was lost, stolen or damaged; a stolen card needs a police case number."),
+	("ID card replacement", "Registry", 5, 0, 0, "Whether the card was lost, stolen or damaged; a stolen card needs a police case number."),
 	("Change of name", "Registry", 5, 0, 1, "Your new name as it must appear; attach a certified copy of the document that changed it."),
 	("Results query", "Examinations", 5, 0, 0, "The module, the assessment or examination, and what you query."),
 	("IT account", "ICT", 1, 0, 0, "What does not work: signing in, email, Moodle or Wi-Fi."),
 )
 
 
+def offices() -> dict:
+	"""The offices in use (Service Office records) and the position that works each queue"""
+	rows = frappe.get_all("Service Office", filters={"disabled": 0}, fields=["name", "role"], order_by="name asc")
+	return {r.name: r.role for r in rows} if rows else dict(STARTING_OFFICES)
+
+
 def ensure_defaults():
-	"""From every migrate: a starting list of categories, while the university has none (the Registrar adjusts it)"""
+	"""From every migrate: the starting offices and categories, while the university has none (the Registrar adjusts
+	them)"""
+	if not frappe.db.count("Service Office"):
+		for office, role in STARTING_OFFICES.items():
+			if frappe.db.exists("Role", role):
+				frappe.get_doc({"doctype": "Service Office", "office_name": office, "role": role}).insert(ignore_permissions=True)
 	if frappe.db.count("Service Request Category"):
 		return
 	for name, office, days, fee, document, guidance in STARTING:
@@ -63,6 +74,7 @@ def ensure_defaults():
 				"fee": fee,
 				"needs_attachment": document,
 				"guidance": guidance,
+				"replaces_card": 1 if name == "ID card replacement" else 0,
 			}
 		).insert(ignore_permissions=True)
 
@@ -70,19 +82,45 @@ def ensure_defaults():
 def offices_of(roles: list[str] | None = None) -> list[str]:
 	"""The offices whose queues this person works (the Registrar oversees them all)"""
 	roles = set(roles if roles is not None else frappe.get_roles())
+	all_offices = offices()
 	if "Registrar" in roles:
-		return list(OFFICES)
-	return [office for office, role in OFFICES.items() if role in roles]
+		return list(all_offices)
+	return [office for office, role in all_offices.items() if role in roles]
 
 
 def due_on(start, working_days: int):
-	"""The day a request is due: this many working days (Monday to Friday) after it was asked"""
-	day, left = getdate(start), max(0, cint(working_days))
-	while left:
-		day = add_days(day, 1)
-		if day.weekday() < 5:
-			left -= 1
-	return day
+	"""The day a request is due: this many working days after it was asked, on the university's working week and
+	holidays (the staff holiday list)"""
+	from educore.institution import working_time
+
+	return working_time.add_working_days(start, max(0, cint(working_days)))
+
+
+def escalate_overdue():
+	"""Daily: an enquiry newly overdue is sent to its office's head (else the Registrars), once"""
+	from educore import notifications
+
+	for r in frappe.get_all(
+		"Service Request",
+		filters={"status": ("in", OPEN), "due_on": ("<", nowdate()), "escalated": 0},
+		fields=["name", "office", "category", "student_name", "due_on", "assigned_to"],
+		limit=500,
+	):
+		head = frappe.db.get_value("Service Office", r.office, "head") if r.office else None
+		users = [head] if head else [u for u in frappe.get_all("Has Role", filters={"role": "Registrar", "parenttype": "User"}, pluck="parent") if frappe.db.get_value("User", u, "enabled")]
+		for user in users:
+			notifications.email(
+				user,
+				_("Student enquiry overdue: {0}").format(r.category),
+				[
+					_("{0}'s enquiry ({1}) to {2} was due on {3}.").format(r.student_name, r.category, r.office, frappe.format(r.due_on, "Date")),
+					_("Being handled by {0}.").format(frappe.utils.get_fullname(r.assigned_to)) if r.assigned_to else _("No one has taken it yet."),
+				],
+				"enquiries?tab=overdue",
+				frappe.get_doc("Service Request", r.name),
+				_("Student enquiries"),
+			)
+		frappe.db.set_value("Service Request", r.name, "escalated", 1, update_modified=False)
 
 
 def overdue(doc) -> bool:
@@ -209,6 +247,15 @@ def close(doc, status: str, note: str):
 		frappe.throw(_("Tell the student why"))
 	if status == RESOLVED and charges.unpaid(doc.fee_invoice):
 		frappe.throw(_("Not resolved: the fee is not paid yet"))
+	if status == RESOLVED and frappe.db.get_value("Service Request Category", doc.category, "replaces_card"):
+		# the card is replaced here, by the Registry, its fee charged once: by the enquiry where the category has one
+		from educore.academics import cards
+
+		cards.require()
+		if cards.active(doc.student):
+			cards.replace(doc.student, note or doc.details, lost=True, charge=not flt(doc.fee))
+		else:
+			cards.issue(doc.student)
 	if status == DECLINED:
 		charges.cancel_if_unpaid(doc.fee_invoice)
 	doc.update({"status": status, "closed_by": frappe.session.user, "closed_on": now_datetime(), "outcome_note": note or None})

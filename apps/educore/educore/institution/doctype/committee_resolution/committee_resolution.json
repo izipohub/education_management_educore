@@ -29,8 +29,8 @@
    "fieldtype": "Data",
    "label": "Reference",
    "reqd": 1,
-   "unique": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "Unique within the committee"
   },
   {
    "fieldname": "resolved_on",

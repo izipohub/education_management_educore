@@ -8,16 +8,26 @@
 - The technician (or for a contractor's job, the Facilities Manager) marks it done with what was done; the
   reporter is told and may reopen it within the settings' days, saying why.
 - A reporter withdraws a fault not yet assigned.
+- Hours count as working hours (the working days and hours in Facilities Settings, on the staff holiday list's
+  working days) or round the clock, as the university sets; default working hours, 08:00 to 17:00.
+- A fault past its target is escalated by the hourly check: the campus's Facilities Managers are emailed, and
+  after the second interval (Facilities Settings, escalate_after times the target, default 2) their line managers.
+- An assigned fault may be put on hold (waiting for parts or a contractor), with the reason: the clock stops, and
+  the target moves on by the time it was held.
+- A reopened fault has a new target, counted from when it was reopened.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, get_datetime, get_fullname, now_datetime
+from frappe.utils import add_to_date, cint, flt, get_datetime, get_fullname, now_datetime
 
 from educore.facilities import bookings
 
 SETTINGS = "Facilities Settings"
-REPORTED, ASSIGNED, DONE, WITHDRAWN = "Reported", "Assigned", "Done", "Withdrawn"
+REPORTED, ASSIGNED, DONE, WITHDRAWN, ON_HOLD = "Reported", "Assigned", "Done", "Withdrawn", "On hold"
+WORKING_HOURS, ALL_HOURS = "Working hours", "All hours"
+#: Facilities Settings: a default written once where the site has none
+CLOCK_DEFAULTS = {"fault_clock": WORKING_HOURS, "work_day_starts": "08:00:00", "work_day_ends": "17:00:00", "escalate_after": 2}
 PRIORITIES = ("Urgent", "High", "Normal", "Low")
 OPEN = (REPORTED, ASSIGNED)
 
@@ -45,6 +55,10 @@ def ensure_defaults():
 		if not cint(doc.get(field)):
 			doc.set(field, value)
 			changed = True
+	for field, value in CLOCK_DEFAULTS.items():
+		if not doc.get(field):
+			doc.set(field, value)
+			changed = True
 	if changed:
 		doc.flags.ignore_permissions = True
 		doc.save()
@@ -56,14 +70,42 @@ def validate_settings(doc):
 		frappe.throw(_("Each priority is fixed within more hours than the one above it"))
 	if cint(doc.reopen_days) < 1:
 		frappe.throw(_("Allow at least a day to reopen"))
+	if doc.get("fault_clock") == WORKING_HOURS and doc.get("work_day_starts") and doc.get("work_day_ends"):
+		from frappe.utils import get_time
+
+		if get_time(doc.work_day_ends) <= get_time(doc.work_day_starts):
+			frappe.throw(_("The working day ends after it starts"))
+	if doc.get("escalate_after") is not None and flt(doc.escalate_after) and flt(doc.escalate_after) <= 1:
+		frappe.throw(_("Escalate further after more than once the target"))
 
 
 def hours_for(priority: str) -> int:
 	return cint(frappe.get_cached_doc(SETTINGS).get(f"{priority.lower()}_hours")) or 72
 
 
-def _due(doc):
-	return add_to_date(get_datetime(doc.creation or now_datetime()), hours=hours_for(doc.priority or "Normal"))
+def _setting(field: str):
+	return frappe.get_cached_doc(SETTINGS).get(field) or CLOCK_DEFAULTS[field]
+
+
+def add_hours(start, hours: float):
+	"""start plus the hours, as the university counts them (working hours or round the clock)"""
+	if _setting("fault_clock") == ALL_HOURS:
+		return add_to_date(get_datetime(start), hours=hours)
+	from educore.institution import working_time
+
+	return working_time.add_working_hours(start, hours, _setting("work_day_starts"), _setting("work_day_ends"))
+
+
+def hours_between(start, end) -> float:
+	if _setting("fault_clock") == ALL_HOURS:
+		return max((get_datetime(end) - get_datetime(start)).total_seconds() / 3600, 0)
+	from educore.institution import working_time
+
+	return working_time.working_hours_between(start, end, _setting("work_day_starts"), _setting("work_day_ends"))
+
+
+def _due(doc, since=None):
+	return add_hours(since or doc.creation or now_datetime(), hours_for(doc.priority or "Normal"))
 
 
 def report(values: dict, photo: tuple[bytes, str] | None = None, priority: str | None = None):
@@ -187,6 +229,8 @@ def reopen(name: str, note: str):
 	doc.status = ASSIGNED
 	doc.reopened = cint(doc.reopened) + 1
 	doc.reopen_note, doc.done_on = note, None
+	# a new target from now, and escalated afresh
+	doc.due_by, doc.escalated = _due(doc, now_datetime()), 0
 	doc.flags.ignore_permissions = True
 	doc.save()
 	from educore.facilities import notify
@@ -207,3 +251,74 @@ def withdraw(name: str):
 
 def overdue(doc) -> bool:
 	return doc.status in OPEN and bool(doc.due_by) and get_datetime(doc.due_by) < now_datetime()
+
+
+def can_hold(doc, user: str | None = None) -> bool:
+	user = user or frappe.session.user
+	return user == doc.technician_user or is_manager(doc, user)
+
+
+def hold(name: str, reason: str):
+	"""Waiting for parts or a contractor: the clock stops"""
+	doc = frappe.get_doc("Maintenance Request", name)
+	if not can_hold(doc):
+		frappe.throw(_("Put on hold by the technician or the Facilities Manager"), frappe.PermissionError)
+	if doc.status != ASSIGNED:
+		frappe.throw(_("Only an assigned fault is put on hold"))
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Say what it waits for"))
+	doc.status, doc.hold_reason, doc.held_since = ON_HOLD, reason, now_datetime()
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return doc
+
+
+def resume(name: str):
+	"""Back to work: the target moves on by the time it was held"""
+	doc = frappe.get_doc("Maintenance Request", name)
+	if not can_hold(doc):
+		frappe.throw(_("Taken off hold by the technician or the Facilities Manager"), frappe.PermissionError)
+	if doc.status != ON_HOLD:
+		frappe.throw(_("This fault is not on hold"))
+	if doc.due_by and doc.held_since:
+		left = hours_between(doc.held_since, doc.due_by)
+		doc.due_by = add_hours(now_datetime(), left) if left > 0 else now_datetime()
+	doc.status, doc.held_since = ASSIGNED, None
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return doc
+
+
+def _line_managers(users: list[str]) -> list[str]:
+	out = []
+	for user in users:
+		boss = frappe.db.get_value("Employee", {"user_id": user, "status": "Active"}, "reports_to")
+		boss_user = frappe.db.get_value("Employee", boss, "user_id") if boss else None
+		if boss_user and boss_user not in out and boss_user not in users:
+			out.append(boss_user)
+	return out
+
+
+def escalate():
+	"""Hourly: a fault past its target is sent to the campus's Facilities Managers; past the second interval
+	(escalate_after times the target) to their line managers"""
+	from educore.facilities import notify
+
+	factor = flt(_setting("escalate_after")) or 2
+	for row in frappe.get_all(
+		"Maintenance Request",
+		filters={"status": ("in", OPEN), "due_by": ("<", now_datetime()), "escalated": ("<", 2)},
+		fields=["name", "campus", "priority", "due_by", "escalated"],
+		limit=500,
+	):
+		managers = bookings.managers(row.campus)
+		level = cint(row.escalated)
+		if level < 1:
+			notify.fault_overdue(frappe.get_doc("Maintenance Request", row.name), managers)
+			level = 1
+		second = add_hours(row.due_by, hours_for(row.priority or "Normal") * (factor - 1))
+		if level < 2 and get_datetime(second) < now_datetime():
+			notify.fault_overdue(frappe.get_doc("Maintenance Request", row.name), _line_managers(managers), further=True)
+			level = 2
+		frappe.db.set_value("Maintenance Request", row.name, "escalated", level, update_modified=False)

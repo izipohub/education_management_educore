@@ -34,6 +34,10 @@ def create() -> int:
 			d.investigate(doc)
 			doc.investigation_note = "Spoke to the student and two classmates; she admits it and apologised."
 			doc.save(ignore_permissions=True)
+			# the student is told the allegation and gives her account before the decision
+			d.notify_student(doc, "Playing loud music and refusing to stop during the CMP1511 laboratory session on " + frappe.format(add_days(nowdate(), -6), "Date") + ".")
+			_as(frappe.db.get_value("Student", ndapewa, "user"), lambda: d.respond(frappe.get_doc("Disciplinary Case", case.name), "I am sorry. I did not think it disturbed others; it will not happen again."))
+			doc = frappe.get_doc("Disciplinary Case", case.name)
 			d.decide(doc, d.RESPONSIBLE, d.WRITTEN_WARNING, "A first offence, admitted; a repeat will go to the disciplinary committee.")
 
 		_as(officer, decide)

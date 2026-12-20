@@ -50,6 +50,35 @@
    "reqd": 1
   },
   {
+   "fieldname": "fault_clock",
+   "fieldtype": "Select",
+   "label": "Fault Hours Count",
+   "options": "Working hours\nAll hours",
+   "default": "Working hours",
+   "description": "Working hours: only between the working day's start and end, on working days (the staff holiday list). All hours: round the clock."
+  },
+  {
+   "fieldname": "work_day_starts",
+   "fieldtype": "Time",
+   "label": "Working Day Starts",
+   "default": "08:00:00",
+   "depends_on": "eval:doc.fault_clock!='All hours'"
+  },
+  {
+   "fieldname": "work_day_ends",
+   "fieldtype": "Time",
+   "label": "Working Day Ends",
+   "default": "17:00:00",
+   "depends_on": "eval:doc.fault_clock!='All hours'"
+  },
+  {
+   "fieldname": "escalate_after",
+   "fieldtype": "Float",
+   "label": "Escalate Further After (Times the Target)",
+   "default": "2",
+   "description": "A fault past its target is sent to the Facilities Managers; past this many times the target, to their line managers too."
+  },
+  {
    "fieldname": "hire_item",
    "fieldtype": "Link",
    "label": "Item Invoiced for Outside Hire",

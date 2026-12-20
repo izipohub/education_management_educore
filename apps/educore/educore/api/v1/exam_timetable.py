@@ -8,7 +8,7 @@ from frappe.utils import cint, getdate
 
 from educore.academics import exam_permits
 from educore.academics import exam_timetable as et
-from educore.academics.timetable import SEMESTERS
+from educore.academics.timetable import semesters_of
 from educore.access import approvals
 from educore.access.scope import campuses
 
@@ -55,7 +55,7 @@ def _to_schedule(session: dict, campus: str, scheduled: set[str]) -> list[dict]:
 		if g.name in scheduled:
 			continue
 		runs = _semester_of(g.course)
-		if runs != session["semester"] and not (runs == "Year" and session["semester"] == SEMESTERS[-1]):
+		if runs != session["semester"] and not (runs == "Year" and session["semester"] == semesters_of(session["academic_year"])[-1]):
 			continue
 		sitting = len(et.sitters(g.name, session["kind"]))
 		if not sitting:
@@ -116,7 +116,7 @@ def page(academic_year: str | None = None, session: str | None = None, campus: s
 		"to_schedule": _to_schedule(chosen, campus, {p["student_group"] for p in papers}) if chosen and campus else [],
 		"rooms": _rooms(campus) if campus else [],
 		"invigilators": _invigilators(campus) if campus else [],
-		"semesters": SEMESTERS,
+		"semesters": semesters_of(academic_year),
 		"kinds": (et.MAIN, et.SECOND),
 		"can_edit": _has(EDIT_ROLES),
 		"can_publish": approvals.can("exam_timetable"),

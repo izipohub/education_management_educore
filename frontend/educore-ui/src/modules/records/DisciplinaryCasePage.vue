@@ -27,6 +27,7 @@ import {
   evidenceUrl,
   getCase,
   investigateCase,
+  notifyStudent,
   scheduleHearing,
 } from "./discipline";
 
@@ -68,6 +69,13 @@ async function act(run: () => Promise<DisciplinaryCase>, done: string) {
   } finally {
     busy.value = false;
   }
+}
+
+// a minor case: the student is told the allegation and may respond before a decision
+const notifying = ref(false);
+const allegation = ref("");
+async function confirmNotify() {
+  if (await act(() => notifyStudent(props.name, allegation.value.trim()), "The student is told and may respond")) notifying.value = false;
 }
 
 // dismissing: no case to answer
@@ -188,11 +196,15 @@ const outcomes = [
       <template v-else-if="handling && c.status === 'Investigating'">
         <EcButton label="Dismiss" variant="ghost" :disabled="busy" @click="(dismissing = true), (dismissNote = '')" />
         <EcButton label="Send to a hearing" :disabled="busy" @click="openHearing" />
-        <EcButton label="Decide (minor)" variant="primary" :disabled="busy" @click="openDecision" />
+        <EcButton label="Tell the student (minor)" variant="primary" :disabled="busy" @click="(notifying = true), (allegation = c.incident)" />
+      </template>
+      <template v-else-if="handling && c.status === 'Notified'">
+        <EcButton label="Send to a hearing" variant="ghost" :disabled="busy" @click="openHearing" />
+        <EcButton v-if="c.can_decide_minor" label="Decide (minor)" variant="primary" :disabled="busy" @click="openDecision" />
       </template>
       <template v-else-if="handling && c.status === 'Hearing'">
         <EcButton label="Change the hearing" variant="ghost" :disabled="busy" @click="openHearing" />
-        <EcButton label="Record the decision" variant="primary" :disabled="busy" @click="openDecision" />
+        <EcButton v-if="!c.reported_by_me" label="Record the decision" variant="primary" :disabled="busy" @click="openDecision" />
       </template>
       <EcButton v-else-if="c.can_decide_appeal" label="Record the appeal decision" variant="primary" :disabled="busy" @click="Object.assign(appeal, { open: true, outcome: 'Upheld', sanction: null, fine: 0, from: new Date(), until: null, note: '', body: c.appeals_decided_by, reference: '' })" />
     </template>
@@ -205,6 +217,14 @@ const outcomes = [
 
       <EcPanel v-if="c.investigation_note || c.investigated_by" title="Investigation" :note="c.investigated_by ?? undefined">
         <p class="text">{{ c.investigation_note || "Under way" }}</p>
+      </EcPanel>
+
+      <EcPanel v-if="c.allegation" title="The student's account" :note="c.response_due ? `Told ${formatDate(c.response_due)} is the last day to respond` : undefined">
+        <dl class="ec-facts stacked">
+          <div><dt>Allegation</dt><dd>{{ c.allegation }}</dd></div>
+          <div><dt>Response</dt><dd class="text">{{ c.student_response ?? (c.status === "Notified" ? `None yet; a decision waits until after ${formatDate(c.response_due)}` : "None given") }}</dd></div>
+        </dl>
+        <p v-if="c.reported_by_me" class="ec-muted small">You reported this case, so someone else in Student Affairs decides it.</p>
       </EcPanel>
 
       <EcPanel v-if="c.charge" title="Hearing" :note="c.hearing_on ? `${formatDate(c.hearing_on)} ${c.hearing_on.slice(11, 16)} · ${c.hearing_venue}` : undefined">
@@ -239,6 +259,16 @@ const outcomes = [
     </template>
   </RecordPage>
 
+  <EcModal v-model:open="notifying" title="Tell the student the allegation" description="The student is emailed and may give their account on My studies; nothing is decided before they respond or the days to respond pass">
+    <EcField label="Allegation" for="notify-allegation" hint="As the student reads it">
+      <Textarea id="notify-allegation" v-model="allegation" rows="3" auto-resize fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="notifying = false" />
+      <EcButton label="Tell the student" variant="primary" :loading="busy" :disabled="!allegation.trim()" @click="confirmNotify" />
+    </template>
+  </EcModal>
+
   <EcModal v-model:open="dismissing" title="Dismiss the case" description="No case to answer. The student was never told of it">
     <EcField label="Why" for="dismiss-note">
       <Textarea id="dismiss-note" v-model="dismissNote" rows="3" auto-resize fluid />
@@ -256,7 +286,7 @@ const outcomes = [
       </EcField>
       <div class="pair">
         <EcField label="Date and time" for="h-on">
-          <DatePicker v-model="hearing.on" input-id="h-on" show-time hour-format="24" date-format="dd-mm-yy" :min-date="new Date()" fluid />
+          <DatePicker v-model="hearing.on" input-id="h-on" show-time hour-format="24" date-format="dd-mm-yy" :min-date="c?.hearing_from ? new Date(`${c.hearing_from}T00:00:00`) : new Date()" fluid />
         </EcField>
         <EcField label="Venue" for="h-venue">
           <InputText id="h-venue" v-model="hearing.venue" fluid />

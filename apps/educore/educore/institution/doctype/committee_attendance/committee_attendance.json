@@ -1,0 +1,52 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 15:30:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "module": "Institution",
+ "name": "Committee Attendance",
+ "owner": "Administrator",
+ "modified": "2026-12-19 15:30:00.000000",
+ "modified_by": "Administrator",
+ "field_order": [
+  "member_name",
+  "user",
+  "member_role",
+  "attendance"
+ ],
+ "fields": [
+  {
+   "fieldname": "member_name",
+   "fieldtype": "Data",
+   "label": "Member",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User"
+  },
+  {
+   "fieldname": "member_role",
+   "fieldtype": "Data",
+   "label": "Role",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "attendance",
+   "fieldtype": "Select",
+   "label": "Attendance",
+   "options": "Present\nApologies\nAbsent",
+   "in_list_view": 1,
+   "reqd": 1
+  }
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

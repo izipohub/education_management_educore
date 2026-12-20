@@ -23,6 +23,8 @@ export interface Slot {
   room: string;
   room_name: string;
   kind: string;
+  /** the teaching weeks it meets in (1-7, odd, even); blank: every week */
+  weeks?: string | null;
   lecturers: string[];
 }
 
@@ -62,7 +64,7 @@ export interface TimetablePage {
   can_edit_rooms: boolean;
 }
 
-export type SlotInput = Partial<Pick<Slot, "name">> & Pick<Slot, "student_group" | "semester" | "day" | "start_time" | "end_time" | "room" | "kind">;
+export type SlotInput = Partial<Pick<Slot, "name" | "weeks">> & Pick<Slot, "student_group" | "semester" | "day" | "start_time" | "end_time" | "room" | "kind">;
 export type RoomInput = Partial<Pick<Room, "name">> & Omit<Room, "name"> & { campus: string };
 
 export const timetablePage = (params: { campus?: string | null; academic_year?: string | null; semester?: string | null }) =>

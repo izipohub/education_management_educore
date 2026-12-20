@@ -78,7 +78,7 @@ class TestServiceRequests(IntegrationTestCase):
 		self.assertTrue(invoice)
 		self.assertEqual(frappe.db.get_value("Sales Invoice", invoice, "grand_total"), 150)
 		self.assertTrue(mine["fee_unpaid"])
-		frappe.set_user("student-affairs-officer.kmp@educore.localhost")
+		frappe.set_user(REGISTRY_KMP)  # card replacements are the Registry's
 		self.assertRaises(frappe.ValidationError, api.resolve, mine["name"], "")  # not paid
 		self.assertRaises(frappe.ValidationError, api.decline, mine["name"], " ")  # the reason first
 		api.decline(mine["name"], "Report the loss to the police first, then ask again with the case number")
@@ -92,6 +92,45 @@ class TestServiceRequests(IntegrationTestCase):
 		self.assertTrue(frappe.db.get_value("Service Request", doc.name, "attachment"))
 		frappe.set_user("student1.osh@educore.localhost")
 		self.assertRaises(frappe.PermissionError, api.document, doc.name)
+
+	def test_an_id_card_enquiry_replaces_the_card_and_an_overdue_one_reaches_the_head(self):
+		from educore.academics import cards
+
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Service Request Category", "ID card replacement", "office"), "Registry")
+		frappe.db.set_value("Service Request Category", "ID card replacement", {"fee": 0, "replaces_card": 1})
+		frappe.db.set_single_value("Registration Settings", "card_replacement_fee", 150)
+		frappe.db.set_value("Student", self.student, "image", "/files/no-such-photo.jpg")
+		frappe.set_user(REGISTRY_KMP)
+		old = cards.issue(self.student).name
+		mine = self._ask("ID card replacement", "Lost on the bus")
+		frappe.set_user(REGISTRY_KMP)
+		api.resolve(mine["name"], "Lost card replaced")
+		self.assertEqual(frappe.db.get_value("Student Card", old, "status"), cards.LOST)
+		new = cards.active(self.student)
+		self.assertEqual(new.replaces, old)
+		self.assertTrue(new.fee_invoice)  # the enquiry had no fee: the card's replacement fee is charged, once
+
+		# an enquiry past its date: the office's head is told once
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Service Office", "Registry", "head", "registrar@educore.localhost")
+		late = self._ask()
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Service Request", late["name"], "due_on", frappe.utils.add_days(frappe.utils.nowdate(), -1))
+		sr.escalate_overdue()
+		self.assertEqual(frappe.db.get_value("Service Request", late["name"], "escalated"), 1)
+
+	def test_the_registrar_keeps_the_offices(self):
+		frappe.set_user(REGISTRY_KMP)
+		self.assertRaises(frappe.PermissionError, api.save_office, {"office_name": "Library", "role": "Registry Officer"})
+		frappe.set_user("registrar@educore.localhost")
+		self.assertRaises(frappe.ValidationError, api.save_office, {"office_name": "Library", "role": "No such role"})
+		page = api.save_office({"office_name": "Library", "role": "Registry Officer"})
+		self.assertIn("Library", page["offices"])
+		api.save_category({"category_name": "Library fine query", "office": "Library", "response_days": 3})
+		self.assertIn("Library", sr.offices_of(["Registry Officer"]))
+		api.save_office({"name": "Library", "role": "Registry Officer", "disabled": 1})
+		self.assertNotIn("Library", sr.offices())
 
 	def test_the_student_withdraws_before_it_is_taken(self):
 		mine = self._ask()

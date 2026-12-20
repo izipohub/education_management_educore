@@ -29,6 +29,21 @@ export interface Meeting {
   status: "Scheduled" | "Held" | "Cancelled";
   venue: string | null;
   notes: string | null;
+  /** who attended a meeting held, and whether enough were present to decide */
+  attendance?: Attendance[];
+  present?: number;
+  quorum?: number;
+  quorate?: 0 | 1;
+  /** a draft until a later meeting confirms them */
+  minutes?: string | null;
+  minutes_status?: "Draft" | "Confirmed" | null;
+  minutes_confirmed_at?: string | null;
+}
+export interface Attendance {
+  member_name: string;
+  user?: string | null;
+  member_role?: string | null;
+  attendance: "Present" | "Apologies" | "Absent";
 }
 
 export interface Resolution {
@@ -52,6 +67,9 @@ export interface Committee {
   faculty_name: string | null;
   active: boolean;
   terms_of_reference: string | null;
+  /** members present for it to decide; own_quorum is the committee's own number, if set */
+  quorum: number;
+  own_quorum: number | null;
   members: Member[];
   meetings: Meeting[];
   resolutions: Resolution[];
@@ -65,7 +83,15 @@ export interface Committee {
   confidential?: boolean;
 }
 
-export type CommitteeInput = { committee_name?: string; kind: string; faculty: string | null; active: boolean; terms_of_reference: string; members: Member[] };
+export type CommitteeInput = {
+  committee_name?: string;
+  kind: string;
+  faculty: string | null;
+  active: boolean;
+  terms_of_reference: string;
+  members: Member[];
+  quorum?: number | null;
+};
 
 const API = "educore.api.v1.committees";
 export const listCommittees = () => get<{ rows: CommitteeRow[]; can_edit: boolean; secretary_of: string[] }>(`${API}.committees`);
@@ -81,6 +107,9 @@ export const saveResolution = (
   name: string | null,
   values: { reference: string; resolved_on: string; title: string; decision: string; meeting: string | null },
 ) => post<Committee>(`${API}.save_resolution`, { committee_name, ...(name ? { name } : {}), ...values });
+export const saveAttendance = (meeting: string, rows: Attendance[]) => post<Committee>(`${API}.save_attendance`, { meeting, rows: JSON.stringify(rows) });
+export const saveMinutes = (meeting: string, minutes: string) => post<Committee>(`${API}.save_minutes`, { meeting, minutes });
+export const confirmMinutes = (meeting: string, at_meeting: string) => post<Committee>(`${API}.confirm_minutes`, { meeting, at_meeting });
 export const rescindResolution = (name: string, reason: string) => post<Committee>(`${API}.rescind_resolution`, { name, reason });
 export const listResolutions = (committee_name: string) =>
   get<{ value: string; label: string; resolved_on: string }[]>(`${API}.resolutions`, { committee_name });

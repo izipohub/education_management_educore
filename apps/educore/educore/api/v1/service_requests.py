@@ -187,15 +187,16 @@ def document(name: str, message: int | str | None = None):
 
 @frappe.whitelist(methods=["GET"])
 def categories() -> dict:
-	if not set(frappe.get_roles()) & set((*SETUP_ROLES, *sr.OFFICES.values())):
+	if not set(frappe.get_roles()) & set((*SETUP_ROLES, *sr.offices().values())):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	return {
 		"rows": frappe.get_all(
 			"Service Request Category",
-			fields=["name", "office", "response_days", "fee", "needs_attachment", "guidance", "disabled"],
+			fields=["name", "office", "replaces_card", "response_days", "fee", "needs_attachment", "guidance", "disabled"],
 			order_by="disabled asc, name asc",
 		),
-		"offices": list(sr.OFFICES),
+		"offices": list(sr.offices()),
+		"office_rows": frappe.get_all("Service Office", fields=["name", "role", "head", "disabled"], order_by="disabled asc, name asc"),
 		"can_edit": bool(set(frappe.get_roles()) & set(SETUP_ROLES)),
 	}
 
@@ -210,12 +211,13 @@ def save_category(data: dict | str) -> dict:
 	new_name = (data.get("category_name") or name).strip()
 	if not new_name:
 		frappe.throw(_("Name the category"))
-	if data.get("office") not in sr.OFFICES:
+	if data.get("office") not in sr.offices():
 		frappe.throw(_("Choose the office that handles it"))
 	if cint(data.get("response_days")) < 0 or flt(data.get("fee")) < 0:
 		frappe.throw(_("Days and fee cannot be negative"))
 	values = {
 		"office": data["office"],
+		"replaces_card": cint(data.get("replaces_card")),
 		"response_days": cint(data.get("response_days")),
 		"fee": flt(data.get("fee"), 2),
 		"needs_attachment": cint(data.get("needs_attachment")),
@@ -233,3 +235,45 @@ def save_category(data: dict | str) -> dict:
 			frappe.throw(_("{0} exists already").format(new_name))
 		frappe.get_doc({"doctype": "Service Request Category", "category_name": new_name, **values}).insert(ignore_permissions=True)
 	return categories()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_office(data: dict | str) -> dict:
+	"""An office added or changed: its name, the position that works its queue, its head (told when an enquiry is
+	overdue)"""
+	if not set(frappe.get_roles()) & set(SETUP_ROLES):
+		frappe.throw(_("Enquiry offices are the Registrar's"), frappe.PermissionError)
+	data = frappe.parse_json(data)
+	name = (data.get("name") or "").strip()
+	office = (data.get("office_name") or name).strip()
+	if not office:
+		frappe.throw(_("Name the office"))
+	role = data.get("role")
+	if not role or not frappe.db.exists("Role", role):
+		frappe.throw(_("Choose the position that works the queue"))
+	head = data.get("head") or None
+	if head and not frappe.db.exists("User", {"name": head, "enabled": 1}):
+		frappe.throw(_("No such user: {0}").format(head))
+	values = {"role": role, "head": head, "disabled": cint(data.get("disabled"))}
+	if name:
+		if office != name:
+			frappe.throw(_("An office keeps its name: mark it not in use and add another"))
+		doc = frappe.get_doc("Service Office", name)
+		doc.update(values)
+		doc.save(ignore_permissions=True)
+	else:
+		if frappe.db.exists("Service Office", office):
+			frappe.throw(_("{0} exists already").format(office))
+		frappe.get_doc({"doctype": "Service Office", "office_name": office, **values}).insert(ignore_permissions=True)
+	return categories()
+
+
+@frappe.whitelist(methods=["GET"])
+def office_options() -> dict:
+	"""The positions an office's queue can be worked by, and the staff who may head it"""
+	if not set(frappe.get_roles()) & set(SETUP_ROLES):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	return {
+		"roles": frappe.get_all("Role", filters={"desk_access": 1, "disabled": 0, "name": ("not in", ("Administrator", "Guest", "All"))}, pluck="name", order_by="name asc"),
+		"users": frappe.get_all("Employee", filters={"status": "Active", "user_id": ("is", "set")}, fields=["user_id as name", "employee_name"], order_by="employee_name asc", limit=0),
+	}

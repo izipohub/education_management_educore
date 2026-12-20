@@ -128,11 +128,11 @@ def close_room(room: str, from_date: str, to_date: str, reason: str) -> dict:
 		frappe.throw(_("The closure has already ended"))
 	if not (reason or "").strip():
 		frappe.throw(_("Say why it is closed"))
-	start, end = f"{from_date} 00:00:00", f"{to_date} 23:59:59"
-	booked = rooms.booked("room", room, start, end)
 	frappe.get_doc({"doctype": "Room Closure", "room": room, "from_date": from_date, "to_date": to_date, "reason": reason.strip()}).insert(ignore_permissions=True)
 	out = room_list(campus)
-	out["affected"] = booked
+	# bookings in the room are cancelled and their bookers told; classes and papers are listed for the timetable
+	# and examinations officers to move
+	out["affected"] = rooms.close_affecting(room, from_date, to_date, reason.strip())
 	return out
 
 

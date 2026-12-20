@@ -93,9 +93,26 @@ class TestStudentPayments(IntegrationTestCase):
 		student_payments.match_bank_transactions()
 		frappe.set_user("student-fees-officer@educore.localhost")
 		self.assertIn(line, [r["name"] for r in api.payments("waiting")["rows"]])
-		api.assign(line, self.student)
+		self.assertRaises(frappe.ValidationError, api.assign, line, self.student)  # no reason given
+		entry = api.assign(line, self.student, reason="Proof of payment emailed by the student")["payment_entry"]
 		self.assertNotIn(line, [r["name"] for r in api.payments("waiting")["rows"]])
-		self.assertRaises(frappe.ValidationError, api.assign, line, self.student)
+		self.assertRaises(frappe.ValidationError, api.assign, line, self.student, reason="Again")
+		# who assigned it, and why, stay on the payment and the student
+		self.assertIn("student-fees-officer@educore.localhost", frappe.db.get_value("Payment Entry", entry, "remarks"))
+		self.assertTrue(frappe.db.exists("Comment", {"reference_doctype": "Student", "reference_name": self.student, "content": ("like", f"%{entry}%")}))
+
+	def test_a_number_the_bank_wrote_without_hyphens_is_found(self):
+		compact = self.student.replace("-", "")
+		self.assertEqual(student_payments.student_numbers_in(f"FEES PAYMENT{compact}"), [self.student])
+		self.assertEqual(student_payments.student_numbers_in(f"FNB {compact[:3]} {compact[3:]}"), [self.student])
+		self.assertEqual(student_payments.student_numbers_in("STUDENT FEES 2026"), [])
+
+	def test_the_online_payment_account_is_not_matched_from_the_statement(self):
+		dpo = frappe.db.get_single_value("Admission Settings", "fee_bank_account")
+		before = frappe.db.get_single_value("Online Payment Settings", "bank_account")
+		self.addCleanup(frappe.db.set_single_value, "Online Payment Settings", "bank_account", before)
+		frappe.db.set_single_value("Online Payment Settings", "bank_account", dpo)
+		self.assertNotIn(dpo, student_payments._university_bank_accounts())
 
 	def test_a_line_naming_two_students_is_left_for_finance(self):
 		other = frappe.db.get_value("Student", {"student_name": "Martha Shilongo"}, "name")

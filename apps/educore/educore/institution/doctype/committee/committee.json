@@ -57,6 +57,12 @@
    "label": "Terms of Reference"
   },
   {
+   "fieldname": "quorum",
+   "fieldtype": "Int",
+   "label": "Quorum",
+   "description": "Members present for the committee to decide. Blank: more than half of the members in office."
+  },
+  {
    "fieldname": "members_section",
    "fieldtype": "Section Break",
    "label": "Members"

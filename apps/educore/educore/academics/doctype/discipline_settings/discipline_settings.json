@@ -28,11 +28,35 @@
    "label": "Appeals Are Decided By",
    "default": "Senate Disciplinary Appeals Committee",
    "description": "The committee whose decision the Registrar records (one of the university's committees)."
+  },
+  {
+   "fieldname": "response_days",
+   "fieldtype": "Int",
+   "label": "Days the Student Has to Respond",
+   "default": "5",
+   "description": "In a minor case, after the student is told the allegation and before Student Affairs decides (unless they respond sooner)"
+  },
+  {
+   "fieldname": "hearing_notice_days",
+   "fieldtype": "Int",
+   "label": "Hearing Notice (Working Days)",
+   "default": "5",
+   "description": "The least notice of a disciplinary hearing"
+  },
+  {
+   "fieldname": "sanctions_wait_for_appeal",
+   "fieldtype": "Check",
+   "label": "Suspension and Expulsion Wait for the Appeal",
+   "default": "0",
+   "description": "Off: a suspension or expulsion acts at once. On: it acts once the time to appeal has passed, or the appeal is decided."
   }
  ],
  "field_order": [
   "appeal_days",
-  "appeal_body"
+  "appeal_body",
+  "response_days",
+  "hearing_notice_days",
+  "sanctions_wait_for_appeal"
  ],
  "issingle": 1,
  "track_changes": 1,
