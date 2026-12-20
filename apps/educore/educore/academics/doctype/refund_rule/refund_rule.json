@@ -1,0 +1,40 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 14:00:00.000000",
+ "description": "A step of the refund schedule: withdrawing up to so many days after classes start refunds this share of the fees",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "within_days",
+  "share"
+ ],
+ "fields": [
+  {
+   "fieldname": "within_days",
+   "fieldtype": "Int",
+   "label": "Up to Days After Classes Start",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "share",
+   "fieldtype": "Percent",
+   "label": "Share Refunded",
+   "in_list_view": 1,
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 1,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Academics",
+ "name": "Refund Rule",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

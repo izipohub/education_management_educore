@@ -43,6 +43,8 @@ const types = computed(() => [
 const offerings = computed(() =>
   (state.value?.transfer_offerings ?? []).map((o) => ({ value: o.name, label: `${o.campus}, ${o.mode_of_study.toLowerCase()}` })),
 );
+/** the registration date: no earlier last day attending can be given */
+const registeredOn = computed(() => (state.value?.registered_on ? new Date(`${state.value.registered_on}T00:00:00`) : undefined));
 const ready = computed(() => {
   if (!reason.value.trim()) return false;
   if (type.value === "Campus transfer") return Boolean(toOffering.value && fromYear.value);
@@ -111,8 +113,13 @@ const describe = describeRequest;
           <Select v-model="fromYear" input-id="move-from" :options="state?.transfer_years ?? []" fluid />
         </EcField>
       </template>
-      <EcField v-if="type !== 'Campus transfer'" label="Last day attending" for="last-day">
-        <DatePicker v-model="lastDay" input-id="last-day" date-format="dd-mm-yy" show-icon fluid :max-date="new Date()" />
+      <EcField
+        v-if="type !== 'Campus transfer'"
+        label="Last day attending"
+        for="last-day"
+        hint="The last day you attended classes. The refund counts from this day or the day you ask, as the university's rules say"
+      >
+        <DatePicker v-model="lastDay" input-id="last-day" date-format="dd-mm-yy" show-icon fluid :min-date="registeredOn" :max-date="new Date()" />
       </EcField>
       <EcField v-if="type === 'Interruption'" label="Returning in" for="return-year">
         <Select v-model="returnYear" input-id="return-year" :options="state?.return_years ?? []" fluid />

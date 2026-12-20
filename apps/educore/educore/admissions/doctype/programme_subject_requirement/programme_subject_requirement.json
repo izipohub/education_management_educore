@@ -19,12 +19,11 @@
   },
   {
    "fieldname": "level",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "label": "At Least Level",
-   "options": "NSSCO\nNSSCAS\nNSSCH",
-   "default": "NSSCO",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "A school-leaving level from Admission Settings"
   },
   {
    "fieldname": "grade",
@@ -37,7 +36,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-22 16:00:00.000000",
+ "modified": "2026-12-19 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admissions",
  "name": "Programme Subject Requirement",

@@ -1,0 +1,97 @@
+{
+ "creation": "2026-12-19 14:30:00.000000",
+ "modified": "2026-12-19 14:30:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "index_web_pages_for_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Sitting Exception",
+ "autoname": "SITEX-.YYYY.-.#####",
+ "track_changes": 1,
+ "title_field": "student_name",
+ "description": "The Examinations Office lets one student sit one paper though not cleared (educore.academics.exam_permits)",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Examinations Officer",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Internal Auditor",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "field_order": [
+  "student",
+  "student_name",
+  "paper",
+  "reason",
+  "granted_by",
+  "granted_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student name",
+   "fetch_from": "student.student_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "paper",
+   "fieldtype": "Link",
+   "label": "Examination paper",
+   "options": "Examination Paper",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Why",
+   "reqd": 1
+  },
+  {
+   "fieldname": "granted_by",
+   "fieldtype": "Link",
+   "label": "Granted by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "granted_on",
+   "fieldtype": "Datetime",
+   "label": "Granted on",
+   "read_only": 1
+  }
+ ]
+}
