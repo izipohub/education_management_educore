@@ -30,7 +30,7 @@ test("a member of staff asks to buy, and sees where the request goes", async ({ 
 
 test("the budget holder decides; returning says what to change", async ({ page }) => {
   await signIn(page, "campus-director.whk");
-  await page.getByRole("link", { name: "Purchase requests to approve" }).click();
+  await page.getByRole("link", { name: "Purchase requests" }).click();
   const row = page.getByRole("row").filter({ hasText: "Paper and toner for the Registry counter" });
   await expect(row).toContainText("Ester Nekongo");
   await row.getByRole("button", { name: "Return" }).click();

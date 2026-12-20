@@ -31,7 +31,7 @@ test("the avatar opens the profile: photo and password", async ({ page }) => {
 
   // notices by topic: email off for one, then back on (reruns start the same)
   await expect(page.getByText("Decisions about you and legal deadlines are always emailed")).toBeVisible();
-  const email = () => page.getByRole("switch", { name: "Requests to decide by email" });
+  const email = () => page.getByRole("switch", { name: "Requests pending your decision by email" });
   const was = await email().isChecked();
   await email().click();
   await expect(email()).toBeChecked({ checked: !was });
@@ -48,7 +48,7 @@ test("a student's menu leads to My studies", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: "My HR" })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "My profile" }).click();
   await expect(page.getByRole("switch", { name: "Results and examinations by email" })).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Requests to decide by email" })).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Requests pending your decision by email" })).toHaveCount(0);
   await page.getByRole("button", { name: "Your profile" }).click();
   await page.getByRole("menuitem", { name: "Sign out of EduCore" }).click();
   await expect(page.getByRole("dialog", { name: "Sign out?" })).toBeVisible();

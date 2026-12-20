@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PhoneField from "@/core/ui/PhoneField.vue";
-import Button from "primevue/button";
+import EcButton from "@/core/ui/EcButton.vue";
 import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
@@ -95,8 +95,8 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
       <template v-for="(row, index) in prior" :key="index">
       <div v-if="!isOpen('prior', index, priorDone(row))" class="row-line">
         <span>{{ priorLine(row) }}</span>
-        <Button label="Edit" text size="small" :aria-label="`Edit qualification ${index + 1}`" @click="open('prior', index)" />
-        <Button label="Remove" text severity="danger" size="small" :aria-label="`Remove qualification ${index + 1}`" @click="removeRow(prior, 'prior', index)" />
+        <EcButton variant="ghost" label="Edit" size="sm" :aria-label="`Edit qualification ${index + 1}`" @click="open('prior', index)" />
+        <EcButton variant="quiet-danger" label="Remove" size="sm" :aria-label="`Remove qualification ${index + 1}`" @click="removeRow(prior, 'prior', index)" />
       </div>
       <div v-else class="row-card">
         <div class="grid">
@@ -119,10 +119,10 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
             <InputNumber v-model="row.average" :input-id="`avg-${index}`" :min="0" :max="100" :max-fraction-digits="1" suffix="%" fluid />
           </div>
         </div>
-        <Button label="Remove" text severity="danger" size="small" :aria-label="`Remove qualification ${index + 1}`" @click="removeRow(prior, 'prior', index)" />
+        <EcButton variant="quiet-danger" label="Remove" size="sm" :aria-label="`Remove qualification ${index + 1}`" @click="removeRow(prior, 'prior', index)" />
       </div>
       </template>
-      <Button :label="prior.length ? 'Add another' : 'Add a qualification'" text @click="addPrior" />
+      <EcButton variant="ghost" :label="prior.length ? 'Add another' : 'Add a qualification'" @click="addPrior" />
     </section>
 
     <!-- work -->
@@ -138,8 +138,8 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
       <template v-for="(row, index) in employment" :key="index">
       <div v-if="!isOpen('job', index, jobDone(row))" class="row-line">
         <span>{{ jobLine(row) }}</span>
-        <Button label="Edit" text size="small" :aria-label="`Edit job ${index + 1}`" @click="open('job', index)" />
-        <Button label="Remove" text severity="danger" size="small" :aria-label="`Remove job ${index + 1}`" @click="removeRow(employment, 'job', index)" />
+        <EcButton variant="ghost" label="Edit" size="sm" :aria-label="`Edit job ${index + 1}`" @click="open('job', index)" />
+        <EcButton variant="quiet-danger" label="Remove" size="sm" :aria-label="`Remove job ${index + 1}`" @click="removeRow(employment, 'job', index)" />
       </div>
       <div v-else class="row-card">
         <div class="grid">
@@ -155,10 +155,10 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
           </div>
         </div>
         <div class="field"><label :for="`duties-${index}`">Main duties</label><Textarea :id="`duties-${index}`" v-model="row.duties" rows="2" auto-resize fluid /></div>
-        <Button label="Remove" text severity="danger" size="small" :aria-label="`Remove job ${index + 1}`" @click="removeRow(employment, 'job', index)" />
+        <EcButton variant="quiet-danger" label="Remove" size="sm" :aria-label="`Remove job ${index + 1}`" @click="removeRow(employment, 'job', index)" />
       </div>
       </template>
-      <Button :label="employment.length ? 'Add another job' : 'Add a job'" text @click="addJob" />
+      <EcButton variant="ghost" :label="employment.length ? 'Add another job' : 'Add a job'" @click="addJob" />
     </section>
 
     <!-- referees -->
@@ -168,8 +168,8 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
       <template v-for="(row, index) in referees" :key="index">
       <div v-if="!isOpen('ref', index, refereeDone(row))" class="row-line">
         <span>{{ refereeLine(row) }}</span>
-        <Button label="Edit" text size="small" :aria-label="`Edit referee ${index + 1}`" @click="open('ref', index)" />
-        <Button label="Remove" text severity="danger" size="small" :aria-label="`Remove referee ${index + 1}`" @click="removeRow(referees, 'ref', index)" />
+        <EcButton variant="ghost" label="Edit" size="sm" :aria-label="`Edit referee ${index + 1}`" @click="open('ref', index)" />
+        <EcButton variant="quiet-danger" label="Remove" size="sm" :aria-label="`Remove referee ${index + 1}`" @click="removeRow(referees, 'ref', index)" />
       </div>
       <div v-else class="row-card">
         <div class="grid">
@@ -179,10 +179,10 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
           <div class="field"><label :for="`ref-email-${index}`">Email</label><InputText :id="`ref-email-${index}`" v-model="row.email" type="email" fluid /></div>
           <div class="field"><label :for="`ref-phone-${index}`">Phone</label><PhoneField v-model="row.phone" :input-id="`ref-phone-${index}`" :dial-codes="dialCodes" :home-country="homeCountry" /></div>
         </div>
-        <Button label="Remove" text severity="danger" size="small" :aria-label="`Remove referee ${index + 1}`" @click="removeRow(referees, 'ref', index)" />
+        <EcButton variant="quiet-danger" label="Remove" size="sm" :aria-label="`Remove referee ${index + 1}`" @click="removeRow(referees, 'ref', index)" />
       </div>
       </template>
-      <Button v-if="referees.length < Math.max(refereesRequired, 3)" label="Add a referee" text @click="addReferee" />
+      <EcButton variant="ghost" v-if="referees.length < Math.max(refereesRequired, 3)" label="Add a referee" @click="addReferee" />
     </section>
   </div>
 </template>

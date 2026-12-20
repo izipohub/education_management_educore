@@ -5,12 +5,12 @@ import { type DetailsForm, detailsFrom, detailsToApi, emptyDetails } from "./det
 import StatusTag from "@/core/ui/StatusTag.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import AutoComplete from "primevue/autocomplete";
-import Button from "primevue/button";
+import EcButton from "@/core/ui/EcButton.vue";
 import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
-import ProgressSpinner from "primevue/progressspinner";
+import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import Select from "primevue/select";
 import SelectButton from "primevue/selectbutton";
 import Tag from "primevue/tag";
@@ -341,7 +341,7 @@ async function submit() {
 
 <template>
   <section class="application">
-    <div v-if="loading" class="loading"><ProgressSpinner style="width: 2.5rem; height: 2.5rem" aria-label="Loading" /></div>
+    <div v-if="loading" class="loading"><EcSkeleton shape="card" :rows="4" label="Loading" /></div>
     <Message v-else-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>
 
     <!-- no application yet -->
@@ -377,7 +377,7 @@ async function submit() {
           <label>Are you a citizen or permanent resident of {{ options.home_country }}?</label>
           <SelectButton v-model="start.international" :options="RESIDENCY" option-label="label" option-value="value" :allow-empty="false" aria-label="Residency" />
         </div>
-        <Button label="Start application" :loading="saving" :disabled="!start.intake || !start.pathway" @click="startApplication" />
+        <EcButton variant="primary" label="Start application" :loading="saving" :disabled="!start.intake || !start.pathway" @click="startApplication" />
       </template>
       <Message v-else severity="info" :closable="false">Applications are closed at the moment.</Message>
     </article>
@@ -391,11 +391,10 @@ async function submit() {
       <!-- submitted: read only -->
       <template v-if="!app.editable">
         <OfferPanel v-if="app.offer" :application="app" class="offer-card" @changed="(updated) => (app = updated)" />
-        <Button
+        <EcButton variant="ghost"
           v-if="!showDetails"
           label="View application details"
-          text
-          size="small"
+          size="sm"
           @click="detailsOpen = true"
         />
         <article v-if="showDetails" class="card">
@@ -422,9 +421,9 @@ async function submit() {
                     :aria-label="`Date ${d.document_type} was certified`"
                   />
                   <input type="file" accept=".pdf,.jpg,.jpeg,.png" :aria-label="`File for ${d.document_type}`" @change="pickFile(d.document_type, $event)" />
-                  <Button
+                  <EcButton variant="primary"
                     label="Upload"
-                    size="small"
+                    size="sm"
                     :loading="uploading === d.document_type"
                     :disabled="!pendingFile[d.document_type] || (mustBeCertified(d.document_type) && !certifiedOn[d.document_type])"
                     @click="upload(d.document_type)"
@@ -484,7 +483,7 @@ async function submit() {
               {{ personal.pathway }} is for {{ pathwayByName.get(personal.pathway)?.level.toLowerCase() }} programmes: saving removes the
               programmes you chose.
             </Message>
-            <div class="step-nav"><Button label="Save and continue" :loading="saving" @click="savePersonal" /></div>
+            <div class="step-nav"><EcButton variant="primary" label="Save and continue" :loading="saving" @click="savePersonal" /></div>
           </article>
 
           <!-- 2 school and results -->
@@ -525,9 +524,9 @@ async function submit() {
                 <Select v-model="result.level" :options="levels" :aria-label="`Level ${index + 1}`" @change="result.grade = ''" />
                 <Select v-model="result.grade" :options="gradesFor(result.level)" placeholder="Grade" :aria-label="`Grade ${index + 1}`" />
                 <span class="sub pts">{{ result.points != null ? `${result.points} pts` : "" }}</span>
-                <Button text severity="secondary" :aria-label="`Remove result ${index + 1}`" label="✕" @click="results.splice(index, 1)" />
+                <EcButton variant="ghost" :aria-label="`Remove result ${index + 1}`" label="✕" @click="results.splice(index, 1)" />
               </div>
-              <Button label="Add a subject" text @click="addResult" />
+              <EcButton variant="ghost" label="Add a subject" @click="addResult" />
             </template>
             <Message v-else-if="usesSchool" severity="info" :closable="false">The admissions office assesses foreign school qualifications: upload them with your documents.</Message>
             <StudiesAndWork
@@ -544,8 +543,8 @@ async function submit() {
               :dial-codes="options?.dial_codes ?? []"
             />
             <div class="step-nav">
-              <Button label="Back" severity="secondary" text @click="go(-1)" />
-              <Button label="Save and continue" :loading="saving" @click="saveBackground" />
+              <EcButton variant="ghost" label="Back" @click="go(-1)" />
+              <EcButton variant="primary" label="Save and continue" :loading="saving" @click="saveBackground" />
             </div>
           </article>
 
@@ -574,8 +573,8 @@ async function submit() {
             </div>
             <p class="sub">Eligibility is a first check on what you entered; the admissions office decides.</p>
             <div class="step-nav">
-              <Button label="Back" severity="secondary" text @click="go(-1)" />
-              <Button label="Save and continue" :loading="saving" @click="saveChoices" />
+              <EcButton variant="ghost" label="Back" @click="go(-1)" />
+              <EcButton variant="primary" label="Save and continue" :loading="saving" @click="saveChoices" />
             </div>
           </article>
 
@@ -595,7 +594,7 @@ async function submit() {
                 <a :href="doc.file_url ?? '#'" target="_blank" rel="noopener">{{ doc.file_name }}</a>
                 <span v-if="doc.certified_on" class="sub">certified {{ formatDate(doc.certified_on) }}</span>
                 <Tag :value="doc.status ?? ''" severity="secondary" />
-                <Button label="Remove" text severity="danger" size="small" @click="remove(doc.document_type)" />
+                <EcButton variant="quiet-danger" label="Remove" size="sm" @click="remove(doc.document_type)" />
               </div>
               <div class="upload">
                 <DatePicker
@@ -613,9 +612,9 @@ async function submit() {
                   :aria-label="`File for ${doc.document_type}`"
                   @change="pickFile(doc.document_type, $event)"
                 />
-                <Button
+                <EcButton variant="primary"
                   :label="doc.uploaded ? 'Replace' : 'Upload'"
-                  size="small"
+                  size="sm"
                   :loading="uploading === doc.document_type"
                   :disabled="!pendingFile[doc.document_type] || (mustBeCertified(doc.document_type) && !certifiedOn[doc.document_type])"
                   @click="upload(doc.document_type)"
@@ -623,8 +622,8 @@ async function submit() {
               </div>
             </div>
             <div class="step-nav">
-              <Button label="Back" severity="secondary" text @click="go(-1)" />
-              <Button label="Continue" @click="go(1)" />
+              <EcButton variant="ghost" label="Back" @click="go(-1)" />
+              <EcButton variant="primary" label="Continue" @click="go(1)" />
             </div>
           </article>
 
@@ -653,8 +652,8 @@ async function submit() {
               </label>
             </div>
             <div class="step-nav">
-              <Button label="Back" severity="secondary" text @click="go(-1)" />
-              <Button label="Submit application" :loading="saving" :disabled="!declared || app.missing.length > 0" @click="submit" />
+              <EcButton variant="ghost" label="Back" @click="go(-1)" />
+              <EcButton variant="primary" label="Submit application" :loading="saving" :disabled="!declared || app.missing.length > 0" @click="submit" />
             </div>
           </article>
         </div>

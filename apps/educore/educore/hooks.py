@@ -72,6 +72,8 @@ scheduler_events = {
 		"educore.academics.service_requests.escalate_overdue",
 		# where suspensions wait for the appeal: one not appealed in time acts (educore.academics.discipline)
 		"educore.academics.discipline.act_after_appeal_time",
+		# money paid ahead set against invoices still owing (educore.finance.advances)
+		"educore.finance.advances.daily",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)

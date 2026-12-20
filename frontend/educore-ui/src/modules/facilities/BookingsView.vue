@@ -307,8 +307,8 @@ async function mark(a: PoolAsset, flags: { vehicle?: boolean; lendable?: boolean
         </table>
       </EcPanel>
 
-      <EcPanel v-else-if="tab === 'decide'" title="Waiting for your approval" note="Halls, laboratories and pool vehicles on your campus" flush>
-        <p v-if="!data.to_decide.length" class="empty ec-muted">Nothing waiting for you.</p>
+      <EcPanel v-else-if="tab === 'decide'" title="For approval" note="Halls, laboratories and pool vehicles on your campus" flush>
+        <p v-if="!data.to_decide.length" class="empty ec-muted">No pending items.</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>What</th><th>When</th><th>For</th><th></th></tr>

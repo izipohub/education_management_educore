@@ -170,8 +170,8 @@ async function saveDays() {
     <template v-else>
       <EcTabs v-model="tab" :tabs="tabs" label="Staff leave" />
 
-      <EcPanel v-if="tab === 'decide' || tab === 'all'" :title="tab === 'decide' ? 'Waiting for your decision' : 'Applications'" flush>
-        <p v-if="!rows.length" class="empty ec-muted">{{ tab === "decide" ? "Nothing waiting for you." : "No leave applied for." }}</p>
+      <EcPanel v-if="tab === 'decide' || tab === 'all'" :title="tab === 'decide' ? 'For decision' : 'Applications'" flush>
+        <p v-if="!rows.length" class="empty ec-muted">{{ tab === "decide" ? "No pending items." : "No leave applied for." }}</p>
         <table v-else class="ec-table">
           <thead>
             <tr><th>Staff member</th><th>Leave</th><th>Dates</th><th class="num">Days</th><th>Status</th><th></th></tr>

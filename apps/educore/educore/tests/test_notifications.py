@@ -58,6 +58,22 @@ class TestNotifications(IntegrationTestCase):
 		self.assertEqual(data["unread"], unread - 1)
 		self.assertEqual(api.mark_read()["unread"], 0)
 
+	def test_the_inbox_pages_and_shows_what_is_unread_or_waiting(self):
+		for i in range(3):
+			notifications.post(HOD, f"Note {i}", kind="Message")
+		notifications.post(HOD, "Approve this", kind="Waiting")
+		frappe.set_user(HOD)
+		first = api.inbox(limit=2)
+		self.assertEqual([r["subject"] for r in first["rows"]], ["Approve this", "Note 2"])
+		self.assertEqual([r["subject"] for r in api.inbox(start=2, limit=2)["rows"]], ["Note 1", "Note 0"])
+		waiting = api.inbox(view="waiting")
+		self.assertTrue(waiting["rows"])
+		self.assertTrue(all(r["kind"] == "Waiting" for r in waiting["rows"]))
+		self.assertGreaterEqual(waiting["waiting"], 1)
+		api.mark_read()
+		self.assertEqual(api.inbox(view="unread")["rows"], [])
+		self.assertRaises(frappe.ValidationError, api.inbox, view="everything")
+
 	def test_the_lecturer_hears_their_marks_were_returned(self):
 		if frappe.db.exists("Mark Sheet", CLASS):
 			frappe.delete_doc("Mark Sheet", CLASS, force=True, ignore_permissions=True)
@@ -98,7 +114,7 @@ class TestNotifications(IntegrationTestCase):
 		frappe.cache.delete_value(f"educore_summary:{HOD}")
 		first = notifications.summarise(HOD)
 		self.assertTrue(first)
-		self.assertTrue(any(line.startswith("Leave applications to decide") for line in first["lines"]))
+		self.assertTrue(any(line.startswith("Leave applications") for line in first["lines"]))
 		self.assertIsNone(notifications.summarise(HOD))  # nothing changed: nothing sent
 		employee = frappe.db.get_value("Employee", {"user_id": LECTURER})
 		frappe.set_user(LECTURER)

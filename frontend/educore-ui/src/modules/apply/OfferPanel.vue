@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { offerLetterUrl } from "@/core/documents";
-import Button from "primevue/button";
+import EcButton from "@/core/ui/EcButton.vue";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
 import Textarea from "primevue/textarea";
@@ -63,16 +63,16 @@ const SEVERITY = { "Awaiting response": "warn", Accepted: "success", Declined: "
     <template v-if="awaiting">
       <p v-if="offer.deadline">Please respond by <strong>{{ formatDate(offer.deadline) }}</strong>. After this date the offer lapses.</p>
       <div v-if="!declining" class="actions">
-        <Button label="Accept offer" :loading="busy" @click="accept" />
-        <Button label="Decline" severity="secondary" outlined :disabled="busy" @click="declining = true" />
+        <EcButton variant="primary" label="Accept offer" :loading="busy" @click="accept" />
+        <EcButton variant="secondary" label="Decline" :disabled="busy" @click="declining = true" />
       </div>
       <div v-else class="decline">
         <label for="decline-reason">Reason (optional)</label>
         <Textarea id="decline-reason" v-model="declineReason" rows="2" auto-resize fluid />
         <Message severity="warn" :closable="false">Declining cannot be undone in the portal: the place is offered to another applicant.</Message>
         <div class="actions">
-          <Button label="Confirm decline" severity="danger" :loading="busy" @click="decline" />
-          <Button label="Cancel" text :disabled="busy" @click="declining = false" />
+          <EcButton variant="danger" label="Confirm decline" :loading="busy" @click="decline" />
+          <EcButton variant="ghost" label="Cancel" :disabled="busy" @click="declining = false" />
         </div>
       </div>
     </template>
@@ -83,8 +83,8 @@ const SEVERITY = { "Awaiting response": "warn", Accepted: "success", Declined: "
     <p v-else>This offer lapsed on {{ formatDate(offer.deadline) }}. Please contact the Admissions Office.</p>
 
     <div class="letter-actions">
-      <Button :label="showLetter ? 'Hide offer letter' : 'View offer letter'" text size="small" @click="showLetter = !showLetter" />
-      <Button label="Print" text size="small" icon="pi pi-print" @click="print" />
+      <EcButton variant="ghost" :label="showLetter ? 'Hide offer letter' : 'View offer letter'" size="sm" @click="showLetter = !showLetter" />
+      <EcButton variant="ghost" label="Print" size="sm" @click="print" />
       <a class="pdf" :href="offerLetterUrl(application.name)" target="_blank" rel="noopener">Download PDF</a>
     </div>
 

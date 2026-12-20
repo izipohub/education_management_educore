@@ -158,7 +158,7 @@ function state(p: PaperToRegister) {
 
 <template>
   <section class="page">
-    <PageHeader title="Sitting registers" subtitle="Attendance and incidents for each examination paper, filed by the chief invigilator" />
+    <PageHeader title="Exam registers" subtitle="Attendance and incidents for each examination paper, filed by the chief invigilator" />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <EcSkeleton v-if="!data && !error" shape="list" :rows="4" />
 

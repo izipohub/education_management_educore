@@ -201,7 +201,7 @@ watch(
   <section class="page">
     <PageHeader title="Maintenance" subtitle="Report a fault in a room or with equipment; Facilities fixes it and tells you">
       <template v-if="data" #actions>
-        <EcButton label="Report a fault" variant="primary" @click="openReport" />
+        <EcButton label="New maintenance request" variant="primary" @click="openReport" />
       </template>
     </PageHeader>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
@@ -316,7 +316,7 @@ watch(
     </template>
   </section>
 
-  <EcModal :open="reporting" title="Report a fault" description="Facilities is told at once; you hear when it is fixed." size="lg" @update:open="(v: boolean) => !v && (reporting = false)">
+  <EcModal :open="reporting" title="New maintenance request" description="Facilities is told at once; you hear when it is fixed." size="lg" @update:open="(v: boolean) => !v && (reporting = false)">
     <div class="grid">
       <EcField label="Campus" for="mt-campus">
         <Select v-model="form.campus" input-id="mt-campus" :options="data?.campuses ?? []" fluid />

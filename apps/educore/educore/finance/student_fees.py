@@ -314,6 +314,10 @@ def _invoice_enrollment(enrollment, enrolled_by: str) -> str | None:
 	from educore.finance import waivers
 
 	waivers.apply_for(enrollment.student, enrollment.academic_year)
+	# the deposit and any other money the student paid ahead, set against the year's fees
+	from educore.finance import advances
+
+	advances.allocate(invoice.customer, invoice.company)
 	return invoice.name
 
 

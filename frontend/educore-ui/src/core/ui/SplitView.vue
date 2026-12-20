@@ -22,7 +22,7 @@ const props = withDefaults(
   }>(),
   {
     loading: false,
-    emptyTitle: "Nothing here",
+    emptyTitle: "No records",
     emptyHint: undefined,
     placeholder: "Select an item to see it here",
     listLabel: "List",

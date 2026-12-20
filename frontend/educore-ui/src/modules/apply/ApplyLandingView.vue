@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from "primevue/button";
+import EcButton from "@/core/ui/EcButton.vue";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
@@ -41,8 +41,8 @@ const programmes = computed(() => {
     <header class="topbar">
       <img :src="branding.logo" :alt="branding.institution_name" class="logo" />
       <div class="actions">
-        <RouterLink to="/login"><Button label="Sign in" text /></RouterLink>
-        <RouterLink to="/apply/register"><Button label="Create an account" /></RouterLink>
+        <RouterLink to="/login"><EcButton variant="ghost" label="Sign in" /></RouterLink>
+        <RouterLink to="/apply/register"><EcButton variant="primary" label="Create an account" /></RouterLink>
       </div>
     </header>
 

@@ -17,7 +17,7 @@ const total = computed(() => groups.value.reduce((n, g) => n + g.total, 0));
 </script>
 
 <template>
-  <EcPanel title="Needs you" :note="total ? `${total} waiting` : undefined" :flush="groups.length > 0">
+  <EcPanel title="Action required" :note="total ? `${total} pending` : undefined" :flush="groups.length > 0">
     <template v-if="groups.length">
       <section v-for="g in groups" :key="g.area" class="group" :aria-label="g.area">
         <header v-if="headed" class="group-head">
@@ -32,14 +32,14 @@ const total = computed(() => groups.value.reduce((n, g) => n + g.total, 0));
                 {{ w.label }}
                 <span v-if="waitLabel(w, today)" class="wait ec-muted">{{ waitLabel(w, today) }}</span>
               </span>
-              <span v-if="w.urgent" class="flag">Late</span>
+              <span v-if="w.urgent" class="flag">Overdue</span>
               <ChevronRight :size="16" aria-hidden="true" class="work-go" />
             </RouterLink>
           </li>
         </ul>
       </section>
     </template>
-    <p v-else class="none ec-muted">Nothing is waiting for you. You're up to date.</p>
+    <p v-else class="none ec-muted">No pending items.</p>
   </EcPanel>
 </template>
 

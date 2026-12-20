@@ -164,9 +164,28 @@ def create_sponsors() -> dict:
 				}
 			).insert(ignore_permissions=True)
 			line.submit()
-			if sponsors.record_payment(sponsor, line.name):
+			entry = sponsors.record_payment(sponsor, line.name)
+			if entry:
 				paid += 1
+				_demo_remittance(sponsor, entry, payment)
 	return {"sponsors": made, "sponsor_payments": paid}
+
+
+def _demo_remittance(sponsor: str, entry: str, payment: float):
+	"""The sponsor's list of students for its payment, where it pays by remittance (educore.finance.remittance)"""
+	from educore.finance import remittance
+
+	if not remittance.by_remittance(sponsor):
+		return
+	rows, left = [], payment
+	for invoice in remittance.open_invoices(sponsor):
+		part = min(left, invoice["owing"])
+		if part <= 0:
+			break
+		rows.append({"invoice": invoice["invoice"], "amount": part})
+		left -= part
+	if rows:
+		remittance.record(sponsor, entry, rows, "NSFAF-PMT-2026-03")
 
 
 #: login: a hold Finance placed (educore.finance.clearance)

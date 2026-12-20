@@ -35,7 +35,7 @@ test("a member of staff books a room that is free, confirmed at once", async ({ 
 
 test("the Facilities Manager approves the hall and sees the campus's bookings", async ({ page }) => {
   await signIn(page, "facilities-manager.whk");
-  await page.getByRole("link", { name: "Bookings to approve" }).click();
+  await page.getByRole("link", { name: "Bookings" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Graduation rehearsal" })).toContainText("Main Hall");
   await expect(page.getByRole("row").filter({ hasText: "School visits for student recruitment" })).toContainText("Rehoboth and Mariental");
   await page.getByRole("tab", { name: "On campus" }).click();
@@ -56,10 +56,10 @@ test("the Facilities Manager keeps the rooms: facilities, safety rules, hire", a
 
 test("a student reports a fault, with or without a photo", async ({ page }) => {
   await signIn(page, "student1.whk");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Report a fault" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Maintenance" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Broken window" })).toContainText("Reported");
-  await page.getByRole("button", { name: "Report a fault" }).click();
-  const dialog = page.getByRole("dialog", { name: "Report a fault" });
+  await page.getByRole("button", { name: "New maintenance request" }).click();
+  const dialog = page.getByRole("dialog", { name: "New maintenance request" });
   await expect(dialog.getByLabel("Equipment")).toHaveCount(0); // students say where, not which asset
   await dialog.getByLabel("What is wrong").fill("Light flickering");
   await dialog.getByLabel("Details").fill("The front row lights flicker all the time.");
@@ -73,7 +73,7 @@ test("a student reports a fault, with or without a photo", async ({ page }) => {
 
 test("the Facilities Manager assigns faults by priority", async ({ page }) => {
   await signIn(page, "facilities-manager.whk");
-  await page.getByRole("link", { name: "Faults to assign" }).click();
+  await page.getByRole("link", { name: "Unassigned faults" }).click();
   const fault = page.getByRole("row").filter({ hasText: "Broken window" });
   await expect(fault).toContainText("student");
   await expect(page.getByRole("row").filter({ hasText: "Air conditioning not cooling" })).toContainText("Coastal Air Conditioning");

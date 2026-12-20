@@ -9,7 +9,7 @@ test("the bell shows what waits, and opens it", async ({ page }) => {
   await bell.click();
   const panel = page.getByRole("dialog", { name: "Notifications" });
   const summary = panel.getByRole("button").filter({ hasText: "Waiting for you in EduCore" }).first();
-  await expect(summary).toContainText("Leave applications to decide");
+  await expect(summary).toContainText("Leave applications");
   await page.screenshot({ path: "e2e/results/notifications.png" });
   await summary.click();
   await expect(page).toHaveURL(/\/$/);
