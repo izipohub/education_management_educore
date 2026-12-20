@@ -553,7 +553,7 @@ export const router = createRouter({
           path: "payroll",
           name: "payroll",
           component: () => import("@/modules/hr/PayrollView.vue"),
-          meta: { title: "Payroll", roles: PAYROLL_ROLES, approvals: ["payroll"] },
+          meta: { title: "Payroll", roles: PAYROLL_ROLES, approvals: ["payroll", "salary_change"] },
         },
         {
           path: "staff-access",

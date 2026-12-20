@@ -7,9 +7,9 @@ import { ChevronRight } from "@lucide/vue";
 import { computed } from "vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import type { WorkItem } from "./api";
-import { groupNote, groupWork } from "./work";
+import { groupNote, groupWork, waitLabel } from "./work";
 
-const props = defineProps<{ items: WorkItem[] }>();
+const props = defineProps<{ items: WorkItem[]; today: string }>();
 const groups = computed(() => groupWork(props.items));
 /** headings only when there is more than one part of the job */
 const headed = computed(() => groups.value.length > 1);
@@ -28,7 +28,10 @@ const total = computed(() => groups.value.reduce((n, g) => n + g.total, 0));
           <li v-for="w in g.items" :key="w.label">
             <RouterLink :to="w.to" class="work-item" :class="{ late: w.urgent }">
               <span class="work-count">{{ w.count }}</span>
-              <span class="work-label">{{ w.label }}</span>
+              <span class="work-label">
+                {{ w.label }}
+                <span v-if="waitLabel(w, today)" class="wait ec-muted">{{ waitLabel(w, today) }}</span>
+              </span>
               <span v-if="w.urgent" class="flag">Late</span>
               <ChevronRight :size="16" aria-hidden="true" class="work-go" />
             </RouterLink>
@@ -111,6 +114,11 @@ const total = computed(() => groups.value.reduce((n, g) => n + g.total, 0));
 .work-label {
   flex: 1;
   min-width: 0;
+}
+
+.wait {
+  display: block;
+  font-size: 0.78rem;
 }
 
 .flag {

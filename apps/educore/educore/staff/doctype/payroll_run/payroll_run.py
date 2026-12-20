@@ -3,4 +3,6 @@ from frappe.model.document import Document
 
 class PayrollRun(Document):
 	def autoname(self):
-		self.name = f"PAY-{str(self.period)[:7]}"
+		from educore.staff import payroll
+
+		self.name = payroll.run_name(self.period, self.run_type == payroll.OFF_CYCLE)

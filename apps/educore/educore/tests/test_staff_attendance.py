@@ -103,8 +103,10 @@ class TestStaffAttendance(IntegrationTestCase):
 		self.assertEqual(absent["explanation"], "My child was ill")
 		self.assertRaises(frappe.ValidationError, staff_attendance.decide, self.cashier, "2026-11-24", attendance.NOT_EXCUSED)  # says why
 		self.assertRaises(frappe.ValidationError, staff_attendance.decide, self.cashier, "2026-11-23", attendance.UNPAID, "Late")  # only absence
-		# November's payroll is approved: too late for unpaid leave
+		# November's payroll is approved: unpaid leave there only where the university corrects paid months
+		frappe.db.set_single_value("Institution Settings", "payroll_corrects_paid_months", 0)
 		self.assertRaises(frappe.ValidationError, staff_attendance.decide, self.cashier, "2026-11-26", attendance.UNPAID, "No leave applied for")
+		frappe.db.set_single_value("Institution Settings", "payroll_corrects_paid_months", 1)
 		staff_attendance.decide(self.cashier, "2026-11-26", attendance.EXCUSED)
 		data = staff_attendance.decide(self.cashier, "2026-12-03", attendance.UNPAID, "No word from you all day")
 		self.assertFalse(any(r["employee"] == self.cashier and r["date"] in ("2026-11-26", "2026-12-03") for r in data["review"]))

@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-19 13:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -172,6 +172,77 @@
    "default": "1"
   },
   {
+   "fieldname": "payroll_section",
+   "fieldtype": "Section Break",
+   "label": "Payroll",
+   "description": "Kept by HR and the Bursar."
+  },
+  {
+   "fieldname": "payroll_corrects_paid_months",
+   "fieldtype": "Check",
+   "label": "Correct months already paid",
+   "default": "1",
+   "description": "When a salary is backdated into a paid month, or unpaid leave is decided or withdrawn after its month was paid, the difference is worked out and paid or deducted in the next payroll. Off: such changes are refused once the month is paid."
+  },
+  {
+   "fieldname": "payroll_off_cycle_runs",
+   "fieldtype": "Check",
+   "label": "Allow extra (off-cycle) payrolls",
+   "default": "1",
+   "description": "Once a month's payroll is approved, the Payroll Officer can prepare an extra payroll for chosen staff: a late joiner, a leaver's final pay or arrears that cannot wait. It needs the same approval."
+  },
+  {
+   "fieldname": "salary_changes_need_approval",
+   "fieldtype": "Check",
+   "label": "A salary change needs a second person's approval",
+   "default": "1",
+   "description": "A change the Payroll Officer or HR asks for is made only once someone else who holds the salary change approval (Approval matrix) approves it. Nobody can change their own salary either way."
+  },
+  {
+   "fieldname": "payroll_change_flag_percent",
+   "fieldtype": "Int",
+   "label": "Show staff whose net pay moved by more than (%)",
+   "default": "10",
+   "description": "The payroll shows the approver what changed since the month before: new and leaving staff, salary changes, and staff whose net pay moved by more than this. 0 lists only new and leaving staff and salary changes."
+  },
+  {
+   "fieldname": "pay_leave_on_leaving",
+   "fieldtype": "Check",
+   "label": "Pay a leaver the annual leave they are owed",
+   "default": "1",
+   "description": "Added to the payroll that holds their last day, as an adjustment."
+  },
+  {
+   "fieldname": "leave_payout_pro_rata",
+   "fieldtype": "Check",
+   "label": "Only the part of this year's leave earned by the last day",
+   "default": "1",
+   "depends_on": "pay_leave_on_leaving",
+   "description": "Carried leave is paid in full. Off: the whole balance left for the leave year."
+  },
+  {
+   "fieldname": "leave_payout_day_rate",
+   "fieldtype": "Select",
+   "label": "A day's pay is the basic salary divided by",
+   "options": "Working days in the month\n21.67 days a month\n26 days a month\n30 days a month",
+   "default": "Working days in the month",
+   "depends_on": "pay_leave_on_leaving"
+  },
+  {
+   "fieldname": "leave_payout_cap_days",
+   "fieldtype": "Int",
+   "label": "Pay at most this many leave days (0: no limit)",
+   "default": "0",
+   "depends_on": "pay_leave_on_leaving"
+  },
+  {
+   "fieldname": "leave_payout_needs_hr",
+   "fieldtype": "Check",
+   "label": "HR confirms the leave days before the payroll goes for approval",
+   "default": "1",
+   "depends_on": "pay_leave_on_leaving"
+  },
+  {
    "fieldname": "fees_office_section",
    "fieldtype": "Section Break",
    "label": "Fees office"
@@ -226,6 +297,14 @@
    "label": "A sponsor's payment waits for its list of students (remittance)",
    "default": "1",
    "description": "A sponsor's payment stays as money paid ahead until Finance records which students it is for, on the sponsor's page. Off: it pays the sponsor's oldest invoices first. Each sponsor can choose otherwise."
+  },
+  {
+   "fieldname": "financial_year_start",
+   "fieldtype": "Select",
+   "label": "The financial year starts in",
+   "options": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember",
+   "default": "January",
+   "description": "Unit budgets and purchase requests count by this year, and next year's ERPNext Fiscal Year is made to match. Changing it later does not move Fiscal Years that exist already."
   },
   {
    "fieldname": "sponsorships_need_approval",
@@ -440,6 +519,16 @@
   "claim_rate_marking",
   "claim_max_teaching_hours",
   "claim_teaching_own_classes",
+  "payroll_section",
+  "payroll_corrects_paid_months",
+  "payroll_off_cycle_runs",
+  "salary_changes_need_approval",
+  "payroll_change_flag_percent",
+  "pay_leave_on_leaving",
+  "leave_payout_pro_rata",
+  "leave_payout_day_rate",
+  "leave_payout_cap_days",
+  "leave_payout_needs_hr",
   "fees_office_section",
   "counter_card",
   "counter_cheque",
@@ -449,6 +538,7 @@
   "arrangement_clears",
   "allocate_credit_to_new_invoices",
   "sponsor_payments_by_remittance",
+  "financial_year_start",
   "sponsorships_need_approval",
   "academic_integrity_section",
   "register_due_days",

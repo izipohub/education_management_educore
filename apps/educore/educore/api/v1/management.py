@@ -16,6 +16,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_years, cint, flt, getdate, nowdate
 
+from educore.finance import financial_year
+
 EXECUTIVE = ("Executive Management",)
 SECTIONS = {
 	"enrolment": (*EXECUTIVE, "Registrar", "Campus Director", "Dean"),
@@ -97,17 +99,26 @@ def _count_by(rows, key="campus") -> dict:
 
 
 def _dates(year: int) -> tuple[str, str]:
-	"""The date this year's figures run to (today, or the year's end for a past year) and the same date last year"""
+	"""The date this financial year's figures run to (today, or the year's end for a past year) and the same date last year"""
 	today = getdate(nowdate())
-	as_of = today if year >= today.year else getdate(f"{year}-12-31")
+	as_of = today if year >= financial_year.year_of(today) else financial_year.bounds(year)[1]
 	return str(as_of), str(add_years(as_of, -1))
 
 
-def _page(section: str, year, years: list, campuses: list[str], as_of: str, last_as_of: str, measures: list, tables: list) -> dict:
+def _financial_years(first_day) -> tuple[list[int], dict]:
+	"""The financial years from the one holding the first record to this one, newest first, and how each is written"""
+	now = financial_year.year_of()
+	first = financial_year.year_of(first_day) if first_day else now
+	years = list(range(now, min(first, now) - 1, -1))
+	return years, {str(y): financial_year.label(y) for y in years}
+
+
+def _page(section: str, year, years: list, campuses: list[str], as_of: str, last_as_of: str, measures: list, tables: list, year_labels: dict | None = None) -> dict:
 	return {
 		"section": section,
 		"year": year,
 		"years": years,
+		"year_labels": year_labels or {},
 		"campuses": campuses,
 		"as_of": as_of,
 		"last_as_of": last_as_of,
@@ -392,19 +403,19 @@ def _ageing(campuses: list[str]) -> dict:
 def fees(year: str | int | None = None) -> dict:
 	_require("fees")
 	campuses = _campuses()
-	first = frappe.db.sql("select min(year(posting_date)) from `tabSales Invoice` where docstatus = 1")[0][0] or getdate().year
-	years = list(range(getdate().year, cint(first) - 1, -1))
-	year = cint(year) or getdate().year
+	first_day = frappe.db.sql("select min(posting_date) from `tabSales Invoice` where docstatus = 1")[0][0]
+	years, labels = _financial_years(first_day)
+	year = cint(year) or years[0]
 	as_of, last_as_of = _dates(year)
-	start, last_start = f"{year}-01-01", f"{year - 1}-01-01"
-	had_last = cint(first) <= year - 1
+	start, last_start = str(financial_year.bounds(year)[0]), str(financial_year.bounds(year - 1)[0])
+	had_last = years[-1] <= year - 1
 	invoiced, last_invoiced = _invoiced(campuses, start, as_of), _invoiced(campuses, last_start, last_as_of)
 	collected, last_collected = _collected(campuses, start, as_of), _collected(campuses, last_start, last_as_of)
 	owed, last_owed = _owed(campuses, as_of), _owed(campuses, last_as_of)
 	rate, rate_total = _rate(collected, invoiced, campuses)
 	last_rate, last_rate_total = _rate(last_collected, last_invoiced, campuses)
 	lb = (lambda d: d) if had_last else (lambda d: None)
-	current = year == getdate().year
+	current = year == years[0]
 	ageing = _ageing(campuses) if current else None
 	measures = [
 		_measure(_("Invoiced"), "money", invoiced, lb(last_invoiced), campuses, note=_("Fees invoiced in the year, less credit notes")),
@@ -424,25 +435,26 @@ def fees(year: str | int | None = None) -> dict:
 			else []
 		),
 	]
-	months: dict = {m: {"month": m, "collected": 0.0, "last": 0.0} for m in range(1, 13)}
+	first_month = financial_year.start_month()  # the months in the order of the financial year
+	months: dict = {(first_month - 1 + i) % 12 + 1: {"collected": 0.0, "last": 0.0} for i in range(12)}
 	for _c, m, v in _collected(campuses, start, as_of, by_month=True):
-		months[m]["collected"] += flt(v)
-	for _c, m, v in _collected(campuses, last_start, f"{year - 1}-12-31", by_month=True):
-		months[m]["last"] += flt(v)
-	names = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+		months[cint(m)]["collected"] += flt(v)
+	for _c, m, v in _collected(campuses, last_start, str(financial_year.bounds(year - 1)[1]), by_month=True):
+		months[cint(m)]["last"] += flt(v)
+	names = financial_year.MONTHS
 	rows = [{"month": _(names[m - 1]), "collected": round(r["collected"], 2), "last": round(r["last"], 2)} for m, r in months.items()]
 	tables = [
 		{
 			"title": _("Collected by month"),
 			"columns": [
 				{"key": "month", "label": _("Month")},
-				{"key": "collected", "label": str(year), "kind": "money"},
-				{"key": "last", "label": str(year - 1), "kind": "money"},
+				{"key": "collected", "label": financial_year.label(year), "kind": "money"},
+				{"key": "last", "label": financial_year.label(year - 1), "kind": "money"},
 			],
 			"rows": rows,
 		}
 	]
-	return _page("fees", year, years, campuses, as_of, last_as_of, measures, tables)
+	return _page("fees", year, years, campuses, as_of, last_as_of, measures, tables, labels)
 
 
 # --- staff ----------------------------------------------------------------------------------------------
@@ -516,11 +528,11 @@ def _cost(columns: list[str], start: str, end: str) -> dict:
 def staff(year: str | int | None = None) -> dict:
 	_require("staff")
 	columns = _staff_campuses()
-	first = frappe.db.sql("select min(year(date_of_joining)) from tabEmployee")[0][0] or getdate().year
-	years = list(range(getdate().year, cint(first) - 1, -1))
-	year = cint(year) or getdate().year
+	first_day = frappe.db.sql("select min(date_of_joining) from tabEmployee")[0][0]
+	years, labels = _financial_years(first_day)
+	year = cint(year) or years[0]
 	as_of, last_as_of = _dates(year)
-	start, last_start = f"{year}-01-01", f"{year - 1}-01-01"
+	start, last_start = str(financial_year.bounds(year)[0]), str(financial_year.bounds(year - 1)[0])
 	now, before = _employees(as_of, columns), _employees(last_as_of, columns)
 	had_last = bool(before)
 	lb = (lambda d: d) if had_last else (lambda d: None)
@@ -564,5 +576,5 @@ def staff(year: str | int | None = None) -> dict:
 			"rows": rows,
 		}
 	]
-	return _page("staff", year, years, columns, as_of, last_as_of, measures, tables)
+	return _page("staff", year, years, columns, as_of, last_as_of, measures, tables, labels)
 

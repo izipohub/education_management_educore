@@ -4,6 +4,8 @@ export const PASSWORD = process.env.EDUCORE_DEMO_PASSWORD ?? "Campus-Demo-2026";
 
 export async function signIn(page: Page, login: string) {
   await page.goto("/login");
+  // every menu section open, so a test finds a Setup screen without unfolding it first (the menu folds Setup by default)
+  await page.evaluate(() => localStorage.setItem("ec-menu-folded", "[]"));
   await page.getByLabel("Email").fill(login.includes("@") ? login : `${login}@educore.localhost`);
   await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
