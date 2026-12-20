@@ -86,8 +86,17 @@ class TestTimetable(IntegrationTestCase):
 		from educore.institution import rules
 
 		s = self.slot
-		group = next(g for g in self._other_groups() if not (timetable.students(g) & timetable.students(s.student_group)))
 		frappe.db.set_value("Timetable Slot", s.name, "weeks", "odd")
+
+		def free_in_even_weeks(g):
+			# a class with nobody already busy at that hour, so only the room is shared
+			doc = self._same_time(g, s.room).update({"weeks": "even"})
+			doc.academic_year = frappe.db.get_value("Student Group", g, "academic_year")
+			return not timetable.clashes(doc)
+
+		group = next((g for g in self._other_groups() if free_in_even_weeks(g)), None)
+		if not group:
+			self.skipTest("no class is free at that hour")
 		# the same room at the same time, in the even weeks
 		self._same_time(group, s.room).update({"weeks": "even"}).insert()
 		self.assertRaises(frappe.ValidationError, self._same_time(group, s.room).update({"weeks": "1-3"}).insert)  # week 1 and 3 are odd

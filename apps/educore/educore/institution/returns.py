@@ -274,7 +274,12 @@ def _counted(students: set, on) -> set:
 		return students
 	left = {
 		r.name
-		for r in frappe.get_all("Student", filters={"name": ("in", list(students)), "educore_left_on": ("<", on)}, fields=["name"])
+		# Frappe compares an empty date as the earliest day, so "not set" has to be ruled out first
+		for r in frappe.get_all(
+			"Student",
+			filters=[["name", "in", list(students)], ["educore_left_on", "is", "set"], ["educore_left_on", "<", on]],
+			fields=["name"],
+		)
 	}
 	return students - left
 
