@@ -19,6 +19,7 @@ SECTIONS = {
 	"portals_section": ("Bursar", "Financial Aid Officer"),
 	"bursaries_section": ("Financial Aid Officer",),
 	"claims_section": ("HR Manager", "Bursar"),
+	"payroll_section": ("HR Manager", "Bursar"),
 	"residences_section": ("Accommodation Officer",),
 	"fees_office_section": ("Bursar", "Finance Officer"),
 	"academic_integrity_section": ("Examinations Officer",),

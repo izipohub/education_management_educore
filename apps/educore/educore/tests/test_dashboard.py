@@ -111,3 +111,22 @@ class TestWaitingForYou(IntegrationTestCase):
 
 		frappe.set_user("student1.kmp@educore.localhost")
 		self.assertEqual(set(student.overview()["ahead"]), {"lessons", "due", "papers"})
+
+
+class TestWorkItem(IntegrationTestCase):
+	"""One queue on the home's list (educore.api.v1.dashboard._item)"""
+
+	def test_an_empty_queue_is_left_out_and_a_late_one_is_marked(self):
+		self.assertIsNone(dashboard._item("Transcripts to issue", 0, "/transcripts"))
+		plain = dashboard._item("Transcripts to issue", 3, "/transcripts")
+		self.assertEqual(plain, {"label": "Transcripts to issue", "count": 3, "to": {"path": "/transcripts"}})
+		late = dashboard._item("Student enquiries overdue", 2, "/enquiries", {"tab": "overdue"}, urgent=True)
+		self.assertTrue(late["urgent"])
+		self.assertEqual(late["to"], {"path": "/enquiries", "query": {"tab": "overdue"}})
+
+	def test_a_queue_carries_its_oldest_and_nearest_dates(self):
+		item = dashboard._item("Student enquiries to answer", 2, "/enquiries", since="2026-11-12 09:00:00", due="2026-11-20")
+		self.assertEqual((item["since"], item["due"]), ("2026-11-12", "2026-11-20"))
+		self.assertNotIn("since", dashboard._item("Transcripts to issue", 1, "/transcripts"))
+		self.assertEqual(dashboard._oldest([{"on": "2026-11-12"}, {"on": None}, {"on": "2026-10-01"}], "on"), "2026-10-01")
+		self.assertIsNone(dashboard._oldest([], "on"))

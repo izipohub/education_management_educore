@@ -63,6 +63,7 @@ import {
   ListChecks,
   ListTree,
   MessagesSquare,
+  Microscope,
   NotebookPen,
   PenLine,
   ScrollText,
@@ -88,6 +89,8 @@ import { HR_ROLES } from "@/modules/hr/api";
 import AssistantChat from "@/core/assistant/AssistantChat.vue";
 import InstallApp from "@/core/pwa/InstallApp.vue";
 import NotificationBell from "@/core/notifications/NotificationBell.vue";
+import GlobalSearch from "@/core/search/GlobalSearch.vue";
+import { Menu, MoreHorizontal, X } from "@lucide/vue";
 import ProfileMenu from "@/core/profile/ProfileMenu.vue";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { useSession } from "@/core/auth/session";
@@ -105,6 +108,7 @@ import { DECIDE_ROLES } from "@/modules/records/studiesRequests";
 import { ISSUE_ROLES } from "@/modules/records/transcripts";
 import { CATEGORY_ROLES, SERVICE_ROLES } from "@/modules/records/serviceRequests";
 import { DISCIPLINE_ROLES } from "@/modules/records/discipline";
+import { RESEARCH_ROLES } from "@/modules/records/research";
 import { GRADUATION_ROLES } from "@/modules/graduation/api";
 import { AUDIT_ROLES } from "@/modules/audit/api";
 import { CARD_ROLES } from "@/core/documents";
@@ -162,8 +166,8 @@ interface NavItem {
 }
 type Section = "Studies" | "Teaching" | "Academic" | "Examinations" | "Finance" | "Staff" | "Campus" | "Institution" | "Setup";
 
-/** Everyone but students (whose home is My studies) */
-const STAFF_HOME = ["University Staff", "External Examiner"];
+/** Staff; students, applicants, guardians, sponsors and external examiners each land on their own page */
+const STAFF_HOME = ["University Staff"];
 const LECTURER = ["Lecturer"];
 const STUDENT = ["Student"];
 
@@ -202,6 +206,7 @@ const NAV: NavItem[] = [
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Announcements", icon: Megaphone, to: "/announcements", roles: [...ANNOUNCE_ROLES, "Internal Auditor"], section: "Academic" },
   { label: "Discipline", icon: Gavel, to: "/discipline", roles: DISCIPLINE_ROLES, approvals: ["discipline_appeal"], section: "Academic" },
+  { label: "Postgraduate research", icon: Microscope, to: "/research", roles: RESEARCH_ROLES, approvals: ["research_board"], section: "Academic" },
   { label: "Catalogue", icon: BookPlus, to: "/catalogue", roles: CATALOGUE_ROLES, approvals: CATALOGUE_APPROVALS, section: "Academic" },
   { label: "Curriculum", icon: LibraryBig, to: "/curriculum", roles: CURRICULUM_ROLES, approvals: CURRICULUM, section: "Academic" },
   { label: "Accreditation", icon: BadgeCheck, to: "/accreditation", roles: ACCREDITATION_ROLES, section: "Academic" },
@@ -234,7 +239,7 @@ const NAV: NavItem[] = [
   { label: "Post requests", icon: BriefcaseBusiness, to: "/post-requests", roles: POST_REQUEST_ROLES, approvals: ["post_request", "post_request_hr"], section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
-  { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll"], section: "Staff" },
+  { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll", "salary_change"], section: "Staff" },
   { label: "Staff access", icon: UserCog, to: "/staff-access", roles: ACCESS_ROLES, approvals: ACCESS_APPROVALS, section: "Staff" },
   { label: "Bookings", icon: CalendarPlus, to: "/bookings", roles: ["University Staff"], approvals: ["facility_booking"], section: "Campus" },
   { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: ["University Staff"], section: "Campus" },
@@ -276,6 +281,42 @@ const active = computed(() => {
   }
   return best;
 });
+/** sections folded away; Setup starts folded, as it is opened rarely. Remembered on this browser. */
+const FOLDED_KEY = "ec-menu-folded";
+function readFolded(): Set<string> {
+  try {
+    const saved = localStorage.getItem(FOLDED_KEY);
+    return new Set(saved === null ? ["Setup"] : (JSON.parse(saved) as string[]));
+  } catch {
+    return new Set(["Setup"]);
+  }
+}
+const folded = ref(readFolded());
+function toggleSection(section: Section) {
+  const next = new Set(folded.value);
+  if (next.has(section)) next.delete(section);
+  else next.add(section);
+  folded.value = next;
+  try {
+    localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+  } catch {
+    // private browsing: the choice lasts for this visit
+  }
+}
+/** an item of a folded section stays hidden, unless it is where you are; the icon-only menu shows everything */
+const hidden = (item: NavItem) => headed.value && !collapsed.value && Boolean(item.section && folded.value.has(item.section)) && active.value !== item.to;
+
+/** the search's screens: the person's own menu */
+const screens = computed(() => nav.value.map((i) => ({ label: i.label, to: i.to, section: i.section })));
+const findsStudents = computed(() => session.hasRole(...RECORD_ROLES));
+
+/** phones: the first items as a bar at the foot, the whole menu in a drawer */
+const BAR_ITEMS = 4;
+const bar = computed(() => nav.value.slice(0, BAR_ITEMS));
+const needsMore = computed(() => nav.value.length > BAR_ITEMS);
+const menuOpen = ref(false);
+watch(() => route.fullPath, () => (menuOpen.value = false));
+
 const initials = computed(() =>
   (session.me?.full_name ?? "")
     .split(/\s+/)
@@ -311,9 +352,13 @@ async function signOut() {
       <button type="button" class="end" :disabled="signingOut" @click="signOut">End and sign out</button>
     </div>
     <header class="topbar">
+      <button type="button" class="menu-button" :aria-label="menuOpen ? 'Close the menu' : 'Open the menu'" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+        <component :is="menuOpen ? X : Menu" :size="20" aria-hidden="true" />
+      </button>
       <RouterLink to="/" class="brand">
         <img :src="branding.logo_on_dark || branding.logo" :alt="branding.institution_name" />
       </RouterLink>
+      <GlobalSearch :screens="screens" :finds-students="findsStudents" />
       <div class="user">
         <InstallApp />
         <NotificationBell />
@@ -329,11 +374,23 @@ async function signOut() {
     </header>
 
     <div class="body" :class="{ collapsed }">
-      <nav class="sidebar" aria-label="Main">
+      <div v-if="menuOpen" class="scrim" aria-hidden="true" @click="menuOpen = false"></div>
+      <nav class="sidebar" :class="{ open: menuOpen }" aria-label="Main">
         <!-- a list stays marked while one of its records is open; Home only on itself -->
         <template v-for="(item, i) in nav" :key="item.to">
-          <span v-if="startsSection(i)" class="section" :class="{ first: i === 0 }">{{ item.section }}</span>
+          <button
+            v-if="startsSection(i)"
+            type="button"
+            class="section"
+            :class="{ first: i === 0 }"
+            :aria-expanded="!folded.has(item.section!)"
+            @click="toggleSection(item.section!)"
+          >
+            {{ item.section }}
+            <span class="caret" aria-hidden="true">{{ folded.has(item.section!) ? "+" : "−" }}</span>
+          </button>
           <RouterLink
+            v-if="!hidden(item)"
             :to="item.to"
             class="nav-item"
             :class="{ active: active === item.to }"
@@ -363,6 +420,25 @@ async function signOut() {
         <RouterView :key="String(route.name)" />
       </main>
       <AssistantChat v-if="session.me?.assistant === 'ask'" />
+      <nav class="bar" aria-label="Quick">
+        <RouterLink
+          v-for="item in bar"
+          :key="item.to"
+          :to="item.to"
+          class="bar-item"
+          :class="{ active: active === item.to }"
+          active-class=""
+          exact-active-class=""
+          :aria-current="active === item.to ? 'page' : undefined"
+        >
+          <component :is="item.icon" :size="20" :stroke-width="1.75" aria-hidden="true" />
+          <span>{{ item.label }}</span>
+        </RouterLink>
+        <button v-if="needsMore" type="button" class="bar-item" :aria-expanded="menuOpen" @click="menuOpen = true">
+          <MoreHorizontal :size="20" aria-hidden="true" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   </div>
 
@@ -463,8 +539,17 @@ async function signOut() {
   min-width: 0;
 }
 
-/* a section's heading: quiet, so the items stay the thing to read */
+/* a section's heading: quiet, so the items stay the thing to read; it folds its section away */
 .section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   margin: 0.9rem 0.75rem 0.25rem;
   color: var(--ec-on-second-muted);
   font-size: 0.68rem;
@@ -472,6 +557,15 @@ async function signOut() {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.75;
+}
+
+.section:hover {
+  opacity: 1;
+}
+
+.caret {
+  font-size: 0.85rem;
+  letter-spacing: 0;
 }
 
 .section.first {
@@ -578,47 +672,131 @@ async function signOut() {
   overflow: hidden;
 }
 
+/* shown on phones only */
+.menu-button,
+.bar,
+.scrim {
+  display: none;
+}
+
+.menu-button {
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ec-on-second);
+  cursor: pointer;
+}
+
+/* phones: the menu is a drawer from the left, the first items a bar at the foot */
 @media (max-width: 767px) {
-  .who {
+  .who,
+  .brand {
     display: none;
+  }
+
+  .menu-button {
+    display: grid;
   }
 
   .body,
   .body.collapsed {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .sidebar {
-    display: flex;
-    gap: 0.25rem;
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-right: 0;
-    border-bottom: 1px solid var(--ec-second-line);
+    position: fixed;
+    z-index: 30;
+    top: var(--ec-topbar-height);
+    bottom: 0;
+    left: 0;
+    width: min(18rem, 85vw);
+    transform: translateX(-100%);
+    transition: transform 0.18s ease;
   }
 
-  /* a phone's menu is one row: no section headings */
-  .section {
-    display: none;
+  .sidebar.open {
+    transform: none;
+    box-shadow: var(--ec-shadow);
   }
 
-  /* a phone's menu is a row of tabs: always labelled, no fold button */
+  .scrim {
+    display: block;
+    position: fixed;
+    z-index: 29;
+    inset: var(--ec-topbar-height) 0 0 0;
+    background: rgb(0 0 0 / 35%);
+  }
+
+  /* the drawer is always the full menu: labelled, headed, no fold button */
   .collapsed .label {
     display: inline;
+  }
+
+  .collapsed .section {
+    height: auto;
+    margin: 0.9rem 0.75rem 0.25rem;
+    border: 0;
+    font-size: 0.68rem;
+  }
+
+  .collapsed .nav-item {
+    justify-content: flex-start;
+    padding: 0.55rem 0.75rem;
   }
 
   .fold {
     display: none;
   }
 
-  .nav-item {
-    flex: none;
+  .content {
+    grid-row: 1;
   }
 
-  .nav-item.active::before {
-    display: none;
+  .bar {
+    grid-row: 2;
+    display: flex;
+    justify-content: space-around;
+    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    background: var(--ec-second);
+    border-top: 1px solid var(--ec-second-line);
+  }
+
+  .bar-item {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.9rem;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border: 0;
+    background: none;
+    color: var(--ec-on-second-muted);
+    font: inherit;
+    font-size: 0.68rem;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .bar-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bar-item.active {
+    color: var(--ec-on-second);
+    font-weight: 600;
+  }
+
+  .bar-item.active svg {
+    color: var(--ec-loud);
   }
 }
 

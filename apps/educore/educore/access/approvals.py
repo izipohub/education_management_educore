@@ -82,6 +82,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 		"Examinations", "Graduation", "Confirm that students have completed their programme",
 		("Registrar",),
 	),
+	"research_board": (
+		"Postgraduate research", "Research board decisions", "Record the board's approval of a research proposal, its examiners and the outcome of the examination",
+		("Registrar", "Dean"),
+	),
 	"discipline_appeal": (
 		"Student affairs", "Disciplinary appeals", "Record the appeal body's decision on an appeal",
 		("Registrar",),
@@ -97,6 +101,10 @@ APPROVALS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
 	"post_request_hr": (
 		"Human resources", "Post requests (HR)", "Approve or decline a new post the Dean supports, and open its vacancy",
 		("HR Manager",),
+	),
+	"salary_change": (
+		"Human resources", "Salary changes", "Approve a change to a staff member's salary that someone else asked for",
+		("HR Manager", "Bursar"),
 	),
 	"fee_waiver": (
 		"Finance", "Fee waivers", "Approve, reject or withdraw a fee waiver",

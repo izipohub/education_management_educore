@@ -114,7 +114,8 @@ doc_events = {
 		"validate": "educore.academics.students.validate_applicant",
 		"on_update": "educore.admissions.notify.on_applicant_update",
 	},
-	"Student": {"validate": "educore.academics.students.validate_student"},
+	# a student whose studies end (cancelled, completed) has the card withdrawn (educore.academics.cards)
+	"Student": {"validate": "educore.academics.students.validate_student", "on_update": "educore.academics.cards.on_student_update"},
 	"Program Enrollment": {
 		"validate": "educore.academics.students.validate_enrollment",
 		"on_submit": "educore.academics.students.on_enrollment_submit",
@@ -148,6 +149,13 @@ doc_events = {
 	"Asset": {"validate": "educore.procurement.assets.validate_asset"},
 	"Asset Movement": {"validate": "educore.procurement.assets.movement_validate", "on_submit": "educore.procurement.assets.movement_submitted"},
 	"Sales Invoice": {"before_submit": "educore.procurement.assets.check_sale", "on_submit": "educore.procurement.assets.sale_submitted"},
+	# unpaid leave decided or taken back after its month was paid is corrected in the next payroll (educore.staff.payroll)
+	"Leave Application": {
+		"before_submit": "educore.staff.payroll.check_leave",
+		"before_cancel": "educore.staff.payroll.check_leave",
+		"on_submit": "educore.staff.payroll.leave_changed",
+		"on_cancel": "educore.staff.payroll.leave_changed",
+	},
 }
 
 # writing off or donating an asset only once its disposal is approved
