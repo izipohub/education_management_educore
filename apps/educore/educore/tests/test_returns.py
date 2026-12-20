@@ -66,9 +66,19 @@ class TestReturns(IntegrationTestCase):
 		cols, data = ret.table("nqa_return", YEAR)
 		fields = [c["field"] for c in cols]
 		enrolled = sum(r[fields.index("enrolled")] for r in data)
-		self.assertEqual(enrolled, len({(e.student, e.program) for e in frappe.get_all("Program Enrollment", filters={"academic_year": YEAR, "docstatus": 1}, fields=["student", "program"])}))
+		# counted on the census date: registered by then and not left before it
+		census = ret.census_date(YEAR)
+		counted = {
+			(e.student, e.program)
+			for e in frappe.get_all("Program Enrollment", filters={"academic_year": YEAR, "docstatus": 1, "enrollment_date": ("<=", census)}, fields=["student", "program"])
+			if not ((left := frappe.db.get_value("Student", e.student, "educore_left_on")) and left < census)
+		}
+		self.assertEqual(enrolled, len(counted))
+		for row in ret.rows("nqa_return", YEAR):
+			# the gender columns add up to the total, other or not stated included
+			self.assertEqual(row["enrolled_women"] + row["enrolled_men"] + row["enrolled_other"], row["enrolled"])
+			self.assertEqual(row["census_date"], census)
 		for r in data:
-			self.assertLessEqual(r[fields.index("enrolled_women")] + r[fields.index("enrolled_men")], r[fields.index("enrolled")])
 			self.assertLessEqual(r[fields.index("new_entrants")], r[fields.index("enrolled")])
 		self.assertTrue(any(r[fields.index("accreditation_reference")] for r in data))
 

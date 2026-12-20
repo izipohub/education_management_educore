@@ -60,6 +60,21 @@ export interface ServiceCategory {
   needs_attachment: 0 | 1;
   guidance: string | null;
   disabled?: 0 | 1;
+  /** resolving it replaces the student's card (the Registry's card replacement) */
+  replaces_card?: 0 | 1;
+}
+/** an office that answers enquiries: the position that works its queue, and its head (told when one is overdue) */
+export interface ServiceOffice {
+  name: string;
+  role: string;
+  head: string | null;
+  disabled: 0 | 1;
+}
+export interface CategoriesPage {
+  rows: ServiceCategory[];
+  offices: string[];
+  office_rows: ServiceOffice[];
+  can_edit: boolean;
 }
 
 export interface QueueRow {
@@ -109,6 +124,7 @@ export const documentUrl = (name: string, message?: number) =>
   `/api/method/${API}.document?name=${encodeURIComponent(name)}${message ? `&message=${message}` : ""}`;
 
 // the categories (Registrar)
-export const serviceCategories = () => get<{ rows: ServiceCategory[]; offices: string[]; can_edit: boolean }>(`${API}.categories`);
-export const saveServiceCategory = (data: Partial<ServiceCategory> & { category_name?: string }) =>
-  post<{ rows: ServiceCategory[]; offices: string[]; can_edit: boolean }>(`${API}.save_category`, { data });
+export const serviceCategories = () => get<CategoriesPage>(`${API}.categories`);
+export const saveServiceCategory = (data: Partial<ServiceCategory> & { category_name?: string }) => post<CategoriesPage>(`${API}.save_category`, { data });
+export const saveServiceOffice = (data: Partial<ServiceOffice> & { office_name?: string }) => post<CategoriesPage>(`${API}.save_office`, { data });
+export const serviceOfficeOptions = () => get<{ roles: string[]; users: { name: string; employee_name: string }[] }>(`${API}.office_options`);

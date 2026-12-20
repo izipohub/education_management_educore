@@ -3,7 +3,7 @@ committees and members; each committee's secretary records its meetings and reso
 
 import frappe
 from frappe import _
-from frappe.utils import getdate, nowdate
+from frappe.utils import cint, getdate, nowdate
 
 from educore.institution import committees as com
 
@@ -81,12 +81,20 @@ def committee(name: str) -> dict:
 	meetings = frappe.get_all(
 		"Committee Meeting",
 		filters={"committee": name},
-		fields=["name", "meeting_date", "status", "venue", "notes"],
+		fields=["name", "meeting_date", "status", "venue", "notes", "quorate", "minutes", "minutes_status", "minutes_confirmed_at"],
 		order_by="meeting_date desc",
 	)
 	readable = com.can_read(name)
+	for m in meetings:
+		m["attendance"] = (
+			frappe.get_all("Committee Attendance", filters={"parent": m.name, "parenttype": "Committee Meeting"}, fields=["member_name", "user", "member_role", "attendance"], order_by="idx")
+			if readable
+			else []
+		)
+		m["present"] = sum(1 for a in m["attendance"] if a.attendance == "Present")
+		m["quorum"] = com.quorum(name, m.meeting_date)
 	if not readable:
-		meetings = [{**m, "notes": None} for m in meetings]
+		meetings = [{**m, "notes": None, "minutes": None} for m in meetings]
 	resolutions = frappe.get_all(
 		"Committee Resolution",
 		filters={"committee": name} if readable else {"name": ("is", "not set")},
@@ -113,6 +121,8 @@ def committee(name: str) -> dict:
 			for m in sorted(doc.members, key=lambda m: (ROLES.index(m.role) if m.role in ROLES else 99, m.member_name))
 		],
 		"meetings": [{**m, "meeting_date": str(m.meeting_date)} for m in meetings],
+		"quorum": com.quorum(doc.name),
+		"own_quorum": cint(doc.get("quorum")) or None,
 		"resolutions": [
 			{
 				"name": r.name,
@@ -165,7 +175,7 @@ def staff(query: str | None = None) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def save_committee(name: str | None = None, committee_name: str | None = None, kind: str = "Other", faculty: str | None = None,
-				   active: bool | int | str = True, terms_of_reference: str | None = None, members: list | str | None = None) -> dict:
+				   active: bool | int | str = True, terms_of_reference: str | None = None, members: list | str | None = None, quorum: int | str | None = None) -> dict:
 	"""A committee, new or changed, with its members (the whole list)"""
 	_require_keep()
 	if kind not in KINDS:
@@ -181,6 +191,10 @@ def save_committee(name: str | None = None, committee_name: str | None = None, k
 	doc.faculty = faculty or None
 	doc.active = 1 if frappe.parse_json(active) else 0
 	doc.terms_of_reference = (terms_of_reference or "").strip() or None
+	if quorum is not None:
+		if cint(quorum) < 0:
+			frappe.throw(_("The quorum is a number of members"))
+		doc.quorum = cint(quorum) or None
 	if members is not None:
 		# the whole list: a member's row changed or added; one no longer serving has their term ended, not removed,
 		# so the committee's past membership stays on record
@@ -263,16 +277,30 @@ def save_resolution(committee_name: str, reference: str, resolved_on: str, title
 		frappe.throw(_("Give the resolution a title"))
 	if meeting and frappe.db.get_value("Committee Meeting", meeting, "committee") != committee_name:
 		frappe.throw(_("{0} is not a meeting of {1}").format(meeting, committee_name))
+	if meeting:
+		held = frappe.db.get_value("Committee Meeting", meeting, ["status", "quorate", "meeting_date"], as_dict=True)
+		if held.status != com.HELD:
+			frappe.throw(_("A resolution is of a meeting that was held"))
+		recorded = frappe.db.count("Committee Attendance", {"parent": meeting, "parenttype": "Committee Meeting"})
+		if recorded and not held.quorate:
+			frappe.throw(_("The meeting of {0} had no quorum: it could not resolve").format(frappe.format(held.meeting_date, "Date")))
 	if name:
 		doc = frappe.get_doc("Committee Resolution", name)
 		if doc.committee != committee_name:
 			frappe.throw(_("{0} is not a resolution of {1}").format(name, committee_name))
 		if not reference or getdate(resolved_on) > getdate(nowdate()):
 			frappe.throw(_("Give the reference and a date not in the future"))
+		# a resolution another record rests on keeps its words: a new resolution corrects it
+		if com.cited(doc.name) and (reference.strip(), title.strip(), (decision or "").strip() or None, str(getdate(resolved_on))) != (
+			doc.reference, doc.title, doc.decision, str(getdate(doc.resolved_on))
+		):
+			frappe.throw(_("Resolution {0} is cited by another record: record a new resolution that corrects it").format(doc.reference))
+		if reference.strip() != doc.reference and frappe.db.exists("Committee Resolution", {"committee": committee_name, "reference": reference.strip(), "name": ("!=", doc.name)}):
+			frappe.throw(_("Resolution {0} is recorded already").format(reference.strip()))
 		doc.update({"reference": reference.strip(), "resolved_on": resolved_on, "title": title.strip(), "decision": (decision or "").strip() or None, "meeting": meeting or None})
 		doc.save(ignore_permissions=True)
 	else:
-		if frappe.db.exists("Committee Resolution", {"reference": (reference or "").strip()}):
+		if frappe.db.exists("Committee Resolution", {"committee": committee_name, "reference": (reference or "").strip()}):
 			frappe.throw(_("Resolution {0} is recorded already").format(reference.strip()))
 		new = com.resolution(committee_name, reference, resolved_on, title.strip(), decision=(decision or "").strip() or None)
 		if meeting:
@@ -316,3 +344,63 @@ def names() -> list[str]:
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in"), frappe.PermissionError)
 	return frappe.get_all("Committee", filters={"active": 1}, pluck="name", order_by="committee_name asc")
+
+
+@frappe.whitelist(methods=["POST"])
+def save_attendance(meeting: str, rows: str | list) -> dict:
+	"""Who was at a meeting that was held (present, apologies, absent), from the members in office; the quorum is
+	checked against those present"""
+	_require()
+	doc = frappe.get_doc("Committee Meeting", meeting)
+	_require_record(doc.committee)
+	if doc.status != com.HELD:
+		frappe.throw(_("Attendance is of a meeting that was held"))
+	rows = frappe.parse_json(rows) or []
+	serving = {m.member_name: m for m in com.members(doc.committee, doc.meeting_date)}
+	doc.attendance = []
+	for r in rows:
+		member = serving.get(r.get("member_name"))
+		if not member:
+			frappe.throw(_("{0} was not a member on {1}").format(r.get("member_name"), frappe.format(doc.meeting_date, "Date")))
+		if r.get("attendance") not in ("Present", "Apologies", "Absent"):
+			frappe.throw(_("Say whether {0} was present, sent apologies or was absent").format(member.member_name))
+		doc.append("attendance", {"member_name": member.member_name, "user": member.user, "member_role": member.role, "attendance": r["attendance"]})
+	present = sum(1 for a in doc.attendance if a.attendance == "Present")
+	doc.quorate = 1 if present >= com.quorum(doc.committee, doc.meeting_date) else 0
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return committee(doc.committee)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_minutes(meeting: str, minutes: str) -> dict:
+	"""The minutes of a meeting held, as a draft until a later meeting confirms them"""
+	_require()
+	doc = frappe.get_doc("Committee Meeting", meeting)
+	_require_record(doc.committee)
+	if doc.status != com.HELD:
+		frappe.throw(_("Minutes are of a meeting that was held"))
+	if doc.minutes_status == "Confirmed":
+		frappe.throw(_("These minutes were confirmed; a later meeting records any correction"))
+	doc.minutes = (minutes or "").strip() or None
+	doc.minutes_status = "Draft" if doc.minutes else None
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return committee(doc.committee)
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_minutes(meeting: str, at_meeting: str) -> dict:
+	"""The minutes confirmed at a later meeting of the committee that was held"""
+	_require()
+	doc = frappe.get_doc("Committee Meeting", meeting)
+	_require_record(doc.committee)
+	at = frappe.db.get_value("Committee Meeting", at_meeting, ["committee", "status", "meeting_date", "quorate"], as_dict=True)
+	if not at or at.committee != doc.committee or at.status != com.HELD or getdate(at.meeting_date) <= getdate(doc.meeting_date):
+		frappe.throw(_("Minutes are confirmed at a later meeting of the committee that was held"))
+	if doc.minutes_status != "Draft":
+		frappe.throw(_("There are no draft minutes to confirm"))
+	doc.minutes_status, doc.minutes_confirmed_at = "Confirmed", at_meeting
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return committee(doc.committee)

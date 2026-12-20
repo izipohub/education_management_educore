@@ -52,6 +52,8 @@ scheduler_events = {
 	# classes, students and lecturers kept in Moodle, once ICT connects it: only changed classes, on the long queue
 	"hourly_long": [
 		"educore.learning.moodle.sync_all",
+		# faults past their target: the Facilities Managers, then their line managers (educore.facilities.maintenance)
+		"educore.facilities.maintenance.escalate",
 	],
 	# offers: reminders before the deadline, and unanswered offers lapse
 	"daily": [
@@ -68,6 +70,10 @@ scheduler_events = {
 		"educore.finance.corrections.review_arrangements",
 		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
 		"educore.academics.ca_deadline.close_due_ca",
+		# a student enquiry newly overdue: its office's head is told (educore.academics.service_requests)
+		"educore.academics.service_requests.escalate_overdue",
+		# where suspensions wait for the appeal: one not appealed in time acts (educore.academics.discipline)
+		"educore.academics.discipline.act_after_appeal_time",
 		# money paid ahead set against invoices still owing (educore.finance.advances)
 		"educore.finance.advances.daily",
 	],

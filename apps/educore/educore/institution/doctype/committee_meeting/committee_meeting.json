@@ -56,6 +56,48 @@
    "label": "Notes"
   },
   {
+   "fieldname": "attendance_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance"
+  },
+  {
+   "fieldname": "attendance",
+   "fieldtype": "Table",
+   "label": "Attendance",
+   "options": "Committee Attendance"
+  },
+  {
+   "fieldname": "quorate",
+   "fieldtype": "Check",
+   "label": "Quorum Present",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "minutes_section",
+   "fieldtype": "Section Break",
+   "label": "Minutes"
+  },
+  {
+   "fieldname": "minutes",
+   "fieldtype": "Text",
+   "label": "Minutes"
+  },
+  {
+   "fieldname": "minutes_status",
+   "fieldtype": "Select",
+   "label": "Minutes",
+   "options": "\nDraft\nConfirmed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "minutes_confirmed_at",
+   "fieldtype": "Link",
+   "label": "Confirmed At",
+   "options": "Committee Meeting",
+   "read_only": 1
+  },
+  {
    "fieldname": "recorded_by",
    "fieldtype": "Link",
    "label": "Recorded By",

@@ -6,6 +6,7 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
+import InputNumber from "primevue/inputnumber";
 import { computed, ref, watch } from "vue";
 import { formatDate, fromIsoDate, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
@@ -15,7 +16,11 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import {
+  type Attendance,
   type Committee,
+  confirmMinutes,
+  saveAttendance,
+  saveMinutes,
   type Meeting,
   type Member,
   type Resolution,
@@ -132,6 +137,32 @@ async function storeMeeting() {
   if (await run(() => saveMeeting(data.value!.name, editingMeeting.value ?? null, values), "Meeting saved")) editingMeeting.value = undefined;
 }
 
+// a meeting held: who attended (the quorum), and its minutes, confirmed at a later meeting
+const recording = ref<Meeting | null>(null);
+const rows = ref<Attendance[]>([]);
+const minutes = ref("");
+const confirmAt = ref<string | null>(null);
+function startRecord(m: Meeting) {
+  const serving = (data.value?.members ?? []).filter((x) => x.in_office);
+  const had = new Map((m.attendance ?? []).map((a) => [a.member_name, a.attendance]));
+  rows.value = serving.map((x) => ({ member_name: x.member_name, member_role: x.role, attendance: had.get(x.member_name) ?? "Present" }));
+  minutes.value = m.minutes ?? "";
+  confirmAt.value = null;
+  recording.value = m;
+}
+const present = computed(() => rows.value.filter((r) => r.attendance === "Present").length);
+const laterHeld = computed(() =>
+  (data.value?.meetings ?? []).filter((m) => m.status === "Held" && recording.value && m.meeting_date > recording.value.meeting_date).map((m) => ({ value: m.name, label: formatDate(m.meeting_date) })),
+);
+async function storeRecord() {
+  const m = recording.value;
+  if (!m) return;
+  let ok = await run(() => saveAttendance(m.name, rows.value), "Attendance saved");
+  if (ok && m.minutes_status !== "Confirmed" && minutes.value.trim() !== (m.minutes ?? "")) ok = await run(() => saveMinutes(m.name, minutes.value), "Minutes saved");
+  if (ok && confirmAt.value) ok = await run(() => confirmMinutes(m.name, confirmAt.value!), "Minutes confirmed");
+  if (ok) recording.value = null;
+}
+
 // members (the Registrar's office): one at a time, the whole list saved
 const staff = ref<{ value: string; label: string }[]>([]);
 const editingMember = ref<number | null | undefined>(undefined); // index in data.members; null: new
@@ -158,7 +189,7 @@ watch(
 const plain = (m: Member): Member => ({ name: m.name, member_name: m.member_name, user: m.user, role: m.role, from_date: m.from_date, until: m.until });
 function input(members: Member[]) {
   const d = data.value!;
-  return { kind: d.kind, faculty: d.faculty, active: d.active, terms_of_reference: d.terms_of_reference ?? "", members: members.map(plain) };
+  return { kind: d.kind, faculty: d.faculty, active: d.active, terms_of_reference: d.terms_of_reference ?? "", members: members.map(plain), quorum: d.own_quorum };
 }
 async function storeMember() {
   const m = member.value;
@@ -180,16 +211,16 @@ async function endMembership() {
 // the committee itself
 const faculties = ref<{ value: string; label: string }[]>([]);
 const editingAbout = ref(false);
-const about = ref({ kind: "", faculty: null as string | null, active: true, terms_of_reference: "" });
+const about = ref({ kind: "", faculty: null as string | null, active: true, terms_of_reference: "", quorum: null as number | null });
 async function startAbout() {
   const d = data.value!;
-  about.value = { kind: d.kind, faculty: d.faculty, active: d.active, terms_of_reference: d.terms_of_reference ?? "" };
+  about.value = { kind: d.kind, faculty: d.faculty, active: d.active, terms_of_reference: d.terms_of_reference ?? "", quorum: d.own_quorum };
   editingAbout.value = true;
   if (!faculties.value.length) faculties.value = await listFaculties().catch(() => []);
 }
 async function storeAbout() {
   const d = data.value!;
-  if (await run(() => saveCommittee(d.name, { ...about.value, members: d.members.map(plain) }), "Committee saved")) editingAbout.value = false;
+  if (await run(() => saveCommittee(d.name, { ...about.value, quorum: about.value.quorum ?? 0, members: d.members.map(plain) }), "Committee saved")) editingAbout.value = false;
 }
 </script>
 
@@ -264,8 +295,13 @@ async function storeAbout() {
               <td>
                 {{ m.venue ?? "" }}
                 <span v-if="m.notes" class="sub">{{ m.notes }}</span>
+                <span v-if="m.status === 'Held' && m.attendance?.length" class="sub">
+                  {{ m.present }} present, quorum {{ m.quorum }}{{ m.quorate ? "" : ": no quorum" }}
+                </span>
+                <span v-if="m.minutes_status" class="sub">Minutes {{ m.minutes_status === "Confirmed" ? "confirmed" : "in draft" }}</span>
               </td>
               <td v-if="data.can_record" class="num">
+                <EcButton v-if="m.status === 'Held'" label="Attendance and minutes" size="sm" variant="ghost" @click="startRecord(m)" />
                 <EcButton :icon="Pencil" size="sm" variant="ghost" :aria-label="`Change the meeting of ${formatDate(m.meeting_date)}`" @click="startMeeting(m)" />
               </td>
             </tr>
@@ -401,6 +437,28 @@ async function storeAbout() {
     </template>
   </EcModal>
 
+  <EcModal :open="recording !== null" :title="recording ? `Meeting of ${formatDate(recording.meeting_date)}` : ''" size="md" @update:open="(v: boolean) => !v && (recording = null)">
+    <p class="ec-muted">{{ present }} present; {{ data?.quorum }} needed for a quorum{{ present >= (data?.quorum ?? 0) ? "" : ". Without one, it cannot resolve" }}</p>
+    <table class="ec-table">
+      <tbody>
+        <tr v-for="r in rows" :key="r.member_name">
+          <td>{{ r.member_name }}<span class="sub">{{ r.member_role }}</span></td>
+          <td><Select v-model="r.attendance" :options="['Present', 'Apologies', 'Absent']" size="small" :aria-label="`${r.member_name}'s attendance`" /></td>
+        </tr>
+      </tbody>
+    </table>
+    <EcField label="Minutes" for="m-minutes" :hint="recording?.minutes_status === 'Confirmed' ? 'Confirmed: a later meeting records any correction' : 'A draft until a later meeting confirms them'">
+      <Textarea id="m-minutes" v-model="minutes" rows="6" auto-resize fluid :disabled="recording?.minutes_status === 'Confirmed'" />
+    </EcField>
+    <EcField v-if="recording?.minutes_status !== 'Confirmed' && laterHeld.length" label="Confirmed at" for="m-confirm" hint="The later meeting that confirmed these minutes">
+      <Select v-model="confirmAt" input-id="m-confirm" :options="laterHeld" option-label="label" option-value="value" placeholder="Not yet confirmed" show-clear fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="recording = null" />
+      <EcButton label="Save" variant="primary" :loading="saving" @click="storeRecord" />
+    </template>
+  </EcModal>
+
   <EcModal :open="editingAbout" title="The committee" size="md" @update:open="(v: boolean) => (editingAbout = v)">
     <div class="pair">
       <EcField label="Kind" for="a-kind">
@@ -412,6 +470,9 @@ async function storeAbout() {
     </div>
     <EcField label="Terms of reference" for="a-terms">
       <Textarea id="a-terms" v-model="about.terms_of_reference" rows="4" auto-resize fluid />
+    </EcField>
+    <EcField label="Quorum" for="a-quorum" :hint="`Members present for it to decide; blank: more than half of those in office (now ${data?.quorum ?? ''})`">
+      <InputNumber v-model="about.quorum" input-id="a-quorum" :min="1" :max="99" show-buttons fluid />
     </EcField>
     <div class="check">
       <Checkbox v-model="about.active" binary input-id="a-active" />

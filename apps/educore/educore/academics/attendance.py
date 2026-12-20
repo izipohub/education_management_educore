@@ -37,7 +37,7 @@ class StudentAttendance(_Education):
 			frappe.throw(_("{0} is a holiday: no class attendance").format(formatdate(self.date)))
 		from educore.institution.calendar import no_classes_on
 
-		closed = no_classes_on(self.date)
+		closed = no_classes_on(self.date, campus)
 		if closed:
 			frappe.throw(_("{0}: no classes ({1} on the university calendar)").format(formatdate(self.date), closed))
 

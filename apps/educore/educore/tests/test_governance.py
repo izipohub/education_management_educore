@@ -3,6 +3,7 @@ committees and policies)"""
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import nowdate
 
 from educore.api.v1 import calendar, committees, policies
 from educore.institution import calendar as cal
@@ -83,6 +84,26 @@ class TestInstitution(IntegrationTestCase):
 		# a holiday never has classes
 		self.assertEqual(cal.no_classes_on("2027-08-26"), "Heroes' Day")
 
+	def test_a_date_for_one_campus_or_mode_and_public_holidays_added(self):
+		frappe.set_user(REGISTRAR)
+		campus = frappe.get_all("Campus", pluck="name", limit=2)
+		calendar.save_date("2027", title="Regional holiday", category="Other", starts_on="2027-06-15", no_classes=True, campus=campus[0])
+		self.assertEqual(cal.no_classes_on("2027-06-15", campus[0]), "Regional holiday")
+		if len(campus) > 1:
+			self.assertIsNone(cal.no_classes_on("2027-06-15", campus[1]))
+		calendar.save_date("2027", title="Contact week", category="Other", starts_on="2027-06-16", no_classes=True, mode_of_study="Distance")
+		self.assertIsNone(cal.no_classes_on("2027-06-16", campus[0], "Full-time"))
+		self.assertEqual(cal.no_classes_on("2027-06-16", campus[0], "Distance"), "Contact week")
+		try:
+			import holidays  # noqa: F401
+		except ImportError:
+			return
+		before = frappe.db.count("Calendar Event", {"category": cal.HOLIDAY})
+		out = calendar.import_holidays("2027", "NA")
+		self.assertEqual(frappe.db.count("Calendar Event", {"category": cal.HOLIDAY}), before + out["holidays_added"])
+		# each once: again adds nothing
+		self.assertEqual(calendar.import_holidays("2027", "NA")["holidays_added"], 0)
+
 	# --- committees ------------------------------------------------------------------------------------
 
 	def test_staff_read_committees_students_do_not(self):
@@ -129,10 +150,36 @@ class TestInstitution(IntegrationTestCase):
 		committees.save_resolution("Senate", "SEN/2026/15", "2026-11-20", "BCS version 2 approved")
 		name = com.resolution("Senate", "SEN/2026/15", "2026-11-20", "ignored", "Curriculum Version", "BCS-V2")
 		self.assertEqual(frappe.db.get_value("Committee Resolution", name, "reference_name"), "BCS-V2")
-		# another committee's reference is refused
-		self.assertRaises(frappe.ValidationError, com.resolution, "Council", "SEN/2026/15", "2026-11-20", "x")
-		# a resolution another record cites stays in force
+		# references are each committee's own: Council's 15/2026 is not the Senate's
+		self.assertNotEqual(com.resolution("Council", "SEN/2026/15", "2026-11-20", "Council's own"), name)
+		# a resolution another record cites stays in force, and keeps its words
 		self.assertRaises(frappe.ValidationError, committees.rescind_resolution, name, "Recorded in error")
+		self.assertRaises(
+			frappe.ValidationError, committees.save_resolution, "Senate", "SEN/2026/15", "2026-11-20", "BCS version 3 approved", name=name
+		)
+
+	def test_attendance_quorum_and_minutes(self):
+		frappe.set_user(SECRETARY)
+		data = committees.save_meeting(BOARD, meeting_date="2026-11-05", status="Held", venue="FST Boardroom")
+		meeting = next(m for m in data["meetings"] if m["meeting_date"] == "2026-11-05")
+		serving = [m for m in data["members"] if m["in_office"]]
+		self.assertEqual(meeting["quorum"], len(serving) // 2 + 1)
+		# too few present: no quorum, and the meeting cannot resolve
+		rows = [{"member_name": m["member_name"], "attendance": "Present" if i == 0 else "Apologies"} for i, m in enumerate(serving)]
+		data = committees.save_attendance(meeting["name"], rows)
+		self.assertFalse(next(m for m in data["meetings"] if m["name"] == meeting["name"])["quorate"])
+		self.assertRaises(frappe.ValidationError, committees.save_resolution, BOARD, "FB-FST/2026/11", "2026-11-05", "Inquorate", meeting=meeting["name"])
+		self.assertRaises(frappe.ValidationError, committees.save_attendance, meeting["name"], [{"member_name": "Not a member", "attendance": "Present"}])
+		data = committees.save_attendance(meeting["name"], [{"member_name": m["member_name"], "attendance": "Present"} for m in serving])
+		self.assertTrue(next(m for m in data["meetings"] if m["name"] == meeting["name"])["quorate"])
+		committees.save_resolution(BOARD, "FB-FST/2026/11", "2026-11-05", "Quorate", meeting=meeting["name"])
+		# minutes: a draft, confirmed at a later meeting held
+		committees.save_minutes(meeting["name"], "The board met and recommended the elective.")
+		later = next(m for m in committees.save_meeting(BOARD, meeting_date=nowdate(), status="Held")["meetings"] if m["meeting_date"] == nowdate())
+		self.assertRaises(frappe.ValidationError, committees.confirm_minutes, later["name"], meeting["name"])  # an earlier meeting
+		data = committees.confirm_minutes(meeting["name"], later["name"])
+		self.assertEqual(next(m for m in data["meetings"] if m["name"] == meeting["name"])["minutes_status"], "Confirmed")
+		self.assertRaises(frappe.ValidationError, committees.save_minutes, meeting["name"], "Changed afterwards")
 
 	# --- policies ------------------------------------------------------------------------------------
 

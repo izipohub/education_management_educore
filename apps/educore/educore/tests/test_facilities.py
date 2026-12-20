@@ -5,7 +5,7 @@ reopened by the reporter within the days allowed"""
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, getdate, now_datetime, nowdate
+from frappe.utils import add_days, add_to_date, get_datetime, getdate, now_datetime, nowdate
 
 from educore.facilities import bookings, maintenance, rooms
 
@@ -172,6 +172,8 @@ class TestFacilities(IntegrationTestCase):
 		self.assertTrue(frappe.db.get_value("Maintenance Request", fault.name, "photo"))
 		self.assertRaises(frappe.PermissionError, maintenance.assign, fault.name, "High", contractor="Coastal Air Conditioning")
 
+		frappe.db.set_single_value("Facilities Settings", "fault_clock", maintenance.ALL_HOURS)
+		frappe.clear_document_cache("Facilities Settings", "Facilities Settings")
 		frappe.set_user(MANAGER)
 		technician = frappe.db.get_value("Employee", {"user_id": REGISTRAR})
 		self.assertRaises(frappe.ValidationError, maintenance.assign, fault.name, "High", technician, "Coastal Air Conditioning")  # one or the other
@@ -196,6 +198,52 @@ class TestFacilities(IntegrationTestCase):
 		frappe.db.set_value("Maintenance Request", fault.name, "done_on", add_days(now_datetime(), -8))
 		frappe.set_user(STUDENT)
 		self.assertRaises(frappe.PermissionError, maintenance.reopen, fault.name, "Again")  # more than a week later
+
+	def test_working_hours_hold_and_escalation(self):
+		from educore.institution import working_time
+
+		# a Friday at 16:00 plus 4 working hours (08:00 to 17:00, no weekend): Monday 11:00, unless Monday is a holiday
+		friday = get_datetime("2027-03-05 16:00:00")
+		due = working_time.add_working_hours(friday, 4, "08:00:00", "17:00:00")
+		self.assertGreater(due, get_datetime("2027-03-08 10:59:00"))
+		self.assertEqual(due.strftime("%H:%M"), "11:00")
+		self.assertAlmostEqual(working_time.working_hours_between(friday, due, "08:00:00", "17:00:00"), 4)
+
+		frappe.db.set_single_value("Facilities Settings", "fault_clock", maintenance.ALL_HOURS)
+		frappe.clear_document_cache("Facilities Settings", "Facilities Settings")
+		frappe.set_user(STUDENT)
+		fault = maintenance.report({"campus": "Windhoek Campus", "title": "No power", "description": "Sockets in Lecture Room 2."})
+		frappe.set_user(MANAGER)
+		technician = frappe.db.get_value("Employee", {"user_id": REGISTRAR})
+		fault = maintenance.assign(fault.name, "Urgent", technician=technician)
+		# on hold: not overdue while held, and the target moves on
+		frappe.set_user(OFFICER)
+		self.assertRaises(frappe.PermissionError, maintenance.hold, fault.name, "Parts")
+		frappe.set_user(REGISTRAR)
+		self.assertRaises(frappe.ValidationError, maintenance.hold, fault.name, "")
+		fault = maintenance.hold(fault.name, "Waiting for a breaker")
+		frappe.db.set_value("Maintenance Request", fault.name, {"due_by": add_to_date(now_datetime(), hours=-1), "held_since": add_to_date(now_datetime(), hours=-30)})
+		self.assertFalse(maintenance.overdue(frappe.get_doc("Maintenance Request", fault.name)))
+		fault = maintenance.resume(fault.name)
+		self.assertEqual(fault.status, maintenance.ASSIGNED)
+		self.assertGreater(get_datetime(fault.due_by), now_datetime())
+
+		# past the target: the Facilities Managers, then past twice the target their line managers
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Maintenance Request", fault.name, "due_by", add_to_date(now_datetime(), hours=-1))
+		maintenance.escalate()
+		self.assertEqual(frappe.db.get_value("Maintenance Request", fault.name, "escalated"), 1)
+		frappe.db.set_value("Maintenance Request", fault.name, "due_by", add_to_date(now_datetime(), hours=-10))
+		maintenance.escalate()
+		self.assertEqual(frappe.db.get_value("Maintenance Request", fault.name, "escalated"), 2)
+
+		# reopened: a new target from the reopen, not the old one
+		frappe.set_user(REGISTRAR)
+		maintenance.done(fault.name, "New breaker")
+		frappe.set_user(STUDENT)
+		fault = maintenance.reopen(fault.name, "Off again")
+		self.assertGreater(get_datetime(fault.due_by), now_datetime())
+		self.assertEqual(fault.escalated, 0)
 
 	def test_overdue_faults_are_flagged(self):
 		frappe.set_user(STUDENT)

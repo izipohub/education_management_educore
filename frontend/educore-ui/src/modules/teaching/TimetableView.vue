@@ -78,17 +78,18 @@ const classOptions = computed(() => (page.value?.classes ?? []).map((c) => ({ va
 function addFor(c?: TimetableClass) {
   editing.value = {
     student_group: c?.group ?? "",
-    semester: semester.value ?? "Semester 1",
+    semester: semester.value ?? page.value?.semesters[0] ?? "",
     day: "Monday",
     start_time: "08:00",
     end_time: "10:00",
     room: page.value?.rooms.find((r) => !r.disabled)?.name ?? "",
     kind: "Lecture",
+    weeks: "",
   };
 }
 function open(s: Slot) {
   if (!page.value?.can_edit) return;
-  editing.value = { name: s.name, student_group: s.student_group, semester: s.semester, day: s.day, start_time: s.start_time, end_time: s.end_time, room: s.room, kind: s.kind };
+  editing.value = { name: s.name, student_group: s.student_group, semester: s.semester, day: s.day, start_time: s.start_time, end_time: s.end_time, room: s.room, kind: s.kind, weeks: s.weeks ?? "" };
 }
 const ready = computed(() => {
   const e = editing.value;
@@ -216,9 +217,14 @@ async function keepRoom() {
       <EcField label="Room" for="slot-room">
         <Select v-model="editing.room" input-id="slot-room" :options="roomOptions" option-label="label" option-value="value" fluid />
       </EcField>
-      <EcField label="Kind" for="slot-kind">
-        <Select v-model="editing.kind" input-id="slot-kind" :options="page?.kinds ?? []" fluid />
-      </EcField>
+      <div class="row">
+        <EcField label="Kind" for="slot-kind">
+          <Select v-model="editing.kind" input-id="slot-kind" :options="page?.kinds ?? []" fluid />
+        </EcField>
+        <EcField label="Weeks" for="slot-weeks" hint="e.g. 1-7, or odd, or even. Blank: every week">
+          <InputText id="slot-weeks" v-model="editing.weeks" fluid />
+        </EcField>
+      </div>
     </div>
     <template #footer>
       <EcButton v-if="editing?.name" label="Remove" variant="ghost" :loading="busy" class="left" @click="remove" />

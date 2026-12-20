@@ -110,6 +110,16 @@ TEMPLATES = {
 		"my-studies",
 		"Office of the Registrar",
 	),
+	"disciplinary_notified": (
+		"A disciplinary matter",
+		[
+			"Dear {first_name},",
+			"Student Affairs is looking into the following, which is alleged against you: {allegation}",
+			"You may give your account on My studies in EduCore until {until}. Nothing is decided before then unless you respond sooner.",
+		],
+		"my-studies",
+		"Student Affairs",
+	),
 	"disciplinary_hearing": (
 		"Disciplinary hearing",
 		[

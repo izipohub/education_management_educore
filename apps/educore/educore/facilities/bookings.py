@@ -120,6 +120,9 @@ def book(values: dict, user: str | None = None):
 	start, end = _times(values.get("starts_on"), values.get("ends_on"))
 	if kind == ROOM:
 		room = frappe.get_doc("Room", values.get("room"))
+		# the room's row stays locked until this booking is saved: two people booking the same hour at once cannot
+		# both be confirmed
+		frappe.db.sql("select name from `tabRoom` where name = %s for update", room.name)
 		if room.get("educore_disabled"):
 			frappe.throw(_("{0} is not in use").format(room.room_name))
 		problems = rooms.clashes(room.name, start, end)
@@ -139,6 +142,7 @@ def book(values: dict, user: str | None = None):
 		)
 	elif kind in (VEHICLE, EQUIPMENT):
 		asset = frappe.get_doc("Asset", values.get("asset"))
+		frappe.db.sql("select name from `tabAsset` where name = %s for update", asset.name)
 		campus = frappe.db.get_value("Location", asset.location, "educore_campus")
 		if not asset.get("educore_pool_vehicle" if kind == VEHICLE else "educore_lendable"):
 			frappe.throw(_("{0} is not booked by staff").format(asset.asset_name))

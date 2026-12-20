@@ -46,7 +46,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Reported\nInvestigating\nHearing\nDecided\nAppealed\nClosed\nDismissed",
+   "options": "Reported\nInvestigating\nNotified\nHearing\nDecided\nAppealed\nClosed\nDismissed",
    "default": "Reported",
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -108,6 +108,36 @@
    "fieldname": "investigation_note",
    "fieldtype": "Small Text",
    "label": "Investigation"
+  },
+  {
+   "fieldname": "allegation",
+   "fieldtype": "Small Text",
+   "label": "Allegation Put to the Student",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notified_on",
+   "fieldtype": "Date",
+   "label": "Student Told On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "response_due",
+   "fieldtype": "Date",
+   "label": "Response Due",
+   "read_only": 1
+  },
+  {
+   "fieldname": "student_response",
+   "fieldtype": "Text",
+   "label": "Student's Response",
+   "read_only": 1
+  },
+  {
+   "fieldname": "responded_on",
+   "fieldtype": "Datetime",
+   "label": "Responded On",
+   "read_only": 1
   },
   {
    "fieldname": "hearing_section",
@@ -276,6 +306,11 @@
   "investigation_section",
   "investigated_by",
   "investigation_note",
+  "allegation",
+  "notified_on",
+  "response_due",
+  "student_response",
+  "responded_on",
   "hearing_section",
   "charge",
   "hearing_on",

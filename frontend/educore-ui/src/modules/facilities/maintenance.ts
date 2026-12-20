@@ -4,7 +4,7 @@ import { get, http, post, toApiError } from "@/core/api/client";
 const API = "educore.api.v1.maintenance";
 
 export type Priority = "Urgent" | "High" | "Normal" | "Low";
-export type FaultStatus = "Reported" | "Assigned" | "Done" | "Withdrawn";
+export type FaultStatus = "Reported" | "Assigned" | "On hold" | "Done" | "Withdrawn";
 export interface Fault {
   name: string;
   title: string;
@@ -35,6 +35,20 @@ export interface Fault {
   can_done: boolean;
   can_reopen: boolean;
   can_withdraw: boolean;
+  /** on hold: waiting for parts or a contractor, the clock stopped */
+  hold_reason: string | null;
+  held_since: string | null;
+  /** 1: the Facilities Managers were told it is overdue; 2: their line managers too */
+  escalated: number;
+  can_hold: boolean;
+  can_resume: boolean;
+}
+export type FaultClock = "Working hours" | "All hours";
+export interface ClockSettings {
+  fault_clock: FaultClock;
+  work_day_starts: string;
+  work_day_ends: string;
+  escalate_after: number;
 }
 export interface Maintenance {
   mine: Fault[];
@@ -44,6 +58,7 @@ export interface Maintenance {
   campuses: string[];
   priorities: { value: Priority; hours: number }[];
   reopen_days: number;
+  clock: ClockSettings;
   technicians: { name: string; employee_name: string }[];
   contractors: string[];
   can_edit_settings: boolean;
@@ -77,7 +92,9 @@ export const assignFault = (name: string, priority: Priority, to: { technician?:
 export const faultDone = (name: string, note: string) => post<Maintenance>(`${API}.done`, { name, note });
 export const reopenFault = (name: string, note: string) => post<Maintenance>(`${API}.reopen`, { name, note });
 export const withdrawFault = (name: string) => post<Maintenance>(`${API}.withdraw`, { name });
-export const saveResponseTimes = (values: Record<Priority | "reopen_days", number>) => post<Maintenance>(`${API}.save_settings`, { values: JSON.stringify(values) });
+export const holdFault = (name: string, reason: string) => post<Maintenance>(`${API}.hold`, { name, reason });
+export const resumeFault = (name: string) => post<Maintenance>(`${API}.resume`, { name });
+export const saveResponseTimes = (values: Record<Priority | "reopen_days", number> & ClockSettings) => post<Maintenance>(`${API}.save_settings`, { values: JSON.stringify(values) });
 export const photoUrl = (name: string) => `/api/method/${API}.photo?name=${encodeURIComponent(name)}`;
 
 /** "4 hours", "3 days", "2 weeks": a response time read aloud */

@@ -1,0 +1,70 @@
+{
+ "actions": [],
+ "autoname": "field:office_name",
+ "creation": "2026-12-19 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Academics",
+ "name": "Service Office",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "modified": "2026-12-19 15:00:00.000000",
+ "modified_by": "Administrator",
+ "field_order": [
+  "office_name",
+  "role",
+  "head",
+  "disabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "office_name",
+   "fieldtype": "Data",
+   "label": "Office",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Link",
+   "label": "Position That Works the Queue",
+   "options": "Role",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "head",
+   "fieldtype": "Link",
+   "label": "Head of the Office",
+   "options": "User",
+   "description": "Emailed when one of the office's enquiries goes overdue",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Not in Use",
+   "default": "0"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Registrar",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "sort_field": "office_name",
+ "sort_order": "ASC",
+ "states": [],
+ "track_changes": 1
+}

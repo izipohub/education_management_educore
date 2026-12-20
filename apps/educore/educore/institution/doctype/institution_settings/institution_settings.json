@@ -487,6 +487,57 @@
    "default": "0"
   },
   {
+   "fieldname": "timetable_section",
+   "fieldtype": "Section Break",
+   "label": "Timetable"
+  },
+  {
+   "fieldname": "teaching_days",
+   "fieldtype": "Data",
+   "label": "Days classes are held (comma-separated)",
+   "default": "Monday, Tuesday, Wednesday, Thursday, Friday, Saturday"
+  },
+  {
+   "fieldname": "classes_from",
+   "fieldtype": "Data",
+   "label": "Classes start no earlier than (24-hour)",
+   "default": "07:00"
+  },
+  {
+   "fieldname": "classes_until",
+   "fieldtype": "Data",
+   "label": "Classes end no later than (24-hour)",
+   "default": "21:00"
+  },
+  {
+   "fieldname": "room_type_check",
+   "fieldtype": "Select",
+   "label": "A class in a room of the wrong kind (a practical in a lecture room)",
+   "options": "Warn\nRefuse\nNot checked",
+   "default": "Warn"
+  },
+  {
+   "fieldname": "returns_section",
+   "fieldtype": "Section Break",
+   "label": "Regulator returns"
+  },
+  {
+   "fieldname": "returns_period",
+   "fieldtype": "Select",
+   "label": "Completions in a return are counted over",
+   "options": "Calendar year\nAcademic year",
+   "default": "Calendar year",
+   "description": "Calendar year: January to December of the year the academic year starts in, so completions confirmed in December or January count."
+  },
+  {
+   "fieldname": "returns_census",
+   "fieldtype": "Select",
+   "label": "Students are counted as enrolled on",
+   "options": "The last day of late registration\nThe last day of registration\nThe end of the academic year",
+   "default": "The last day of late registration",
+   "description": "The census date: a student registered by then and still studying on it is counted."
+  },
+  {
    "fieldname": "positions_section",
    "fieldtype": "Section Break",
    "label": "Positions and permissions"
@@ -615,6 +666,14 @@
   "library_holds_on",
   "library_hold_blocks_cancellation",
   "library_fine_hold_from",
+  "timetable_section",
+  "teaching_days",
+  "classes_from",
+  "classes_until",
+  "room_type_check",
+  "returns_section",
+  "returns_period",
+  "returns_census",
   "positions_section",
   "positions_follow_educore"
  ]

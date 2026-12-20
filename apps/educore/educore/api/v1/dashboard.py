@@ -842,6 +842,14 @@ def _facilities_work() -> list:
 		)
 		items.append(_item(_("Items not returned"), len(bookings.overdue(mine)), "/bookings", {"tab": "campus"}, urgent=True))
 		items.append(_item(_("Unassigned faults"), frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": maintenance.REPORTED}), "/maintenance", {"tab": "campus"}))
+		items.append(
+			_item(
+				_("Overdue faults"),
+				frappe.db.count("Maintenance Request", {"campus": ("in", mine), "status": ("in", maintenance.OPEN), "due_by": ("<", frappe.utils.now_datetime())}),
+				"/maintenance",
+				{"tab": "campus"},
+			)
+		)
 	items.append(_item(_("Assigned faults"), frappe.db.count("Maintenance Request", {"technician_user": user, "status": maintenance.ASSIGNED}), "/maintenance", {"tab": "jobs"}))
 	return items
 
@@ -901,13 +909,13 @@ def _lessons_today() -> list[dict]:
 def _service_work() -> list:
 	from educore.api.v1 import service_requests
 
-	from educore.academics.service_requests import OFFICES
+	from educore.academics.service_requests import offices
 
 	rows = [r for r in service_requests.queue()["rows"] if r["status"] in ("Submitted", "In progress")]
 	late = [r for r in rows if r["overdue"]]
 	overdue = _item(_("Overdue enquiries"), len(late), "/enquiries", {"tab": "overdue"}, urgent=True, since=_oldest(late, "submitted_on"))
 	# the Registrar oversees the offices: only what is late; those who answer see everything waiting
-	if not set(frappe.get_roles()) & set(OFFICES.values()):
+	if not set(frappe.get_roles()) & set(offices().values()):
 		return [overdue]
 	on_time = [r for r in rows if not r["overdue"]]
 	return [overdue, _item(_("Enquiries"), len(rows), "/enquiries", since=_oldest(rows, "submitted_on"), due=_oldest(on_time, "due_on"))]

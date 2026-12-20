@@ -8,14 +8,21 @@ full-year course has times in both semesters. Rooms are Education's Room, with E
 A time is refused when it puts anyone in two places at once in that semester: the room booked by another class, a
 lecturer of the class teaching another class, or a student registered for both classes. A room with fewer seats than
 the class has students is a warning, not a refusal (a class may meet in parts).
+
+Each university sets (Institution Settings, Timetable): the days classes are held (default Monday to Saturday), the
+earliest and latest hours (07:00 and 21:00), and whether a practical in a room of the wrong kind is a warning, refused
+or not checked. The semesters are the academic year's terms on the calendar, whatever they are called. A slot may
+meet in some teaching weeks only (1-7, odd, even, a list); two slots in different weeks do not clash.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import cint, get_time
 
-DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+#: the semesters a year has when its terms are not yet on the calendar
 SEMESTERS = ("Semester 1", "Semester 2")
+PRACTICAL_ROOMS = ("Laboratory", "Computer laboratory")
 KINDS = ("Lecture", "Practical", "Tutorial")
 ROOM_TYPES = ("Lecture room", "Laboratory", "Computer laboratory", "Hall")
 EARLIEST, LATEST = "07:00", "21:00"
@@ -26,10 +33,74 @@ def _t(value) -> str:
 	return get_time(value).strftime("%H:%M")
 
 
+def teaching_days() -> tuple[str, ...]:
+	"""The days classes are held, in week order (Institution Settings)"""
+	from educore.institution import rules
+
+	given = {d.strip().capitalize() for d in rules.text("teaching_days").split(",") if d.strip()}
+	return tuple(d for d in DAYS if d in given) or DAYS[:6]
+
+
+def hours() -> tuple[str, str]:
+	"""The earliest and latest class hours (Institution Settings)"""
+	from educore.institution import rules
+
+	return (rules.text("classes_from") or EARLIEST).strip(), (rules.text("classes_until") or LATEST).strip()
+
+
+def semesters_of(academic_year: str | None) -> list[str]:
+	"""The academic year's terms on the calendar, in order; the default two while there are none"""
+	names = frappe.get_all("Academic Term", filters={"academic_year": academic_year}, pluck="term_name", order_by="term_start_date asc") if academic_year else []
+	return names or list(SEMESTERS)
+
+
+def weeks_of(text: str | None) -> set[int] | None:
+	"""The teaching weeks a slot meets in: None for every week"""
+	text = (text or "").strip().lower()
+	if not text:
+		return None
+	if text in ("odd", "even"):
+		return {w for w in range(1, 53) if (w % 2 == 1) == (text == "odd")}
+	weeks: set[int] = set()
+	for part in text.replace(" ", "").split(","):
+		if "-" in part:
+			a, b = part.split("-", 1)
+			if not a.isdigit() or not b.isdigit() or int(b) < int(a):
+				frappe.throw(_("Weeks are numbers or ranges, e.g. 1-7, 9, 11"))
+			weeks |= set(range(int(a), int(b) + 1))
+		elif part.isdigit():
+			weeks.add(int(part))
+		else:
+			frappe.throw(_("Weeks are numbers or ranges, e.g. 1-7, 9, 11, or odd or even"))
+	return weeks
+
+
+def week_number(academic_year: str, semester: str, day) -> int | None:
+	"""The teaching week of the semester a day falls in (week 1 starts on the semester's first day)"""
+	start = frappe.db.get_value("Academic Term", {"academic_year": academic_year, "term_name": semester}, "term_start_date")
+	if not start:
+		return None
+	return (frappe.utils.getdate(day) - frappe.utils.getdate(start)).days // 7 + 1
+
+
+def meets_on(slot, day) -> bool:
+	"""Whether a slot meets on a day of its weekday: in its weeks (every week when none are set)"""
+	weeks = weeks_of(slot.get("weeks"))
+	if weeks is None:
+		return True
+	week = week_number(slot.academic_year, slot.semester, day)
+	return week is None or week in weeks
+
+
+def _share_weeks(a: str | None, b: str | None) -> bool:
+	wa, wb = weeks_of(a), weeks_of(b)
+	return wa is None or wb is None or bool(wa & wb)
+
+
 def _overlapping(doc) -> list:
 	"""Other slots on the same day and semester of the year whose hours overlap this one's"""
 	return frappe.db.sql(
-		"""select ts.name, ts.student_group, ts.room, ts.start_time, ts.end_time
+		"""select ts.name, ts.student_group, ts.room, ts.start_time, ts.end_time, ts.weeks
 		from `tabTimetable Slot` ts
 		where ts.academic_year = %(year)s and ts.semester = %(semester)s and ts.day = %(day)s and ts.name != %(name)s
 		and ts.start_time < %(end)s and ts.end_time > %(start)s""",
@@ -60,7 +131,8 @@ def room_name(room: str | None) -> str:
 def clashes(doc) -> list[str]:
 	"""Who would be in two places at once, in plain words (empty: none)"""
 	found = []
-	others = _overlapping(doc)
+	# a slot in other weeks of the semester (odd weeks against even weeks) is not at the same time
+	others = [o for o in _overlapping(doc) if _share_weeks(doc.get("weeks"), o.weeks)]
 	if not others:
 		return found
 	mine_lecturers = set(lecturers(doc.student_group))
@@ -86,27 +158,50 @@ def clashes(doc) -> list[str]:
 	return list(dict.fromkeys(found))
 
 
+def room_kind(doc) -> str | None:
+	"""A practical in a room of the wrong kind, in words (nothing: the right kind, or not a practical)"""
+	if doc.get("kind") != "Practical" or not doc.room:
+		return None
+	needed = frappe.db.get_value("Course", doc.course, "educore_practical_room") if doc.get("course") else None
+	room_type = frappe.db.get_value("Room", doc.room, "educore_room_type")
+	if (needed and room_type != needed) or (not needed and room_type not in PRACTICAL_ROOMS):
+		return _("{0} is a {1}; this practical needs a {2}").format(room_name(doc.room), (room_type or _("room")).lower(), (needed or _("laboratory")).lower())
+	return None
+
+
 def warnings(doc) -> list[str]:
+	from educore.institution import rules
+
+	out = []
 	seats = cint(frappe.db.get_value("Room", doc.room, "seating_capacity"))
 	size = len(students(doc.student_group))
 	if seats and size > seats:
-		return [_("{0} has {1} seats for {2} students").format(room_name(doc.room), seats, size)]
-	return []
+		out.append(_("{0} has {1} seats for {2} students").format(room_name(doc.room), seats, size))
+	if rules.text("room_type_check") == "Warn" and (wrong := room_kind(doc)):
+		out.append(wrong)
+	return out
 
 
 def validate_slot(doc, method=None):
-	if doc.day not in DAYS:
-		frappe.throw(_("Choose the day"))
-	if doc.semester not in SEMESTERS:
-		frappe.throw(_("Choose the semester"))
+	from educore.institution import rules
+
+	if doc.day not in teaching_days():
+		frappe.throw(_("Classes are held on {0}").format(", ".join(_(d) for d in teaching_days())))
 	if not doc.start_time or not doc.end_time or get_time(doc.end_time) <= get_time(doc.start_time):
 		frappe.throw(_("The class ends after it starts"))
-	if get_time(doc.start_time) < get_time(EARLIEST) or get_time(doc.end_time) > get_time(LATEST):
-		frappe.throw(_("Classes are between {0} and {1}").format(EARLIEST, LATEST))
+	earliest, latest = hours()
+	if get_time(doc.start_time) < get_time(earliest) or get_time(doc.end_time) > get_time(latest):
+		frappe.throw(_("Classes are between {0} and {1}").format(earliest, latest))
 	group = frappe.db.get_value("Student Group", doc.student_group, ["campus", "academic_year", "course"], as_dict=True)
 	if not group:
 		frappe.throw(_("Unknown class {0}").format(doc.student_group))
 	doc.campus, doc.academic_year, doc.course = group.campus, group.academic_year, group.course
+	if doc.semester not in semesters_of(doc.academic_year):
+		frappe.throw(_("Choose the semester: {0}").format(", ".join(semesters_of(doc.academic_year))))
+	doc.weeks = (doc.get("weeks") or "").strip() or None
+	weeks_of(doc.weeks)  # refused when not understood
+	if rules.text("room_type_check") == "Refuse" and (wrong := room_kind(doc)):
+		frappe.throw(wrong)
 	room_campus, disabled = frappe.db.get_value("Room", doc.room, ["campus", "educore_disabled"]) or (None, None)
 	if room_campus != doc.campus:
 		frappe.throw(_("{0} is not on {1}").format(room_name(doc.room), doc.campus))
@@ -129,27 +224,27 @@ def current_semester(academic_year: str | None = None) -> tuple[str | None, str]
 	term = frappe.db.get_value(
 		"Academic Term", {"term_start_date": ("<=", today), "term_end_date": (">=", today), **year}, fields, as_dict=True
 	)
-	if not term or term.term_name not in SEMESTERS:
+	if not term:
 		upcoming = frappe.db.get_value(
-			"Academic Term", {"term_start_date": (">", today), "term_name": ("in", SEMESTERS), **year}, fields,
+			"Academic Term", {"term_start_date": (">", today), **year}, fields,
 			as_dict=True, order_by="term_start_date asc",
 		)
 		ended = frappe.db.get_value(
-			"Academic Term", {"term_end_date": ("<", today), "term_name": ("in", SEMESTERS), **year}, fields,
+			"Academic Term", {"term_end_date": ("<", today), **year}, fields,
 			as_dict=True, order_by="term_end_date desc",
 		)
 		ready = upcoming and frappe.db.exists("Timetable Slot", {"academic_year": upcoming.academic_year, "semester": upcoming.term_name})
 		term = upcoming if ready or not ended else ended
-	if term and term.term_name in SEMESTERS:
+	if term:
 		return term.academic_year, term.term_name
-	return academic_year, SEMESTERS[0]
+	return academic_year, semesters_of(academic_year)[0]
 
 
 def slots(filters: dict) -> list[dict]:
 	rows = frappe.get_all(
 		"Timetable Slot",
 		filters=filters,
-		fields=["name", "student_group", "course", "campus", "academic_year", "semester", "day", "start_time", "end_time", "room", "kind"],
+		fields=["name", "student_group", "course", "campus", "academic_year", "semester", "day", "start_time", "end_time", "room", "kind", "weeks"],
 		limit=0,
 	)
 	codes = {

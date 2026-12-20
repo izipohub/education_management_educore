@@ -120,6 +120,7 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
   discipline: {
     Reported: ["Reported", "info"],
     Investigating: ["Investigating", "warn"],
+    Notified: ["Waiting for the student", "warn"],
     Hearing: ["Hearing", "warn"],
     Decided: ["Decided", "success"],
     Appealed: ["Appealed", "warn"],
@@ -238,6 +239,7 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
   fault: {
     Reported: ["Reported", "warn"],
     Assigned: ["Being fixed", "info"],
+    "On hold": ["On hold", "warn"],
     Done: ["Fixed", "success"],
     Withdrawn: ["Withdrawn", "secondary"],
     Overdue: ["Overdue", "danger"],
