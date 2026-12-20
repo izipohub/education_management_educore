@@ -46,6 +46,8 @@ h2 {
 .body {
   padding: 1rem 1.25rem;
   font-size: 0.875rem;
+  /* a table wider than a phone scrolls inside the panel rather than being cut off by its rounded corners */
+  overflow-x: auto;
 }
 
 .body.flush {

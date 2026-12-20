@@ -123,3 +123,10 @@ class TestWorkItem(IntegrationTestCase):
 		late = dashboard._item("Student enquiries overdue", 2, "/enquiries", {"tab": "overdue"}, urgent=True)
 		self.assertTrue(late["urgent"])
 		self.assertEqual(late["to"], {"path": "/enquiries", "query": {"tab": "overdue"}})
+
+	def test_a_queue_carries_its_oldest_and_nearest_dates(self):
+		item = dashboard._item("Student enquiries to answer", 2, "/enquiries", since="2026-11-12 09:00:00", due="2026-11-20")
+		self.assertEqual((item["since"], item["due"]), ("2026-11-12", "2026-11-20"))
+		self.assertNotIn("since", dashboard._item("Transcripts to issue", 1, "/transcripts"))
+		self.assertEqual(dashboard._oldest([{"on": "2026-11-12"}, {"on": None}, {"on": "2026-10-01"}], "on"), "2026-10-01")
+		self.assertIsNone(dashboard._oldest([], "on"))
