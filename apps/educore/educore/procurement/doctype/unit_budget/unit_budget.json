@@ -30,10 +30,11 @@
   {
    "fieldname": "year",
    "fieldtype": "Int",
-   "label": "Year",
+   "label": "Financial year",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "The calendar year the financial year starts in (Institution Settings > Fees office sets the month it starts)"
   },
   {
    "fieldname": "amount",

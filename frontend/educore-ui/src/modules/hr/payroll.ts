@@ -14,9 +14,16 @@ export interface TablesStatus {
   confirmed_by: string | null;
   confirmed_on: string | null;
 }
+export type RunType = "Regular" | "Off-cycle";
+export type AdjustmentStatus = "Pending" | "In payroll" | "Paid" | "Cancelled";
+export type AdjustmentKind = "Recalculation" | "Arrears" | "Final pay" | "Correction" | "Other" | "Leave paid on leaving";
+
 export interface RunSummary {
   name: string;
   period: string;
+  /** a month's regular payroll, or an extra (off-cycle) payroll once the regular one is approved */
+  run_type?: RunType;
+  note?: string | null;
   month: string;
   status: RunStatus;
   prepared_by_name: string | null;
@@ -49,6 +56,9 @@ export interface PayLine {
   transport_allowance: number;
   other_allowance: number;
   claims?: number;
+  /** pay added or (negative) deducted by Payroll Adjustments, with their reasons one to a line */
+  adjustments?: number;
+  adjustments_note?: string | null;
   gross: number;
   pension_employee: number;
   ssc_employee: number;
@@ -65,8 +75,19 @@ export interface Run extends RunSummary {
   no_bank: string[];
   without_salary: { employee: string; employee_name: string; designation: string | null }[];
   can_prepare: boolean;
+  can_off_cycle?: boolean;
   own: boolean;
   settings: TablesStatus;
+  /** for the approver: what changed since the last approved month (not on extra payrolls) */
+  changes?: RunChange[];
+}
+export interface RunChange {
+  employee: string;
+  employee_name: string;
+  kind: "salary" | "new" | "left" | "net";
+  detail: string;
+  net: number | null;
+  net_before: number | null;
 }
 export interface PayrollOverview {
   runs: RunSummary[];
@@ -76,6 +97,46 @@ export interface PayrollOverview {
   can_confirm: boolean;
   this_month: string;
   to_decide: number;
+  pending_adjustments?: number;
+  corrects_paid_months?: boolean;
+  can_off_cycle?: boolean;
+  salary_changes_to_decide?: number;
+}
+export interface Adjustment {
+  name: string;
+  employee: string;
+  employee_name: string;
+  kind: AdjustmentKind;
+  for_period: string | null;
+  for_month: string | null;
+  reason: string;
+  amount: number;
+  basic_amount: number;
+  status: AdjustmentStatus;
+  payroll_run: string | null;
+  source: "Recalculation" | "Payroll Officer" | "Leave payout";
+  added_by_name: string | null;
+  added_on: string | null;
+  can_cancel: boolean;
+  /** leave paid on leaving (educore.staff.final_pay): the days, the day's pay, and HR's confirmation */
+  leave_days: number | null;
+  daily_rate: number | null;
+  confirmed_by_name: string | null;
+  needs_confirmation: boolean;
+  can_confirm: boolean;
+}
+export interface Adjustments {
+  rows: Adjustment[];
+  staff: { employee: string; employee_name: string }[];
+  can_add: boolean;
+}
+export interface NewAdjustment {
+  employee: string;
+  amount: number;
+  basic_amount: number;
+  kind: Exclude<AdjustmentKind, "Recalculation" | "Leave paid on leaving">;
+  reason: string;
+  for_period?: string | null;
 }
 export interface Salary {
   from_date: string;
@@ -93,6 +154,34 @@ export interface SalaryRow {
   department: string | null;
   bank: boolean;
   salary: Salary | null;
+  /** the staff member's own record: nobody changes their own salary */
+  own?: boolean;
+  /** a change asked for and waiting for someone else's approval */
+  waiting?: SalaryChange | null;
+}
+export type SalaryChangeStatus = "Pending" | "Approved" | "Declined" | "Withdrawn";
+export interface SalaryChange extends Salary {
+  name: string;
+  employee: string;
+  employee_name: string;
+  status: SalaryChangeStatus;
+  current_basic: number;
+  current_allowances: number;
+  requested_by_name: string | null;
+  requested_on: string | null;
+  decided_by_name: string | null;
+  decided_on: string | null;
+  decision_note: string | null;
+  can_decide: boolean;
+  can_withdraw: boolean;
+}
+export interface Salaries {
+  rows: SalaryRow[];
+  can_edit: boolean;
+  /** a change the Payroll Officer or HR asks for waits for a second person (Institution Settings) */
+  needs_approval?: boolean;
+  /** waiting for approval first, then the last decided */
+  changes?: SalaryChange[];
 }
 export interface TaxTables extends TablesStatus {
   brackets: { over: number; rate: number }[];
@@ -108,14 +197,22 @@ export interface TaxTables extends TablesStatus {
 
 export const getPayroll = () => get<PayrollOverview>(`${API}.overview`);
 export const getRun = (name: string) => get<Run>(`${API}.run`, { name });
-export const prepareRun = (period: string) => post<Run>(`${API}.prepare`, { period });
+export const prepareRun = (period: string, name?: string) => post<Run>(`${API}.prepare`, name ? { period, name } : { period });
+export const prepareOffCycle = (period: string, employees: string[], note: string) => post<Run>(`${API}.prepare_off_cycle`, { period, employees, note });
+export const getAdjustments = (status?: "all") => get<Adjustments>(`${API}.adjustments`, status ? { status } : {});
+export const addAdjustment = (values: NewAdjustment) => post<Adjustments>(`${API}.add_adjustment`, { ...values });
+export const cancelAdjustment = (name: string) => post<Adjustments>(`${API}.cancel_adjustment`, { name });
+export const confirmLeavePayout = (name: string, days: number) => post<Adjustments>(`${API}.confirm_leave_payout`, { name, days });
 export const submitRun = (name: string) => post<Run>(`${API}.submit`, { name });
 export const decideRun = (name: string, approve: boolean, note?: string) => post<Run>(`${API}.decide`, { name, approve: approve ? 1 : 0, note });
 export const paymentListUrl = (name: string, format: "csv" | "xlsx", bank?: string) =>
   `/api/method/${API}.payment_list?name=${encodeURIComponent(name)}&format=${format}${bank ? `&bank=${encodeURIComponent(bank)}` : ""}`;
-export const getSalaries = () => get<{ rows: SalaryRow[]; can_edit: boolean }>(`${API}.salaries`);
+export const getSalaries = () => get<Salaries>(`${API}.salaries`);
 export const setSalary = (employee: string, from_date: string, values: Omit<Salary, "from_date">) =>
-  post<{ rows: SalaryRow[]; can_edit: boolean }>(`${API}.set_salary`, { employee, from_date, values });
+  post<Salaries>(`${API}.set_salary`, { employee, from_date, values });
+export const decideSalaryChange = (name: string, approve: boolean, note?: string) =>
+  post<Salaries>(`${API}.decide_salary_change`, { name, approve: approve ? 1 : 0, note });
+export const withdrawSalaryChange = (name: string) => post<Salaries>(`${API}.withdraw_salary_change`, { name });
 export const getTaxTables = () => get<TaxTables>(`${API}.settings`);
 export const saveTaxTables = (values: Partial<TaxTables>) => post<TaxTables>(`${API}.save_settings`, { values });
 export const confirmTaxTables = () => post<TaxTables>(`${API}.confirm_settings`);
