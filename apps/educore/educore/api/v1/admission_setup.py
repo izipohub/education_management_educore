@@ -11,11 +11,18 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from educore.admissions import form_settings
+
 SETUP_ROLES = ("Registrar",)
 
 #: Admission Settings fields this screen edits: field: type
 SETTINGS_FIELDS = {
 	"home_country": "link",
+	# the application form (educore.admissions.form_settings)
+	"school_levels": "lines",
+	"results_statement": "text",
+	"regions": "lines",
+	"equity_groups": "lines",
 	"max_choices": "int",
 	"approval_needs_verified_documents": "check",
 	"approval_needs_fee": "check",
@@ -49,7 +56,6 @@ LIMITS = {
 PATHWAY_FIELDS = ("level", "evidence", "min_age", "min_work_years", "referees_required", "sort_order", "active", "description")
 DOCUMENT_FIELDS = ("required_for", "must_be_certified", "description", "active")
 LEVELS = ("Undergraduate", "Postgraduate")
-SCHOOL_LEVELS = ("NSSCO", "NSSCAS", "NSSCH")
 
 
 def _require_setup_role():
@@ -69,7 +75,7 @@ def setup() -> dict:
 	_require_setup_role()
 	settings = frappe.get_single("Admission Settings")
 	return {
-		"settings": {field: settings.get(field) for field in SETTINGS_FIELDS},
+		"settings": {field: form_settings.lines(field) if kind == "lines" else form_settings._value(field) if kind == "text" else settings.get(field) for field, kind in SETTINGS_FIELDS.items()},
 		"points_scale": [{"level": r.level, "grade": r.grade, "points": r.points} for r in settings.points_scale],
 		"pathways": [_pathway(name) for name in frappe.get_all("Admission Pathway", pluck="name", order_by="sort_order asc, name asc")],
 		"documents": frappe.get_all(
@@ -88,7 +94,7 @@ def setup() -> dict:
 			),
 			"countries": frappe.get_all("Country", pluck="name", order_by="name asc"),
 			"subjects": frappe.get_all("School Subject", pluck="name", order_by="name asc"),
-			"school_levels": list(SCHOOL_LEVELS),
+			"school_levels": form_settings.school_levels(),
 			"evidence": _options("Admission Pathway", "evidence"),
 			"required_for": _options("Admission Document Type", "required_for"),
 			"applies_to": _options("Pathway Document", "applies_to"),
@@ -156,6 +162,18 @@ def _clean(field: str, kind: str, value):
 		if amount < 0:
 			frappe.throw(_("{0} cannot be negative").format(_label(field)))
 		return amount
+	if kind == "lines":
+		items = value if isinstance(value, list) else str(value or "").splitlines()
+		out = []
+		for item in items:
+			item = str(item).strip()[:140]
+			if item and item not in out:
+				out.append(item)
+		if field == "school_levels" and not out:
+			frappe.throw(_("Give at least one school-leaving level"))
+		return "\n".join(out)
+	if kind == "text":
+		return str(value or "").strip()[:140]
 	if kind == "link":
 		if not value or not frappe.db.exists("Country", value):
 			frappe.throw(_("Choose a country from the list"))
@@ -201,12 +219,13 @@ def save_points_scale(rows: list | str) -> dict:
 	_require_setup_role()
 	rows = frappe.parse_json(rows)
 	settings = frappe.get_single("Admission Settings")
+	levels = form_settings.school_levels()
 	seen = set()
 	settings.points_scale = []
 	for row in rows:
 		level, grade = row.get("level"), str(row.get("grade") or "").strip()
-		if level not in SCHOOL_LEVELS or not grade:
-			frappe.throw(_("Each grade needs a level ({0}) and a grade").format(", ".join(SCHOOL_LEVELS)))
+		if level not in levels or not grade:
+			frappe.throw(_("Each grade needs a level ({0}) and a grade").format(", ".join(levels)))
 		if (level, grade.upper()) in seen:
 			frappe.throw(_("{0} {1} is listed twice").format(level, grade))
 		seen.add((level, grade.upper()))

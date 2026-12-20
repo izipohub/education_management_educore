@@ -24,7 +24,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, flt, getdate, now_datetime, nowdate
 
-from educore.admissions import pathways
+from educore.admissions import form_settings, pathways
 
 MEETS, FAILS, REVIEW = "Meets requirements", "Does not meet requirements", "Needs review"
 
@@ -217,7 +217,10 @@ def tidy_draft(doc):
 		doc.educore_programme_offering = choices[0].programme_offering
 
 	seen = set()
+	levels = form_settings.school_levels()
 	for row in doc.get("educore_results") or []:
+		if row.level not in levels:
+			frappe.throw(_("{0}: choose one of the levels {1}").format(row.subject, ", ".join(levels)))
 		if (row.subject, row.level) in seen:
 			frappe.throw(_("{0} at {1} is entered twice").format(row.subject, row.level))
 		seen.add((row.subject, row.level))

@@ -224,3 +224,42 @@ class TestStaff(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, my_hr.payslip, "not-a-payslip")
 		frappe.set_user("Administrator")
 		self.assertEqual(my_hr.overview()["employee"], None)  # no staff record: nothing to show
+
+
+class TestMaternityPerConfinement(IntegrationTestCase):
+	"""Maternity leave per confinement, free to cross 31 December (educore.staff.leave.PER_EVENT)"""
+
+	def setUp(self):
+		self.employee = frappe.db.get_value("Employee", {"gender": "Female", "status": "Active"})
+		if not self.employee:
+			self.skipTest("run the demo setup first")
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("maternity_test")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="maternity_test")
+
+	def test_twelve_weeks_from_november_run_into_the_new_year_on_one_allocation(self):
+		self.assertTrue(leave.per_event(leave.MATERNITY))
+		# looking at the balance starts no event
+		before = frappe.db.count("Leave Allocation", {"employee": self.employee, "leave_type": leave.MATERNITY, "docstatus": 1})
+		row = next(b for b in leave.balances(self.employee, "2027-10-01") if b["leave_type"] == leave.MATERNITY)
+		self.assertEqual(row["left"], leave.entitlement(leave.MATERNITY))
+		self.assertEqual(frappe.db.count("Leave Allocation", {"employee": self.employee, "leave_type": leave.MATERNITY, "docstatus": 1}), before)
+
+		leave.apply(self.employee, leave.MATERNITY, "2027-11-01", "2028-01-23", "Confinement")
+		start, end = leave.cycle(self.employee, leave.MATERNITY, "2027-11-01")
+		self.assertEqual((str(start), str(end)), ("2027-11-01", "2028-10-31"))
+		# a second part of the same confinement uses the same allocation: no fresh twelve weeks in the new year
+		self.assertEqual(leave.cycle(self.employee, leave.MATERNITY, "2028-03-01"), (start, end))
+		self.assertEqual(
+			frappe.db.count("Leave Allocation", {"employee": self.employee, "leave_type": leave.MATERNITY, "docstatus": 1, "to_date": (">=", "2027-11-01")}), 1
+		)
+		# not beyond twelve months of the first day
+		self.assertRaises(frappe.ValidationError, leave.apply, self.employee, leave.MATERNITY, "2028-10-20", "2028-11-05", "")
+
+	def test_by_calendar_year_where_the_university_chooses_it(self):
+		frappe.db.set_single_value("Staff Leave Settings", "maternity_by_calendar_year", 1)
+		self.assertFalse(leave.per_event(leave.MATERNITY))
+		self.assertRaises(frappe.ValidationError, leave.apply, self.employee, leave.MATERNITY, "2027-11-01", "2028-01-23", "")

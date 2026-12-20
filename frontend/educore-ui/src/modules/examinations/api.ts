@@ -30,6 +30,8 @@ export const ROUNDING: { value: Rounding; label: string }[] = [
   { value: "One decimal", label: "Kept to one decimal (44.5)" },
 ];
 
+export type SittingClearance = "Shown" | "Required" | "Not checked";
+
 export interface Rules {
   /** 100: a CA-only module (no examination); 0: an examination-only one (no admission) */
   ca_weight: number;
@@ -41,6 +43,10 @@ export interface Rules {
   min_attendance: number;
   /** 1: attendance below the minimum bars the examination; 0: only flagged */
   attendance_bars_exam: 0 | 1;
+  /** fee clearance to sit (educore.academics.exam_permits); unset: Shown */
+  sitting_clearance?: SittingClearance | null;
+  exam_permits?: 0 | 1;
+  permit_days_before?: number;
   pass_mark: number;
   supplementary_from: number;
   supplementary_cap: number;
