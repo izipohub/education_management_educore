@@ -84,7 +84,9 @@ def quotes_for(amount) -> str:
 
 def budget(department: str, year: int | None = None, exclude: str | None = None) -> dict:
 	"""The unit's budget that year, what its approved requests have committed, and what is left"""
-	year = cint(year) or getdate().year
+	from educore.finance import financial_year
+
+	year = cint(year) or financial_year.year_of()
 	amount = frappe.db.get_value("Unit Budget", {"department": department, "year": year}, "amount")
 	filters = {"department": department, "budget_year": year, "status": ("in", COMMITTED)}
 	if exclude:
@@ -92,6 +94,7 @@ def budget(department: str, year: int | None = None, exclude: str | None = None)
 	committed = sum(flt(t) for t in frappe.get_all(DOCTYPE, filters=filters, pluck="total", limit=0))
 	return {
 		"year": year,
+		"label": financial_year.label(year),
 		"set": amount is not None,
 		"amount": flt(amount),
 		"committed": committed,
@@ -160,7 +163,9 @@ def send(employee: str, values: dict, name: str | None = None):
 	if doc.total <= 0:
 		frappe.throw(_("Give an estimated price, so the request can be checked against the budget"))
 	doc.quotes_needed = quotes_for(doc.total)
-	doc.budget_year = getdate().year
+	from educore.finance import financial_year
+
+	doc.budget_year = financial_year.year_of()
 	b = budget(department, doc.budget_year, exclude=doc.name if not doc.is_new() else None)
 	doc.budget, doc.budget_left = b["amount"], b["left"]
 	doc.over_budget = 1 if (not b["set"] or doc.total > b["left"]) else 0
@@ -201,7 +206,14 @@ def can_decide(doc, user: str | None = None) -> bool:
 	if doc.requester == user:
 		return False  # never one's own
 	if doc.status == HOLDER:
-		return doc.budget_holder == user
+		from educore.staff import acting
+
+		# the budget holder, someone acting for them, or the Bursar once it has waited too long
+		return (
+			doc.budget_holder == user
+			or acting.covers(user, doc.budget_holder)
+			or (approvals.can(APPROVAL, user) and acting.waited_too_long(doc.modified))
+		)
 	if doc.status == BURSAR:
 		return approvals.can(APPROVAL, user)
 	return False
@@ -272,9 +284,12 @@ def close(name: str, note: str):
 def queue(user: str | None = None) -> list:
 	"""The requests waiting for this person's decision"""
 	user = user or frappe.session.user
-	names = set(frappe.get_all(DOCTYPE, filters={"status": HOLDER, "budget_holder": user}, pluck="name", limit=0))
+	from educore.staff import acting
+
+	holders = [user, *acting.acted_for(user)]
+	names = set(frappe.get_all(DOCTYPE, filters={"status": HOLDER, "budget_holder": ("in", holders)}, pluck="name", limit=0))
 	if approvals.can(APPROVAL, user):
-		names |= set(frappe.get_all(DOCTYPE, filters={"status": BURSAR}, pluck="name", limit=0))
+		names |= set(frappe.get_all(DOCTYPE, filters={"status": ("in", (BURSAR, HOLDER))}, pluck="name", limit=0))  # theirs, or stuck
 	docs = [frappe.get_doc(DOCTYPE, n) for n in names]
 	return sorted((d for d in docs if can_decide(d, user)), key=lambda d: d.sent_on or d.creation)
 

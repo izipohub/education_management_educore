@@ -76,6 +76,14 @@ class TestStaffAttendance(IntegrationTestCase):
 		self.assertEqual((data["log_type"], data["off_campus"]), ("OUT", True))
 		self.assertEqual(data["today"]["away"], ["Meeting at the regional office"])
 
+	def test_a_rough_location_does_not_confirm_the_campus(self):
+		today = frappe.utils.nowdate()
+		self._logs(today)
+		frappe.set_user(CASHIER)
+		with patch("educore.staff.attendance.now_datetime", return_value=get_datetime(f"{today} 07:55:00")):
+			# inside the circle, but accurate only to 5 km
+			self.assertTrue(staff_attendance.check(OSHAKATI[0], OSHAKATI[1], 5000)["needs_reason"])
+
 	def test_days_are_judged_and_the_manager_decides(self):
 		# grace 15 minutes on 08:00 to 17:00
 		self._logs("2026-11-23", ("IN", "08:20:00"), ("OUT", "17:00:00"))  # late
@@ -103,8 +111,10 @@ class TestStaffAttendance(IntegrationTestCase):
 		self.assertEqual(absent["explanation"], "My child was ill")
 		self.assertRaises(frappe.ValidationError, staff_attendance.decide, self.cashier, "2026-11-24", attendance.NOT_EXCUSED)  # says why
 		self.assertRaises(frappe.ValidationError, staff_attendance.decide, self.cashier, "2026-11-23", attendance.UNPAID, "Late")  # only absence
-		# November's payroll is approved: too late for unpaid leave
+		# November's payroll is approved: unpaid leave there only where the university corrects paid months
+		frappe.db.set_single_value("Institution Settings", "payroll_corrects_paid_months", 0)
 		self.assertRaises(frappe.ValidationError, staff_attendance.decide, self.cashier, "2026-11-26", attendance.UNPAID, "No leave applied for")
+		frappe.db.set_single_value("Institution Settings", "payroll_corrects_paid_months", 1)
 		staff_attendance.decide(self.cashier, "2026-11-26", attendance.EXCUSED)
 		data = staff_attendance.decide(self.cashier, "2026-12-03", attendance.UNPAID, "No word from you all day")
 		self.assertFalse(any(r["employee"] == self.cashier and r["date"] in ("2026-11-26", "2026-12-03") for r in data["review"]))

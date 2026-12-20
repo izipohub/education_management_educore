@@ -83,3 +83,17 @@ export function whenLabel(date: string, today: string): string {
   if (n > 1 && n < 7) return `In ${n} days`;
   return new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
+
+/** under a queue's name: when it is due, else how long its oldest item has waited; nothing when the server sent neither */
+export function waitLabel(item: WorkItem, today: string): string | null {
+  if (item.due) {
+    const n = daysUntil(item.due, today);
+    return n < 0 ? `Was due ${whenLabel(item.due, today)}` : `Due ${whenLabel(item.due, today).replace(/^In /, "in ").replace(/^(Today|Tomorrow)$/, (d) => d.toLowerCase())}`;
+  }
+  if (item.since) {
+    const n = -daysUntil(item.since, today);
+    if (n <= 0) return "Oldest from today";
+    return `Oldest waiting ${n} ${n === 1 ? "day" : "days"}`;
+  }
+  return null;
+}

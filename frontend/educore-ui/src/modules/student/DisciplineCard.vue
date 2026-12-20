@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { onMounted, ref } from "vue";
@@ -17,9 +18,15 @@ const appealing = ref<MyCase | null>(null);
 const reason = ref("");
 const busy = ref(false);
 
-onMounted(async () => {
-  cases.value = await myCases().catch(() => []);
-});
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  cases.value = await myCases().catch(() => {
+    failed.value = true;
+    return [];
+  });
+}
+onMounted(load);
 const responding = ref<MyCase | null>(null);
 const response = ref("");
 async function sendResponse() {
@@ -49,6 +56,7 @@ async function send() {
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your disciplinary cases" @retry="load" />
   <section v-if="cases.length" class="block discipline">
     <h2>Disciplinary {{ cases.length === 1 ? "case" : "cases" }}</h2>
     <article v-for="c in cases" :key="c.name" class="case">

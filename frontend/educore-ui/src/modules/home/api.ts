@@ -12,6 +12,10 @@ export interface WorkItem {
   to: { path: string; query?: Record<string, string> };
   /** past its date: an overdue enquiry, a late register, a policy past review */
   urgent?: boolean;
+  /** when the oldest of it came in (YYYY-MM-DD) */
+  since?: string;
+  /** the nearest date by which some of it should be done */
+  due?: string;
 }
 
 /** a lecturer's lesson today, with whether its register is taken */

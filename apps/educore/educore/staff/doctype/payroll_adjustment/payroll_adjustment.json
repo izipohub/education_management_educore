@@ -1,0 +1,207 @@
+{
+ "creation": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-19 13:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Staff",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "name": "Payroll Adjustment",
+ "description": "Pay added to, or taken from, a staff member's next payroll: arrears when a salary is backdated, unpaid leave decided or withdrawn after the month was paid, final pay, or a correction. It is paid only once the payroll holding it is approved (educore.staff.payroll)",
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Staff member",
+   "options": "Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "fetch_from": "employee.employee_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Recalculation\nArrears\nFinal pay\nCorrection\nOther\nLeave paid on leaving",
+   "default": "Correction",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "for_period",
+   "fieldtype": "Date",
+   "label": "For the month of",
+   "description": "The first day of the month this corrects, where it corrects a month already paid."
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1,
+   "description": "Shown on the payslip and to the payroll approver."
+  },
+  {
+   "fieldname": "column_break_amounts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "NAD",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Added to the pay; a negative amount is deducted. Taxed in the month it is paid."
+  },
+  {
+   "fieldname": "basic_amount",
+   "fieldtype": "Currency",
+   "label": "Of which basic salary",
+   "options": "NAD",
+   "description": "The part that is basic salary, on which pension and Social Security are worked out."
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Pending\nIn payroll\nPaid\nCancelled",
+   "default": "Pending",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "payroll_run",
+   "fieldtype": "Link",
+   "label": "Payroll",
+   "options": "Payroll Run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Made by",
+   "options": "Recalculation\nPayroll Officer\nLeave payout",
+   "default": "Payroll Officer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "added_by",
+   "fieldtype": "Link",
+   "label": "Added By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "added_on",
+   "fieldtype": "Datetime",
+   "label": "Added On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancelled_by",
+   "fieldtype": "Link",
+   "label": "Cancelled By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "leave_section",
+   "fieldtype": "Section Break",
+   "label": "Leave paid on leaving",
+   "depends_on": "eval:doc.kind=='Leave paid on leaving'"
+  },
+  {
+   "fieldname": "leave_days",
+   "fieldtype": "Float",
+   "label": "Leave days owed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "daily_rate",
+   "fieldtype": "Currency",
+   "label": "Daily rate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_by",
+   "fieldtype": "Link",
+   "label": "Days confirmed by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "confirmed_on",
+   "fieldtype": "Datetime",
+   "label": "Confirmed on",
+   "read_only": 1
+  }
+ ],
+ "field_order": [
+  "employee",
+  "employee_name",
+  "kind",
+  "for_period",
+  "reason",
+  "column_break_amounts",
+  "amount",
+  "basic_amount",
+  "status",
+  "payroll_run",
+  "source",
+  "added_by",
+  "added_on",
+  "cancelled_by",
+  "leave_section",
+  "leave_days",
+  "daily_rate",
+  "confirmed_by",
+  "confirmed_on"
+ ],
+ "permissions": [
+  {
+   "role": "Payroll Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Bursar",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Finance Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "autoname": "PADJ-.#####",
+ "naming_rule": "Expression (old style)",
+ "title_field": "employee_name",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

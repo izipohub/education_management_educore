@@ -22,7 +22,7 @@ from urllib.parse import urlparse
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, get_fullname, now_datetime, strip_html_tags
+from frappe.utils import escape_html, get_fullname, getdate, now_datetime, nowdate, strip_html_tags
 
 DOCTYPE = "EduCore Notification"
 WAITING = "Waiting"
@@ -252,18 +252,38 @@ def mark_read(name: str | None = None, user: str | None = None):
 # --- the morning summary of what waits ----------------------------------------------------------------------
 
 
+#: staff in one background job; each person's summary is committed on its own
+BATCH = 50
+
+
+def working_day(day=None) -> bool:
+	"""A working day for the university: not a day off on the staff holiday list (its working week and holidays)"""
+	from educore.institution import working_time
+
+	day = getdate(day or nowdate())
+	return day not in working_time.off_days(day, day)
+
+
 def morning_summary():
-	"""Working mornings: what waits for each member of staff, as on their home page (a long job)"""
-	frappe.enqueue("educore.notifications._summaries", queue="long", timeout=1800)
+	"""Each morning: on the university's working days, what waits for each member of staff, as on their home page, in
+	batches so that one slow or failed batch does not lose the rest"""
+	if not working_day():
+		return
+	staff = sorted(set(frappe.get_all("Has Role", filters={"role": "University Staff", "parenttype": "User"}, pluck="parent")))
+	for i in range(0, len(staff), BATCH):
+		frappe.enqueue("educore.notifications._summaries", queue="long", timeout=900, users=staff[i : i + BATCH])
 
 
-def _summaries():
-	staff = frappe.get_all("Has Role", filters={"role": "University Staff", "parenttype": "User"}, pluck="parent", distinct=True)
-	for user in staff:
+def _summaries(users: list[str] | None = None):
+	if users is None:
+		users = frappe.get_all("Has Role", filters={"role": "University Staff", "parenttype": "User"}, pluck="parent", distinct=True)
+	for user in users:
 		if frappe.db.get_value("User", user, "enabled"):
 			try:
 				summarise(user)
+				frappe.db.commit()  # each person's summary kept, whatever happens to the next
 			except Exception:
+				frappe.db.rollback()
 				frappe.log_error(title=f"EduCore morning summary: {user}")
 	frappe.set_user("Administrator")
 
@@ -284,7 +304,9 @@ def summarise(user: str) -> dict | None:
 		return None
 	if frappe.cache.get_value(key) == signature:
 		return None
+	# forgotten if the summary is rolled back: a summary lost to an error is sent again next time
 	frappe.cache.set_value(key, signature)
+	frappe.db.after_rollback.add(lambda: frappe.cache.delete_value(key))
 	lines = [f"{i['label']}: {i['count']}" for i in items]
 	subject = _("Waiting for you in EduCore: {0}").format(sum(i["count"] for i in items))
 	# the previous unread summary is replaced, not piled up

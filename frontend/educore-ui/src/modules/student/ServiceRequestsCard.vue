@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadError from "@/core/ui/LoadError.vue";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
@@ -22,13 +23,19 @@ const details = ref("");
 const file = ref<File | null>(null);
 const busy = ref(false);
 
-onMounted(async () => {
-  const page = await myServiceRequests().catch(() => null);
+const failed = ref(false);
+async function load() {
+  failed.value = false;
+  const page = await myServiceRequests().catch(() => {
+    failed.value = true;
+    return null;
+  });
   if (page) {
     categories.value = page.categories;
     requests.value = page.requests;
   }
-});
+}
+onMounted(load);
 const chosen = computed(() => categories.value.find((c) => c.name === category.value) ?? null);
 const ready = computed(() => Boolean(chosen.value && details.value.trim() && (!chosen.value.needs_attachment || file.value)));
 function start() {
@@ -57,6 +64,7 @@ const line = (r: ServiceRequest) =>
 </script>
 
 <template>
+  <LoadError v-if="failed" what="your enquiries" @retry="load" />
   <section v-if="categories.length || requests.length" class="block services">
     <div class="head">
       <h2>Enquiries</h2>

@@ -15,7 +15,7 @@ import { type AuditEvent, getAccessAudit } from "./api";
 
 /** The access audit: roles and positions given and taken away, the approval matrix, ICT's View as sessions, and
  * marks changed after a lecturer submitted them. A change someone made to their own login comes first. Read only. */
-type Tab = "own" | "Roles" | "Approvals" | "View as" | "Student records" | "Marks" | "all";
+type Tab = "own" | "Roles" | "Scope" | "Approvals" | "View as" | "Student records" | "Marks" | "all";
 const tab = ref<Tab>("all");
 const search = ref("");
 const showSetup = ref(false);
@@ -26,6 +26,8 @@ const PERIODS = [
 ];
 const days = ref(90);
 const rows = ref<AuditEvent[]>([]);
+/** a source read to its limit: some changes are not shown */
+const cut = ref(false);
 const loading = ref(false);
 const error = ref("");
 
@@ -34,7 +36,9 @@ async function load() {
   error.value = "";
   try {
     const since = new Date(Date.now() - days.value * 86400000).toISOString().slice(0, 10);
-    rows.value = (await getAccessAudit(since)).rows;
+    const out = await getAccessAudit(since);
+    rows.value = out.rows;
+    cut.value = out.cut;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -54,6 +58,7 @@ const tabs = computed(() => [
   { label: "All", value: "all" as Tab, count: matching.value.length },
   { label: "Own login", value: "own" as Tab, count: matching.value.filter((r) => r.own).length },
   { label: "Roles", value: "Roles" as Tab, count: matching.value.filter((r) => inTab(r, "Roles")).length },
+  { label: "Campus and faculty", value: "Scope" as Tab, count: matching.value.filter((r) => inTab(r, "Scope")).length },
   { label: "Approvals", value: "Approvals" as Tab, count: matching.value.filter((r) => inTab(r, "Approvals")).length },
   { label: "View as", value: "View as" as Tab, count: matching.value.filter((r) => inTab(r, "View as")).length },
   { label: "Student records", value: "Student records" as Tab, count: matching.value.filter((r) => inTab(r, "Student records")).length },
@@ -76,6 +81,7 @@ const columns: Column[] = [
       <EcTabs v-model="tab" :tabs="tabs" label="Changes" class="tabs" />
     </PageHeader>
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
+    <Message v-if="cut" severity="warn" :closable="false">Some changes in this period are not shown: choose a shorter period to see them all.</Message>
     <DataTable :columns="columns" :rows="shown" row-key="key" :loading="loading" noun="changes" :empty-title="tab === 'own' ? 'Nobody changed their own access' : 'No change in this period'">
       <template #toolbar>
         <IconField class="search">

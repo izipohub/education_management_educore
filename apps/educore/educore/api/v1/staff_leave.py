@@ -42,7 +42,11 @@ def _row(a) -> dict:
 def queue() -> dict:
 	_require()
 	user = frappe.session.user
-	mine = frappe.get_all("Leave Application", filters={"leave_approver": user, "docstatus": ("<", 2)}, fields=FIELDS, order_by="from_date desc", limit=200)
+	from educore.staff import acting
+
+	# theirs, and those of anyone they act for (educore.staff.acting)
+	approvers = [user, *acting.acted_for(user)]
+	mine = frappe.get_all("Leave Application", filters={"leave_approver": ("in", approvers), "docstatus": ("<", 2)}, fields=FIELDS, order_by="from_date desc", limit=200)
 	rows = {a.name: a for a in mine}
 	hr = leave.is_hr()
 	if hr:

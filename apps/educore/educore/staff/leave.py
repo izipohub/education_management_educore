@@ -117,10 +117,13 @@ def sync_holidays():
 		while day <= getdate(e.ends_on or e.starts_on) and day <= end:
 			days[day] = (e.title, 0)
 			day = add_days(day, 1)
+	from educore.institution import rules
+
+	weekend = rules.weekend()
 	day = start
 	while day <= end:
-		if day.weekday() >= 5 and day not in days:
-			days[day] = (_("Saturday") if day.weekday() == 5 else _("Sunday"), 1)
+		if day.weekday() in weekend and day not in days:
+			days[day] = (_(rules.DAYS[day.weekday()]), 1)
 		day = add_days(day, 1)
 	for day in sorted(days):
 		title, weekly = days[day]
@@ -175,8 +178,15 @@ def is_hr(user: str | None = None) -> bool:
 
 
 def manages(user: str | None = None) -> bool:
-	employee = employee_of(user)
-	return bool(employee and frappe.db.exists("Employee", {"reports_to": employee, "status": "Active"}))
+	"""Has staff reporting to them, or acts today for someone who does (educore.staff.acting)"""
+	from educore.staff import acting
+
+	user = user or frappe.session.user
+	for who in (user, *acting.acted_for(user)):
+		employee = employee_of(who)
+		if employee and frappe.db.exists("Employee", {"reports_to": employee, "status": "Active"}):
+			return True
+	return False
 
 
 def can_decide(doc, user: str | None = None) -> bool:
@@ -186,7 +196,14 @@ def can_decide(doc, user: str | None = None) -> bool:
 	if frappe.db.get_value("Employee", doc.employee, "user_id") == user:
 		return False  # never one's own
 	if doc.leave_approver:
-		return doc.leave_approver == user
+		from educore.staff import acting
+
+		# the manager, someone HR named to act for them, or HR once it has waited too long
+		return (
+			doc.leave_approver == user
+			or acting.covers(user, doc.leave_approver)
+			or (is_hr(user) and acting.waited_too_long(doc.creation))
+		)
 	return is_hr(user)
 
 

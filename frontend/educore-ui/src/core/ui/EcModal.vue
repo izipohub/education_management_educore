@@ -5,7 +5,11 @@ import Dialog from "primevue/dialog";
  * A small modal for one decision that needs a reason or a choice. Records and editing belong in the docked side
  * window (SplitView / SidePanel); a modal only asks, then closes. Focus is kept inside while open; Escape closes.
  */
-withDefaults(defineProps<{ title: string; description?: string; size?: "sm" | "md" | "lg" }>(), { description: undefined, size: "sm" });
+withDefaults(defineProps<{ title: string; description?: string; size?: "sm" | "md" | "lg"; closable?: boolean }>(), {
+  description: undefined,
+  size: "sm",
+  closable: true,
+});
 const open = defineModel<boolean>("open", { required: true });
 </script>
 
@@ -15,7 +19,9 @@ const open = defineModel<boolean>("open", { required: true });
     modal
     :header="title"
     :draggable="false"
-    :dismissable-mask="true"
+    :dismissable-mask="closable"
+    :closable="closable"
+    :close-on-escape="closable"
     :style="{ width: `min(${size === 'sm' ? 28 : size === 'md' ? 36 : 46}rem, calc(100vw - 32px))` }"
     :pt="{
       root: { class: 'ec-modal' },
