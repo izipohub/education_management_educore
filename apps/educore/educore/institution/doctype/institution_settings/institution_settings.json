@@ -270,6 +270,18 @@
    "label": "Fees office"
   },
   {
+   "fieldname": "student_number_pattern",
+   "fieldtype": "Data",
+   "label": "Student number format on bank statements",
+   "description": "A regular expression for the university's own student numbers, e.g. \\d{9}. Blank: Education's (EDU-STU-2026-00003), found with or without hyphens."
+  },
+  {
+   "fieldname": "application_number_pattern",
+   "fieldtype": "Data",
+   "label": "Application number format on bank statements",
+   "description": "A regular expression for application numbers. Blank: Education's (EDU-APP-2026-00016), found with or without hyphens."
+  },
+  {
    "fieldname": "counter_card",
    "fieldtype": "Check",
    "label": "The fees counter takes card payments",
@@ -567,6 +579,8 @@
   "leave_payout_cap_days",
   "leave_payout_needs_hr",
   "fees_office_section",
+  "student_number_pattern",
+  "application_number_pattern",
   "counter_card",
   "counter_cheque",
   "cash_up_note_over",

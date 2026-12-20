@@ -383,19 +383,55 @@ def _owed(campuses: list[str], as_of: str, students: bool | None = None) -> dict
 
 
 def _ageing(campuses: list[str]) -> dict:
-	"""What is owed now by how long it is overdue"""
+	"""What is owed now by how long it is overdue. An invoice paid in instalments is aged by each instalment's due
+	date (its Payment Schedule), the earliest paid first: its own due date is the last instalment's, so a student who
+	missed every instalment but the last would otherwise show as not yet due."""
 	today = getdate(nowdate())
 	buckets = {"current": {}, "30": {}, "90": {}, "over": {}, "credit": {}}
-	for r in frappe.get_all(
+
+	def add(campus, due, amount):
+		days = (today - getdate(due)).days if due else 0
+		key = "current" if days <= 0 else "30" if days <= 30 else "90" if days <= 90 else "over"
+		buckets[key][campus] = flt(buckets[key].get(campus)) + flt(amount)
+
+	invoices = frappe.get_all(
 		"Sales Invoice",
 		filters={"docstatus": 1, "campus": ("in", campuses or [""]), "outstanding_amount": ("!=", 0)},
-		fields=["campus", "due_date", "outstanding_amount"],
+		fields=["name", "campus", "due_date", "outstanding_amount", "grand_total", "rounded_total"],
 		limit=0,
-	):
-		days = (today - getdate(r.due_date)).days if r.due_date else 0
-		# credit notes and payments in advance: owed back, so the buckets add up to what is owed
-		key = "credit" if r.outstanding_amount < 0 else "current" if days <= 0 else "30" if days <= 30 else "90" if days <= 90 else "over"
-		buckets[key][r.campus] = flt(buckets[key].get(r.campus)) + flt(r.outstanding_amount)
+	)
+	owing = [r.name for r in invoices if flt(r.outstanding_amount) > 0]
+	schedules: dict[str, list] = {}
+	if owing:
+		for row in frappe.get_all(
+			"Payment Schedule",
+			filters={"parenttype": "Sales Invoice", "parent": ("in", owing)},
+			fields=["parent", "due_date", "payment_amount"],
+			order_by="parent asc, due_date asc, idx asc",
+			limit=0,
+		):
+			schedules.setdefault(row.parent, []).append(row)
+	for r in invoices:
+		if flt(r.outstanding_amount) < 0:
+			# credit notes and payments in advance: owed back, so the buckets add up to what is owed
+			buckets["credit"][r.campus] = flt(buckets["credit"].get(r.campus)) + flt(r.outstanding_amount)
+			continue
+		rows = schedules.get(r.name) or []
+		if len(rows) < 2:
+			add(r.campus, r.due_date, r.outstanding_amount)
+			continue
+		# what was paid settles the earliest instalments first; the rest is aged by each instalment's date
+		paid = flt(sum(flt(x.payment_amount) for x in rows) - flt(r.outstanding_amount), 2)
+		left = flt(r.outstanding_amount)
+		for x in rows:
+			unpaid = max(flt(x.payment_amount) - max(paid, 0), 0)
+			paid -= flt(x.payment_amount)
+			unpaid = min(unpaid, left)
+			if unpaid > 0:
+				add(r.campus, x.due_date, unpaid)
+				left = flt(left - unpaid, 2)
+		if left > 0:  # rounding, or a schedule that does not add up to the invoice
+			add(r.campus, r.due_date, left)
 	return buckets
 
 

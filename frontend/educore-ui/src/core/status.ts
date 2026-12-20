@@ -114,6 +114,7 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     "Waiting for approval": ["Waiting for approval", "warn"],
     Recorded: ["Recorded", "info"],
     Invoiced: ["Invoiced", "success"],
+    "Nothing to invoice": ["Nothing to invoice", "secondary"],
     Withdrawn: ["Withdrawn", "secondary"],
   },
   discipline: {
@@ -231,6 +232,8 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Cancelled: ["Cancelled", "secondary"],
     Expired: ["Expired", "secondary"],
     Test: ["Test, not booked", "warn"],
+    "Needs attention": ["Needs attention", "warn"],
+    Closed: ["Closed", "secondary"],
   },
   fault: {
     Reported: ["Reported", "warn"],

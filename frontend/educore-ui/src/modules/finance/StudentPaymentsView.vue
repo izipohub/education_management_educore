@@ -16,7 +16,17 @@ import EcSegmented from "@/core/ui/EcSegmented.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type OnlinePayment, type ReceivedPayment, type WaitingDeposit, assignDeposit, findPayingSponsors, findStudents, listStudentPayments, matchStudentPayments } from "./api";
+import {
+  type OnlinePayment,
+  type ReceivedPayment,
+  type WaitingDeposit,
+  assignDeposit,
+  findPayingSponsors,
+  findStudents,
+  listStudentPayments,
+  matchStudentPayments,
+  resolveOnlinePayment,
+} from "./api";
 
 /**
  * Student fees received from the bank statement (matched by student number), and deposits waiting to be
@@ -124,6 +134,8 @@ const payers = [
 ];
 const assigning = ref<WaitingDeposit | null>(null);
 const chosen = ref<{ name: string; label: string; who: string } | null>(null);
+/** why this deposit is this payer's: kept on the payment with who assigned it */
+const why = ref("");
 const suggestions = ref<{ name: string; label: string; who: string }[]>([]);
 watch(payer, () => (chosen.value = null));
 async function searchStudents(event: { query: string }) {
@@ -135,15 +147,33 @@ async function searchStudents(event: { query: string }) {
   const found = await findStudents(event.query).catch(() => []);
   suggestions.value = found.map((s) => ({ name: s.name, who: s.student_name, label: `${s.student_name} · ${s.name}` }));
 }
+// an online payment DPO's answer left open: Finance books it as received or closes it, saying why
+const resolving = ref<OnlinePayment | null>(null);
+const resolveWhy = ref("");
+async function resolve(book: boolean) {
+  if (!resolving.value || !resolveWhy.value.trim()) return;
+  busy.value = true;
+  try {
+    await resolveOnlinePayment(resolving.value.name, book, resolveWhy.value.trim());
+    toast.add({ severity: "success", summary: book ? "Booked as received" : "Closed", life: 3000 });
+    resolving.value = null;
+    await load();
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not changed", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    busy.value = false;
+  }
+}
 const busy = ref(false);
 async function confirmAssign() {
   if (!assigning.value || !chosen.value) return;
   busy.value = true;
   try {
-    await assignDeposit(assigning.value.name, { [payer.value]: chosen.value.name });
+    await assignDeposit(assigning.value.name, { [payer.value]: chosen.value.name }, why.value.trim());
     toast.add({ severity: "success", summary: `${formatMoney(assigning.value.amount)} recorded for ${chosen.value.who}`, life: 3000 });
     assigning.value = null;
     chosen.value = null;
+    why.value = "";
     await load();
   } catch (e) {
     toast.add({ severity: "error", summary: "Not recorded", detail: e instanceof Error ? e.message : String(e), life: 8000 });
@@ -190,7 +220,10 @@ async function confirmAssign() {
       </template>
       <template #cell-creation="{ row: r }"><span class="ec-nowrap">{{ formatDate(onl(r).creation) }}</span></template>
       <template #cell-status="{ row: r }"><StatusTag kind="payment" :value="onl(r).status" /></template>
-      <template #cell-note="{ row: r }"><span class="sub">{{ onl(r).note }}</span></template>
+      <template #cell-note="{ row: r }">
+        <span class="sub">{{ onl(r).note }}</span>
+        <EcButton v-if="onl(r).can_resolve" label="Resolve" size="sm" variant="ghost" @click="(resolving = onl(r)), (resolveWhy = '')" />
+      </template>
       <template #cell-date="{ row: r }"><span class="ec-nowrap">{{ formatDate(wait(r).date) }}</span></template>
       <template #cell-amount="{ row: r }"><span class="ec-nowrap">{{ formatMoney(wait(r).amount) }}</span></template>
       <template #cell-action="{ row: r }">
@@ -204,9 +237,28 @@ async function confirmAssign() {
     <EcField :label="payer === 'student' ? 'Student' : 'Sponsor'" for="assign-student" :hint="payer === 'student' ? 'Name, student number or ID number' : 'Name or sponsor number'">
       <AutoComplete v-model="chosen" input-id="assign-student" :suggestions="suggestions" option-label="label" fluid @complete="searchStudents" />
     </EcField>
+    <EcField label="Why" for="assign-why" hint="How you know whose it is, e.g. proof of payment emailed by the payer. Kept with your name.">
+      <InputText id="assign-why" v-model="why" fluid />
+    </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="assigning = null" />
-      <EcButton label="Record payment" variant="primary" :loading="busy" :disabled="!chosen || typeof chosen !== 'object'" @click="confirmAssign" />
+      <EcButton label="Record payment" variant="primary" :loading="busy" :disabled="!chosen || typeof chosen !== 'object' || !why.trim()" @click="confirmAssign" />
+    </template>
+  </EcModal>
+
+  <EcModal
+    :open="resolving !== null"
+    :title="`Online payment ${resolving?.name ?? ''}`"
+    :description="resolving?.note ?? undefined"
+    @update:open="(v: boolean) => !v && (resolving = null)"
+  >
+    <EcField label="What DPO's portal shows" for="resolve-why" hint="Kept on the payment with your name">
+      <InputText id="resolve-why" v-model="resolveWhy" fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="resolving = null" />
+      <EcButton label="Close it" variant="ghost" :loading="busy" :disabled="!resolveWhy.trim()" @click="resolve(false)" />
+      <EcButton :label="`Book ${resolving ? formatMoney(resolving.amount) : ''} as received`" variant="primary" :loading="busy" :disabled="!resolveWhy.trim()" @click="resolve(true)" />
     </template>
   </EcModal>
 </template>

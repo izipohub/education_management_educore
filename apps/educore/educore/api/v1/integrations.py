@@ -122,9 +122,16 @@ def payments() -> dict:
 def save_payments(data: dict | str) -> dict:
 	from educore.finance import online_payments as dpo
 
-	_require()
 	data = frappe.parse_json(data)
 	s = frappe.get_doc(dpo.SETTINGS)
+	finance = bool(set(frappe.get_roles()) & set(dpo.FINANCE_ROLES))
+	# the bank account DPO money is booked to, and its currency, are Finance's; the token and test settings ICT's
+	money_fields = ("bank_account", "currency")
+	changes_money = any(f in data and (data[f] or None) != (s.get(f) or None) for f in money_fields)
+	if changes_money and not finance:
+		frappe.throw(_("Finance chooses the bank account and currency online payments are booked to"), frappe.PermissionError)
+	if not finance or any(f in data and f not in money_fields for f in PAY_FIELDS):
+		_require()
 	for field in PAY_FIELDS:
 		if field in data:
 			s.set(field, data[field])
@@ -135,6 +142,7 @@ def save_payments(data: dict | str) -> dict:
 	if s.enabled and not s.service_type:
 		frappe.throw(_("Give the service type DPO set up for the university"))
 	s.currency = (s.currency or "NAD").strip().upper()
+	dpo.check_currency(s)
 	s.save(ignore_permissions=True)
 	return _payments()
 
