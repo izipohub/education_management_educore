@@ -83,7 +83,7 @@ const columns = computed<Column[]>(() => [
       :to="(r) => ({ name: 'service-request', params: { name: String(r.name) }, query: route.query })"
       :loading="loading"
       noun="enquiries"
-      :empty-title="tab === 'overdue' ? 'Nothing overdue' : tab === 'closed' ? 'Nothing closed yet' : 'Nothing waiting'"
+      :empty-title="tab === 'overdue' ? 'Nothing overdue' : tab === 'closed' ? 'Nothing closed yet' : 'No pending items'"
     >
       <template #toolbar>
         <IconField class="search">

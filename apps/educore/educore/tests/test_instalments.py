@@ -20,6 +20,8 @@ class TestInstalments(IntegrationTestCase):
 		if not frappe.db.exists("Registration Period", "2027") or not frappe.db.exists("User", NDAPEWA):
 			self.skipTest("run the demo setup first")
 		frappe.db.savepoint("instalments_test")
+		# the plan as invoiced, without money the student paid ahead set against it (educore.finance.advances)
+		frappe.db.set_single_value("Institution Settings", "allocate_credit_to_new_invoices", 0)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")

@@ -85,7 +85,7 @@ const describe = describeRequest;
   <LoadError v-if="failed" what="your studies requests" @retry="load" />
   <section v-if="state && (state.requests.length || state.can_request)" class="block studies">
     <div class="head">
-      <h2>Changes to studies</h2>
+      <h2>Status changes</h2>
       <EcButton v-if="state.can_request" label="Ask the Registry" size="sm" @click="start" />
     </div>
     <p v-if="state.interrupted_until" class="sub">Your studies are interrupted; you register again for {{ state.interrupted_until }}.</p>

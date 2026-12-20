@@ -90,7 +90,7 @@ import AssistantChat from "@/core/assistant/AssistantChat.vue";
 import InstallApp from "@/core/pwa/InstallApp.vue";
 import NotificationBell from "@/core/notifications/NotificationBell.vue";
 import GlobalSearch from "@/core/search/GlobalSearch.vue";
-import { Menu, MoreHorizontal, X } from "@lucide/vue";
+import { Menu, MoreHorizontal, Pin, PinOff, X } from "@lucide/vue";
 import ProfileMenu from "@/core/profile/ProfileMenu.vue";
 import { PAYROLL_ROLES } from "@/modules/hr/payroll";
 import { useSession } from "@/core/auth/session";
@@ -189,7 +189,7 @@ const NAV: NavItem[] = [
   { label: "Calendar", icon: CalendarRange, to: "/calendar", roles: STUDENT, section: "Studies" },
   { label: "Announcements", icon: Megaphone, to: "/announcements", roles: STUDENT, section: "Studies" },
   { label: "Policies", icon: BookMarked, to: "/policies", roles: STUDENT, section: "Studies" },
-  { label: "Report a fault", icon: Wrench, to: "/maintenance", roles: STUDENT, section: "Studies" },
+  { label: "Maintenance", icon: Wrench, to: "/maintenance", roles: STUDENT, section: "Studies" },
   { label: "University policies", icon: BookMarked, to: "/policies", roles: ["Applicant"] },
   { label: "My modules", icon: GraduationCap, to: "/my-modules", roles: LECTURER, section: "Teaching" },
   { label: "Attendance", icon: ClipboardList, to: "/attendance", roles: LECTURER, section: "Teaching", from: "my-attendance" },
@@ -201,7 +201,7 @@ const NAV: NavItem[] = [
   { label: "Students", icon: Users, to: "/students", roles: RECORD_ROLES, section: "Academic" },
   { label: "Library holds", icon: LibraryBig, to: "/library-holds", roles: LIBRARY_ROLES, section: "Academic" },
   { label: "Student cards", icon: IdCard, to: "/student-cards", roles: CARD_ROLES, section: "Academic" },
-  { label: "Changes to studies", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
+  { label: "Status changes", icon: Inbox, to: "/changes-to-studies", roles: DECIDE_ROLES, approvals: ["studies_request"], section: "Academic" },
   { label: "Transcripts", icon: ScrollText, to: "/transcripts", roles: ISSUE_ROLES, section: "Academic" },
   { label: "Student enquiries", icon: MessagesSquare, to: "/enquiries", roles: SERVICE_ROLES, section: "Academic" },
   { label: "Announcements", icon: Megaphone, to: "/announcements", roles: [...ANNOUNCE_ROLES, "Internal Auditor"], section: "Academic" },
@@ -218,25 +218,25 @@ const NAV: NavItem[] = [
   { label: "Examinations", icon: FileCheck, to: "/examinations", roles: EXAMINATION_ROLES, approvals: EXAMS, section: "Examinations" },
   { label: "Examination timetable", icon: CalendarClock, to: "/examination-timetable", roles: EXAMINATION_ROLES, approvals: ["exam_timetable"], section: "Examinations" },
   { label: "External examiners", icon: UserCheck, to: "/external-examiners", roles: APPOINT_ROLES, section: "Examinations" },
-  { label: "External examining", icon: FileCheck, to: "/examiner", roles: EXAMINER_ROLES },
+  { label: "Moderation", icon: FileCheck, to: "/examiner", roles: EXAMINER_ROLES },
   { label: "Examination rules", icon: SlidersHorizontal, to: "/examination-rules", roles: ["Registrar", "Examinations Officer"], section: "Examinations" },
   { label: "Assessment types", icon: Shapes, to: "/assessment-types", roles: ["Dean", "Head of Department", "Faculty Officer"], section: "Examinations" },
-  { label: "Sitting registers", icon: ClipboardPen, to: "/exam-registers", roles: REGISTER_ROLES, section: "Examinations" },
+  { label: "Exam registers", icon: ClipboardPen, to: "/exam-registers", roles: REGISTER_ROLES, section: "Examinations" },
   { label: "Academic misconduct", icon: ShieldAlert, to: "/academic-misconduct", roles: ["Lecturer", "Examinations Officer", "Head of Department", "Dean", "Registrar"], approvals: ["academic_misconduct"], section: "Examinations" },
   { label: "Graduation", icon: Award, to: "/graduation", roles: GRADUATION_ROLES, approvals: ["graduation"], section: "Examinations" },
   { label: "Student payments", icon: Landmark, to: "/student-payments", roles: PAYMENT_ROLES, section: "Finance" },
   { label: "Sponsors", icon: HandCoins, to: "/sponsors", roles: SPONSOR_ROLES, section: "Finance" },
   { label: "Clearance", icon: ShieldCheck, to: "/clearance", roles: CLEARANCE_ROLES, section: "Finance" },
-  { label: "Fees counter", icon: Receipt, to: "/counter", roles: COUNTER_ROLES, approvals: ["cash_up"], section: "Finance" },
-  { label: "Fee corrections", icon: Scale, to: "/fee-corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"], section: "Finance" },
+  { label: "Cashier", icon: Receipt, to: "/counter", roles: COUNTER_ROLES, approvals: ["cash_up"], section: "Finance" },
+  { label: "Fee adjustments", icon: Scale, to: "/fee-corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"], section: "Finance" },
   { label: "Bursaries", icon: Award, to: "/bursaries", roles: BURSARY_ROLES, approvals: ["bursary_award"], section: "Finance" },
   { label: "Fee waivers", icon: BadgePercent, to: "/waivers", roles: WAIVER_ROLES, approvals: ["fee_waiver"], section: "Finance" },
   { label: "Fee refunds", icon: Undo2, to: "/refunds", roles: REFUND_ROLES, approvals: ["fee_refund"], section: "Finance" },
   { label: "Application fees", icon: Banknote, to: "/application-fees", roles: FINANCE_ROLES, section: "Finance" },
   { label: "Purchase requests", icon: ShoppingCart, to: "/purchase-requests", roles: ["University Staff"], section: "Staff" },
   { label: "Claims", icon: Coins, to: "/claims", roles: CLAIM_ROLES, approvals: ["staff_claim"], section: "Staff" },
-  { label: "Check in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
-  { label: "Post requests", icon: BriefcaseBusiness, to: "/post-requests", roles: POST_REQUEST_ROLES, approvals: ["post_request", "post_request_hr"], section: "Staff" },
+  { label: "Check-in", icon: MapPinCheck, to: "/check-in", roles: [], flag: "checks_in", section: "Staff" },
+  { label: "Position requests", icon: BriefcaseBusiness, to: "/post-requests", roles: POST_REQUEST_ROLES, approvals: ["post_request", "post_request_hr"], section: "Staff" },
   { label: "Staff leave", icon: CalendarCheck, to: "/staff-leave", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Staff attendance", icon: Clock, to: "/staff-attendance", roles: HR_ROLES, flag: "manages_staff", section: "Staff" },
   { label: "Payroll", icon: ReceiptText, to: "/payroll", roles: PAYROLL_ROLES, approvals: ["payroll", "salary_change"], section: "Staff" },
@@ -253,7 +253,7 @@ const NAV: NavItem[] = [
   { label: "Admission setup", icon: Settings, to: "/admission-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Registration setup", icon: CalendarCog, to: "/registration-setup", roles: ["Registrar"], section: "Setup" },
   { label: "Enquiry categories", icon: ListTree, to: "/enquiry-categories", roles: CATEGORY_ROLES, section: "Setup" },
-  { label: "University rules", icon: SlidersHorizontal, to: "/university-rules", roles: RULE_ROLES, section: "Setup" },
+  { label: "Rules", icon: SlidersHorizontal, to: "/university-rules", roles: RULE_ROLES, section: "Setup" },
   { label: "Approval matrix", icon: KeyRound, to: "/approval-matrix", roles: ["Registrar", "Bursar"], section: "Setup" },
   { label: "Integrations", icon: Plug, to: "/integrations", roles: ICT_ROLES, section: "Setup" },
   { label: "View as", icon: Eye, to: "/view-as", roles: ICT_ROLES, section: "Setup" },
@@ -303,8 +303,33 @@ function toggleSection(section: Section) {
     // private browsing: the choice lasts for this visit
   }
 }
+/** screens the person pinned: shown first, under Home, and not again in their section. Remembered on this browser. */
+const PINNED_KEY = "ec-menu-pinned";
+function readPinned(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(PINNED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+const pinned = ref(readPinned());
+const pinnedNav = computed(() => nav.value.filter((i) => i.to !== "/" && pinned.value.has(i.to)));
+function togglePin(item: NavItem) {
+  const next = new Set(pinned.value);
+  if (next.has(item.to)) next.delete(item.to);
+  else next.add(item.to);
+  pinned.value = next;
+  try {
+    localStorage.setItem(PINNED_KEY, JSON.stringify([...next]));
+  } catch {
+    // private browsing: the choice lasts for this visit
+  }
+}
+const isPinned = (item: NavItem) => item.to !== "/" && pinned.value.has(item.to);
+
 /** an item of a folded section stays hidden, unless it is where you are; the icon-only menu shows everything */
-const hidden = (item: NavItem) => headed.value && !collapsed.value && Boolean(item.section && folded.value.has(item.section)) && active.value !== item.to;
+const folds = (item: NavItem) => headed.value && !collapsed.value && Boolean(item.section && folded.value.has(item.section)) && active.value !== item.to;
+const hidden = (item: NavItem) => isPinned(item) || folds(item);
 
 /** the search's screens: the person's own menu */
 const screens = computed(() => nav.value.map((i) => ({ label: i.label, to: i.to, section: i.section })));
@@ -377,6 +402,26 @@ async function signOut() {
       <div v-if="menuOpen" class="scrim" aria-hidden="true" @click="menuOpen = false"></div>
       <nav class="sidebar" :class="{ open: menuOpen }" aria-label="Main">
         <!-- a list stays marked while one of its records is open; Home only on itself -->
+        <template v-if="pinnedNav.length">
+          <span class="section pinned-head" :class="{ first: true }">Pinned</span>
+          <div v-for="item in pinnedNav" :key="`pin-${item.to}`" class="nav-row">
+            <RouterLink
+              :to="item.to"
+              class="nav-item"
+              :class="{ active: active === item.to }"
+              active-class=""
+              exact-active-class=""
+              :aria-current="active === item.to ? 'page' : undefined"
+              :title="collapsed ? item.label : undefined"
+            >
+              <component :is="item.icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
+              <span class="label">{{ item.label }}</span>
+            </RouterLink>
+            <button v-if="!collapsed" type="button" class="pin" :aria-label="`Unpin ${item.label}`" :title="`Unpin ${item.label}`" @click="togglePin(item)">
+              <PinOff :size="14" aria-hidden="true" />
+            </button>
+          </div>
+        </template>
         <template v-for="(item, i) in nav" :key="item.to">
           <button
             v-if="startsSection(i)"
@@ -389,19 +434,30 @@ async function signOut() {
             {{ item.section }}
             <span class="caret" aria-hidden="true">{{ folded.has(item.section!) ? "+" : "−" }}</span>
           </button>
-          <RouterLink
-            v-if="!hidden(item)"
-            :to="item.to"
-            class="nav-item"
-            :class="{ active: active === item.to }"
-            active-class=""
-            exact-active-class=""
-            :aria-current="active === item.to ? 'page' : undefined"
-            :title="collapsed ? item.label : undefined"
-          >
-            <component :is="item.icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
-            <span class="label">{{ item.label }}</span>
-          </RouterLink>
+          <div v-if="!hidden(item)" class="nav-row">
+            <RouterLink
+              :to="item.to"
+              class="nav-item"
+              :class="{ active: active === item.to }"
+              active-class=""
+              exact-active-class=""
+              :aria-current="active === item.to ? 'page' : undefined"
+              :title="collapsed ? item.label : undefined"
+            >
+              <component :is="item.icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
+              <span class="label">{{ item.label }}</span>
+            </RouterLink>
+            <button
+              v-if="!collapsed && item.to !== '/'"
+              type="button"
+              class="pin"
+              :aria-label="`Pin ${item.label} to the top`"
+              :title="`Pin ${item.label} to the top`"
+              @click="togglePin(item)"
+            >
+              <Pin :size="14" aria-hidden="true" />
+            </button>
+          </div>
         </template>
         <button
           type="button"
@@ -561,6 +617,48 @@ async function signOut() {
 
 .section:hover {
   opacity: 1;
+}
+
+/* a row of the menu: the link, and a pin button that shows on hover or keyboard focus */
+.nav-row {
+  position: relative;
+  display: grid;
+}
+
+.pin {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--ec-radius-sm);
+  background: var(--ec-second-raised);
+  color: var(--ec-on-second-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.nav-row:hover .pin,
+.pin:focus-visible {
+  opacity: 1;
+}
+
+.pin:hover {
+  color: var(--ec-on-second);
+}
+
+@media (hover: none) {
+  .pin {
+    display: none;
+  }
+}
+
+.pinned-head {
+  cursor: default;
 }
 
 .caret {

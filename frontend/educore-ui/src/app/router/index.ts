@@ -74,7 +74,7 @@ export const router = createRouter({
           path: "university-rules",
           name: "university-rules",
           component: () => import("@/modules/institution/RulesView.vue"),
-          meta: { title: "University rules", roles: RULE_ROLES },
+          meta: { title: "Rules", roles: RULE_ROLES },
         },
         {
           path: "bursaries",
@@ -98,13 +98,13 @@ export const router = createRouter({
           path: "post-requests",
           name: "post-requests",
           component: () => import("@/modules/recruitment/PostRequestsView.vue"),
-          meta: { title: "Post requests", roles: PANEL_ROLES, approvals: ["post_request", "post_request_hr"] },
+          meta: { title: "Position requests", roles: PANEL_ROLES, approvals: ["post_request", "post_request_hr"] },
         },
         {
           path: "exam-registers",
           name: "exam-registers",
           component: () => import("@/modules/integrity/RegistersView.vue"),
-          meta: { title: "Sitting registers", roles: REGISTER_ROLES },
+          meta: { title: "Exam registers", roles: REGISTER_ROLES },
         },
         {
           path: "academic-misconduct",
@@ -116,13 +116,13 @@ export const router = createRouter({
           path: "counter",
           name: "counter",
           component: () => import("@/modules/fees/CounterView.vue"),
-          meta: { title: "Fees counter", roles: COUNTER_ROLES, approvals: ["cash_up"] },
+          meta: { title: "Cashier", roles: COUNTER_ROLES, approvals: ["cash_up"] },
         },
         {
           path: "fee-corrections",
           name: "fee-corrections",
           component: () => import("@/modules/fees/FeeCorrectionsView.vue"),
-          meta: { title: "Fee corrections", roles: CORRECTION_ROLES, approvals: ["fee_correction"] },
+          meta: { title: "Fee adjustments", roles: CORRECTION_ROLES, approvals: ["fee_correction"] },
         },
         {
           path: "claims",
@@ -310,7 +310,7 @@ export const router = createRouter({
           path: "changes-to-studies",
           name: "studies-requests",
           component: () => import("@/modules/records/StudiesRequestsView.vue"),
-          meta: { title: "Changes to studies", roles: DECIDE_ROLES, approvals: ["studies_request"] },
+          meta: { title: "Status changes", roles: DECIDE_ROLES, approvals: ["studies_request"] },
         },
         {
           path: "transcripts",
@@ -445,14 +445,14 @@ export const router = createRouter({
           path: "examiner",
           name: "examiner",
           component: () => import("@/modules/examinations/ExaminerView.vue"),
-          meta: { title: "External examining", roles: EXAMINER_ROLES },
+          meta: { title: "Moderation", roles: EXAMINER_ROLES },
         },
         {
           path: "examiner/:group",
           name: "examiner-sheet",
           component: () => import("@/modules/examinations/ExaminerSheetPage.vue"),
           props: true,
-          meta: { title: "External examining", roles: EXAMINER_ROLES },
+          meta: { title: "Moderation", roles: EXAMINER_ROLES },
         },
         {
           path: "examination-rules",
@@ -515,6 +515,12 @@ export const router = createRouter({
           meta: { title: "Payment" },
         },
         {
+          path: "notifications",
+          name: "notifications",
+          component: () => import("@/core/notifications/NotificationsView.vue"),
+          meta: { title: "Notifications" },
+        },
+        {
           path: "profile",
           name: "profile",
           component: () => import("@/modules/profile/ProfileView.vue"),
@@ -542,7 +548,7 @@ export const router = createRouter({
           path: "check-in",
           name: "check-in",
           component: () => import("@/modules/hr/CheckInView.vue"),
-          meta: { title: "Check in", roles: [], flag: "checks_in" },
+          meta: { title: "Check-in", roles: [], flag: "checks_in" },
         },
         {
           path: "staff-attendance",
@@ -715,14 +721,14 @@ export const router = createRouter({
           path: "clearance",
           name: "clearance",
           component: () => import("@/modules/finance/ClearanceView.vue"),
-          meta: { title: "Financial clearance", roles: CLEARANCE_ROLES },
+          meta: { title: "Clearance", roles: CLEARANCE_ROLES },
         },
         {
           path: "clearance/:name",
           name: "clearance-student",
           component: () => import("@/modules/finance/ClearancePage.vue"),
           props: true,
-          meta: { title: "Financial clearance", roles: CLEARANCE_ROLES },
+          meta: { title: "Clearance", roles: CLEARANCE_ROLES },
         },
         {
           path: "waivers",

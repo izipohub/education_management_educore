@@ -34,7 +34,7 @@ const props = withDefaults(
     /** what the table lists, for screen readers and the count below ("applications") */
     noun: string;
   }>(),
-  { to: undefined, loading: false, emptyTitle: "Nothing here", emptyHint: undefined },
+  { to: undefined, loading: false, emptyTitle: "No records", emptyHint: undefined },
 );
 
 type View = "list" | "grid";

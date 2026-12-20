@@ -6,13 +6,14 @@ from frappe.utils import flt
 
 from educore.api.v1 import sponsors as api
 from educore.api.v1 import student_records
-from educore.finance import sponsors, student_payments
+from educore.finance import advances, remittance, sponsors, student_payments
 from educore.registration import rules
 from educore.tests.test_student_payments import _deposit
 
 FINANCIAL_AID = "financial-aid-officer@educore.localhost"
 BURSAR = "bursar@educore.localhost"
 NDAPEWA = "student1.whk@educore.localhost"  # Windhoek, registered for 2026, not yet for 2027
+FEES_OFFICER = "student-fees-officer@educore.localhost"
 
 
 class TestSponsors(IntegrationTestCase):
@@ -22,19 +23,22 @@ class TestSponsors(IntegrationTestCase):
 			self.skipTest("run the demo setup first")
 		self.invoice = sponsors.year_invoice(self.student, "2026")
 		frappe.db.savepoint("sponsors_test")
+		# these tests follow the sponsor's share; money paid ahead is set off separately (test_student_payments)
+		frappe.db.set_single_value("Institution Settings", "allocate_credit_to_new_invoices", 0)
 		frappe.set_user(FINANCIAL_AID)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="sponsors_test")
 
-	def _sponsor(self, name="Test Students Fund", kind="Government fund"):
-		return api.save_sponsor({"sponsor_name": name, "sponsor_type": kind, "payment_days": 60})["name"]
+	def _sponsor(self, name="Test Students Fund", kind="Government fund", allocation=""):
+		return api.save_sponsor({"sponsor_name": name, "sponsor_type": kind, "payment_days": 60, "payment_allocation": allocation})["name"]
 
-	def _add(self, sponsor, year, cover, value=None, **kw):
+	def _add(self, sponsor, year, cover, value=None, student=None, **kw):
 		"""Financial Aid records it and the Bursar approves it, as the approval matrix's default says"""
-		api.add_student(sponsor, self.student, year, cover, value, **kw)
-		name = frappe.db.get_value("Sponsorship", {"sponsor": sponsor, "student": self.student, "academic_year": year, "status": sponsors.WAITING})
+		student = student or self.student
+		api.add_student(sponsor, student, year, cover, value, **kw)
+		name = frappe.db.get_value("Sponsorship", {"sponsor": sponsor, "student": student, "academic_year": year, "status": sponsors.WAITING})
 		frappe.set_user(BURSAR)
 		try:
 			return api.approve(name)
@@ -92,7 +96,7 @@ class TestSponsors(IntegrationTestCase):
 		self.assertEqual(rules.deposit_required(offering, "2027", self.student), 0)
 
 	def test_a_sponsor_payment_is_matched_by_its_number_not_the_students(self):
-		sponsor = self._sponsor()
+		sponsor = self._sponsor(allocation=remittance.OLDEST)
 		bill = self._add(sponsor, "2026", sponsors.FULL)["students"][0]["sponsor_invoice"]
 		owing = self._owing()
 		frappe.set_user("Administrator")
@@ -158,3 +162,63 @@ class TestSponsors(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, api.sponsors)
 		frappe.set_user("cashier@educore.localhost")
 		self.assertRaises(frappe.PermissionError, api.save_sponsor, {"sponsor_name": "X", "sponsor_type": "Other"})
+
+	def test_a_sponsor_paying_by_remittance_pays_the_students_it_names(self):
+		other = next(
+			(
+				s
+				for s in frappe.get_all("Student", filters={"enabled": 1, "name": ("!=", self.student)}, pluck="name", order_by="name", limit=200)
+				if sponsors.year_invoice(s, "2026") and not frappe.db.exists("Sponsorship", {"student": s, "academic_year": "2026"})
+			),
+			None,
+		)
+		if not other:
+			self.skipTest("run the demo setup first")
+		frappe.db.set_single_value("Institution Settings", advances.SETTING, 1)
+		sponsor = self._sponsor()  # the university's default: by remittance
+		self.assertTrue(remittance.by_remittance(sponsor))
+		first = self._add(sponsor, "2026", sponsors.AMOUNT, 4000)["students"][0]["sponsor_invoice"]
+		second = [s for s in self._add(sponsor, "2026", sponsors.AMOUNT, 3000, student=other)["students"] if s["student"] == other][0]["sponsor_invoice"]
+
+		frappe.set_user("Administrator")
+		_deposit(5000, f"BATCH {sponsor}")
+		self.assertEqual(sponsors.match_bank_transactions(), 1)
+		customer = frappe.db.get_value("Sponsor", sponsor, "customer")
+		company = frappe.db.get_value("Sales Invoice", first, "company")
+		self.assertEqual(advances.allocate(customer, company), 0)  # left for the remittance, not the oldest invoice
+		self.assertEqual(flt(frappe.db.get_value("Sales Invoice", first, "outstanding_amount")), 4000)
+		payment = remittance.open_payments(sponsor)[0]
+		self.assertEqual(flt(payment["unallocated_amount"]), 5000)
+
+		# Financial Aid records sponsorships; setting money is Finance's
+		frappe.set_user(FINANCIAL_AID)
+		self.assertRaises(frappe.PermissionError, api.record_remittance, sponsor, payment["name"], [{"student": other, "amount": 3000}])
+		frappe.set_user(FEES_OFFICER)
+		self.assertRaises(frappe.ValidationError, api.record_remittance, sponsor, payment["name"], [{"student": other, "amount": 3500}])
+		self.assertRaises(frappe.ValidationError, api.record_remittance, sponsor, payment["name"], [{"student": "EDU-NOT-A-STUDENT", "amount": 10}])
+		self.assertRaises(
+			frappe.ValidationError, api.record_remittance, sponsor, payment["name"], [{"student": other, "amount": 3000}, {"student": self.student, "amount": 4000}]
+		)  # 7 000 from a 5 000 payment
+
+		page = api.record_remittance(sponsor, payment["name"], [{"student": other, "amount": 3000}], reference="BATCH 7")
+		self.assertEqual(flt(frappe.db.get_value("Sales Invoice", second, "outstanding_amount")), 0)
+		self.assertEqual(flt(frappe.db.get_value("Sales Invoice", first, "outstanding_amount")), 4000)  # not the oldest
+		self.assertEqual(flt(frappe.db.get_value("Payment Entry", payment["name"], "unallocated_amount")), 2000)
+		self.assertEqual(page["remittances"][0]["reference"], "BATCH 7")
+		self.assertEqual(page["remittances"][0]["students"], 1)
+		owing = {s["student"]: s["owing"] for s in page["students"]}
+		self.assertEqual(owing[other], 0)
+		self.assertEqual(owing[self.student], 4000)
+
+		# the rest, against the first student; then nothing is left
+		api.record_remittance(sponsor, payment["name"], [{"student": self.student, "amount": 2000}])
+		self.assertEqual(flt(frappe.db.get_value("Sales Invoice", first, "outstanding_amount")), 2000)
+		self.assertEqual(remittance.open_payments(sponsor), [])
+
+	def test_a_sponsor_can_choose_oldest_first_against_the_universitys_default(self):
+		self.assertTrue(remittance.by_remittance(self._sponsor()))
+		self.assertFalse(remittance.by_remittance(self._sponsor("Test Employer Holdings", "Employer", remittance.OLDEST)))
+		frappe.db.set_single_value("Institution Settings", remittance.SETTING, 0)
+		self.assertFalse(remittance.by_remittance(self._sponsor("Test Health Bursary", "Bursary")))
+		self.assertTrue(remittance.by_remittance(self._sponsor("Test Mining Trust", "Bursary", remittance.BY_REMITTANCE)))
+		self.assertRaises(frappe.ValidationError, self._sponsor, "Test Other Fund", "Other", "Newest first")

@@ -43,7 +43,7 @@ async function save(section: RuleSection) {
 
 <template>
   <section class="page">
-    <PageHeader title="University rules" subtitle="How EduCore works at this university, each part set by the office it belongs to" />
+    <PageHeader title="Rules" subtitle="How EduCore works at this university, each part set by the office it belongs to" />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
     <div v-else-if="!sections" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
     <template v-else>

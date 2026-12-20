@@ -217,7 +217,7 @@ const groupName = (name: string | null) => data.value?.classes.find((c) => c.nam
       <p v-if="!tabs.length" class="empty">No claims are waiting for you.</p>
 
       <EcPanel v-else :title="tabs.find((t) => t.value === tab)?.label ?? 'Claims'" flush>
-        <p v-if="!rows.length" class="empty">{{ tab === "mine" ? "You have not made a claim yet." : "Nothing is waiting here." }}</p>
+        <p v-if="!rows.length" class="empty">{{ tab === "mine" ? "You have not made a claim yet." : "No pending items." }}</p>
         <table v-else class="ec-table">
           <thead>
             <tr>

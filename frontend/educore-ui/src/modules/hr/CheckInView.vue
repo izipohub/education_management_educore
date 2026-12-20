@@ -124,7 +124,7 @@ const weekday = (date: string) => new Date(date).toLocaleDateString("en-GB", { w
 <template>
   <section class="page">
     <PageHeader
-      title="Check in"
+      title="Check-in"
       :subtitle="data?.hours ? `Working day ${data.hours.starts_at} to ${data.hours.ends_at}, ${data.hours.grace_minutes} minutes' grace` : 'Your working day'"
     />
     <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Button from "primevue/button";
+import EcButton from "@/core/ui/EcButton.vue";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Password from "primevue/password";
@@ -137,7 +137,7 @@ async function createAccount() {
         </div>
 
         <Message v-if="error" severity="error" :closable="false" role="alert">{{ error }}</Message>
-        <Button type="submit" label="Create account" :loading="busy" :disabled="!ready" fluid class="submit" />
+        <EcButton variant="primary" type="submit" label="Create account" :loading="busy" :disabled="!ready" block class="submit" />
       </form>
       <p class="sub footer">Already have an account? <RouterLink to="/login">Sign in</RouterLink></p>
     </section>
