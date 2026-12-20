@@ -258,7 +258,9 @@ export interface DraftChanges {
 const API = "educore.api.v1.apply";
 
 export const getOptions = () => get<ApplyOptions>(`${API}.options`);
-export const register = (data: { first_name: string; last_name: string; email: string; password: string }) =>
+export const startRegistration = (data: { first_name: string; last_name: string; email: string }) =>
+  post<{ email: string; code_sent: boolean; minutes?: number }>(`${API}.start_registration`, data);
+export const register = (data: { first_name: string; last_name: string; email: string; password: string; code?: string }) =>
   post<{ email: string }>(`${API}.register`, data);
 export const findSchools = (search: string) => get<School[]>(`${API}.schools`, { search });
 export const myApplication = () => get<Application | null>(`${API}.my_application`);

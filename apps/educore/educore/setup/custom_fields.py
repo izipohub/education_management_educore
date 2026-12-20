@@ -117,11 +117,19 @@ CUSTOM_FIELDS = {
 			"insert_after": "educore_qualification_column",
 		},
 		{
+			"fieldname": "educore_research",
+			"label": "Research Component",
+			"fieldtype": "Select",
+			"options": "\nMini-dissertation\nDissertation\nThesis",
+			"insert_after": "educore_credits",
+			"description": "A programme with one is completed only once the candidate's final copy is lodged (Research candidatures).",
+		},
+		{
 			"fieldname": "educore_duration_years",
 			"label": "Minimum Duration (Years)",
 			"fieldtype": "Float",
 			"precision": "1",
-			"insert_after": "educore_credits",
+			"insert_after": "educore_research",
 			"description": "Full-time. Part-time and distance offerings may take longer.",
 		},
 		{
@@ -570,10 +578,18 @@ CUSTOM_FIELDS = {
 			"description": "A waiver's reason, or why a payment could not be matched.",
 		},
 		{
+			"fieldname": "educore_fee_receipt",
+			"label": "Cashier Receipt",
+			"fieldtype": "Data",
+			"read_only": 1,
+			"insert_after": "educore_fee_note",
+			"description": "The receipt number written on a paper application: the fee counts as paid once Finance confirms it.",
+		},
+		{
 			"fieldname": "educore_documents_section",
 			"label": "Documents",
 			"fieldtype": "Section Break",
-			"insert_after": "educore_fee_note",
+			"insert_after": "educore_fee_receipt",
 		},
 		{
 			"fieldname": "educore_documents",

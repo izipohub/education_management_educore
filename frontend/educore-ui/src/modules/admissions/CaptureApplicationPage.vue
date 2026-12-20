@@ -195,7 +195,7 @@ async function save() {
             <Checkbox v-model="form.international" input-id="international" binary />
             <label for="international">International applicant</label>
           </div>
-          <EcField :label="`Application fee ${formatMoney(fee)}`" for="receipt" hint="The cashier's receipt number, once paid">
+          <EcField :label="`Application fee ${formatMoney(fee)}`" for="receipt" hint="The cashier's receipt number, once paid: Finance confirms it before the fee counts as paid">
             <InputText id="receipt" v-model="form.receipt" placeholder="Receipt number" fluid />
           </EcField>
         </div>

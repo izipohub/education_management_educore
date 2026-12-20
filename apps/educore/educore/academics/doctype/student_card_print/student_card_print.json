@@ -1,0 +1,54 @@
+{
+ "actions": [],
+ "creation": "2026-12-19 14:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "istable": 1,
+ "editable_grid": 1,
+ "module": "Academics",
+ "name": "Student Card Print",
+ "owner": "Administrator",
+ "modified": "2026-12-19 14:30:00.000000",
+ "modified_by": "Administrator",
+ "field_order": [
+  "printed_on",
+  "printed_by",
+  "reason",
+  "fee_invoice"
+ ],
+ "fields": [
+  {
+   "fieldname": "printed_on",
+   "fieldtype": "Datetime",
+   "label": "Printed On",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "printed_by",
+   "fieldtype": "Link",
+   "label": "Printed By",
+   "options": "User",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Why Printed Again",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fee_invoice",
+   "fieldtype": "Link",
+   "label": "Reprint Fee Invoice",
+   "options": "Sales Invoice",
+   "read_only": 1
+  }
+ ],
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

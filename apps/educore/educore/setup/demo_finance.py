@@ -143,7 +143,9 @@ def create_sponsors() -> dict:
 					"cover_value": value,
 					"sponsor_reference": reference,
 				}
-			).insert(ignore_permissions=True)
+			)
+			doc.flags.educore_approved = True  # the demo's sponsorships were agreed long ago
+			doc.insert(ignore_permissions=True)
 			sponsors.apply(doc.name)
 		bank_account = frappe.db.get_single_value("Admission Settings", "fee_bank_account")
 		customer = frappe.db.get_value("Sponsor", sponsor, "customer")

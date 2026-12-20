@@ -4,6 +4,7 @@ import json
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 
 from educore import notifications
 
@@ -75,6 +76,7 @@ def unsubscribe(endpoint: str | None = None, name: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=5, seconds=60 * 60)
 def test_push() -> dict:
 	"""A notice to this person's devices now, to see push work"""
 	from educore import push

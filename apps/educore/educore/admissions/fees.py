@@ -20,7 +20,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, now_datetime
+from frappe.utils import flt, getdate, now_datetime, nowdate
 
 from educore.admissions import application as rules
 from educore.admissions import pathways
@@ -111,23 +111,16 @@ def match_bank_transactions() -> int:
 	settings = rules.settings()
 	if not (settings.fee_bank_account and settings.fee_income_account):
 		return 0
-	matched = 0
-	deposits = frappe.get_all(
-		"Bank Transaction",
-		filters={
-			"docstatus": 1,
-			"bank_account": settings.fee_bank_account,
-			"deposit": (">", 0),
-			"unallocated_amount": (">", 0),
-		},
-		fields=["name", "date", "deposit", "unallocated_amount", "description", "reference_number"],
-		order_by="date asc, name asc",
-	)
-	for deposit in deposits:
+	from educore.finance.student_payments import book_each, unallocated_deposits
+
+	def book(deposit):
+		booked = False
 		for reference in references_in(deposit.description, deposit.reference_number):
 			if frappe.db.exists("Student Applicant", {"name": reference, "educore_applicant_user": ("is", "set")}):
-				if record_payment(reference, deposit.name):
-					matched += 1
+				booked = record_payment(reference, deposit.name) or booked
+		return booked
+
+	matched = book_each(unallocated_deposits(mentioning="-APP-", bank_accounts=[settings.fee_bank_account]), book)
 	# no commit here: a scheduled job and a web request each commit when they finish (and a test rolls back)
 	return matched
 
@@ -247,3 +240,30 @@ def waive(applicant: str, reason: str):
 		},
 	)
 	doc.add_comment("Info", _("Application fee waived: {0}").format(reason.strip()))
+
+
+def confirm_receipt(applicant: str):
+	"""Finance confirms the cashier's receipt written on a paper application: the fee is paid. Not by the person who
+	captured the form, so a receipt number alone never settles a fee."""
+	if not set(frappe.get_roles()) & set(WAIVE_ROLES):
+		frappe.throw(_("Only Finance confirms a cashier's receipt"), frappe.PermissionError)
+	doc = frappe.get_doc("Student Applicant", applicant)
+	if settled(doc):
+		frappe.throw(_("The fee is already {0}").format(doc.educore_fee_status.lower()))
+	receipt = doc.get("educore_fee_receipt")
+	if not receipt:
+		frappe.throw(_("There is no cashier's receipt on this application to confirm"))
+	if doc.owner == frappe.session.user:
+		frappe.throw(_("Someone else confirms the receipt on an application you captured"), frappe.PermissionError)
+	frappe.db.set_value(
+		"Student Applicant",
+		applicant,
+		{
+			"educore_fee_status": "Paid",
+			"educore_fee_paid_on": nowdate(),
+			"educore_fee_note": _("Cashier receipt {0}, confirmed by {1} on {2}").format(
+				receipt, frappe.session.user, now_datetime().strftime("%d-%m-%Y")
+			),
+		},
+	)
+	doc.add_comment("Info", _("Application fee paid: cashier receipt {0} confirmed by Finance").format(receipt))

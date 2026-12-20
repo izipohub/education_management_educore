@@ -327,6 +327,9 @@ def _act(doc):
 	if not frappe.db.exists("Student Hold", {"student": doc.student, "office": clearance.STUDENT_AFFAIRS, "status": clearance.ACTIVE, "reason": ("like", f"%{doc.name}%")}):
 		clearance.place(doc.student, _("{0} (disciplinary case {1})").format(describe(doc), doc.name), clearance.STUDENT_AFFAIRS)
 	if doc.sanction == EXPULSION:
+		from educore.academics import cards
+
+		cards.withdraw(doc.student, _("Expelled: disciplinary case {0}").format(doc.name))
 		for row in frappe.get_all("Student Group Student", filters={"student": doc.student, "active": 1, "parenttype": "Student Group"}, pluck="name"):
 			frappe.db.set_value("Student Group Student", row, "active", 0)
 
@@ -383,5 +386,30 @@ def barring(student: str, on=None) -> list[str]:
 		if c.sanction == EXPULSION:
 			out.append(_("Expelled after a disciplinary decision"))
 		elif c.suspended_until and getdate(c.suspended_until) >= on:
+			out.append(_("Suspended until {0} after a disciplinary decision").format(frappe.utils.formatdate(c.suspended_until)))
+	return out
+
+
+def _acted(case: str, student: str) -> bool:
+	"""Whether the case's sanction has acted: its Student Affairs hold is in place"""
+	from educore.finance import clearance
+
+	return bool(frappe.db.exists("Student Hold", {"student": student, "office": clearance.STUDENT_AFFAIRS, "status": clearance.ACTIVE, "reason": ("like", f"%{case}%")}))
+
+
+def in_force(student: str, on=None) -> list[str]:
+	"""The suspensions and expulsions in force on a day (else today): unlike barring, not one still to start"""
+	on = getdate(on or nowdate())
+	out = []
+	for c in frappe.get_all(
+		"Disciplinary Case",
+		filters={"student": student, "status": ("in", (DECIDED, APPEALED, CLOSED)), "sanction": ("in", (SUSPENSION, EXPULSION))},
+		fields=["name", "status", "sanction", "suspended_from", "suspended_until"],
+	):
+		if c.status != CLOSED and sanctions_wait() and not _acted(c.name, student):
+			continue  # still waiting for the appeal time or the appeal
+		if c.sanction == EXPULSION:
+			out.append(_("Expelled after a disciplinary decision"))
+		elif c.suspended_from and c.suspended_until and getdate(c.suspended_from) <= on <= getdate(c.suspended_until):
 			out.append(_("Suspended until {0} after a disciplinary decision").format(frappe.utils.formatdate(c.suspended_until)))
 	return out

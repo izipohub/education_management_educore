@@ -118,7 +118,8 @@ doc_events = {
 		"validate": "educore.academics.students.validate_applicant",
 		"on_update": "educore.admissions.notify.on_applicant_update",
 	},
-	"Student": {"validate": "educore.academics.students.validate_student"},
+	# a student whose studies end (cancelled, completed) has the card withdrawn (educore.academics.cards)
+	"Student": {"validate": "educore.academics.students.validate_student", "on_update": "educore.academics.cards.on_student_update"},
 	"Program Enrollment": {
 		"validate": "educore.academics.students.validate_enrollment",
 		"on_submit": "educore.academics.students.on_enrollment_submit",

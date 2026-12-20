@@ -2,7 +2,12 @@
 
 - A card is issued for the academic year the student is registered for, with the photograph the Registry keeps. Each
   card has a number and is kept on file (Student Card): who issued it and when, and how many times it was printed.
-- Printing again while the card is active (a printer jam, a faded print) reprints the same card.
+- Printing again while the card is active (a printer jam, a faded print) reprints the same card, with a reason; each
+  print is kept with who printed it and when. Reprints past the free ones (Registration Settings, free_card_reprints,
+  default 1) are invoiced the replacement fee.
+- Cards are issued and printed with POST only: opening a link never issues or prints one.
+- A card is withdrawn when the student's studies end (cancelled, completed) or they are expelled; a suspended or
+  expelled student's card does not verify, and no card is issued while a suspension or expulsion is in force.
 - A new academic year renews the card free of charge; the old one is marked Replaced.
 - A lost or damaged card is replaced: the old one is marked Lost or Replaced, with the reason, and the replacement
   fee the Bursar sets (Registration Settings, card_replacement_fee) is invoiced to the student's account.
@@ -10,7 +15,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import flt, nowdate
+from frappe.utils import cint, flt, now_datetime, nowdate
 
 ACTIVE, REPLACED, LOST, WITHDRAWN = "Active", "Replaced", "Lost", "Withdrawn"
 #: who issues, prints and replaces student cards
@@ -40,6 +45,10 @@ def _check(student: str):
 		frappe.throw(_("{0} is no longer a registered student").format(doc.student_name))
 	if not doc.get("image"):
 		frappe.throw(_("Add the student's photograph before printing the card"))
+	from educore.academics import discipline
+
+	if barred := discipline.in_force(student):
+		frappe.throw(_("No card is issued to {0}: {1}").format(doc.student_name, barred[0]))
 	pe = _registration(student)
 	if not pe:
 		frappe.throw(_("{0} is not registered for an academic year").format(doc.student_name))
@@ -106,18 +115,81 @@ def replace(student: str, reason: str, lost: bool = True, charge: bool = True) -
 	return card
 
 
-def printed(card) -> None:
-	card.db_set("printed", (card.printed or 0) + 1, update_modified=False)
+def free_reprints() -> int:
+	"""Registration Settings' free reprints of a card, its default (1) while never saved"""
+	value = frappe.db.sql("select value from `tabSingles` where doctype = 'Registration Settings' and field = 'free_card_reprints'")
+	return cint(value[0][0]) if value and value[0][0] not in (None, "") else 1
+
+
+def to_print(students: list[str], reason: str | None = None) -> list[tuple]:
+	"""The cards to print for the students, each print recorded: a new card where there is none for the year, else
+	the same card again, which needs a reason and, past the free reprints, is invoiced the replacement fee"""
+	require()
+	reason = (reason or "").strip()
+	out = []
+	for student in students:
+		doc, pe = _check(student)
+		card = active(student)
+		again = bool(card and card.academic_year == pe.academic_year and cint(card.printed))
+		if again and not reason:
+			frappe.throw(_("{0}'s card {1} is already printed: say why it is printed again").format(doc.student_name, card.name))
+		if not again:
+			card = issue(student)
+		out.append((doc, card))
+		printed(card, reason if again else None)
+	return out
+
+
+def printed(card, reason: str | None = None) -> None:
+	"""A print of the card, kept with who and when; a reprint past the free ones is invoiced"""
+	card.reload()
+	row = card.append("prints", {"printed_on": now_datetime(), "printed_by": frappe.session.user, "reason": reason})
+	reprints = len(card.prints) - 1
+	fee = flt(frappe.db.get_single_value("Registration Settings", "card_replacement_fee"))
+	if reason and fee > 0 and reprints > free_reprints():
+		from educore.finance import charges
+
+		row.fee_invoice = charges.invoice(
+			card.student, card.campus, FEE_ITEM, _("Student card reprint"), fee, _("Student card {0}, printed again: {1}").format(card.name, reason)
+		)
+	card.printed = cint(card.printed) + 1
+	card.flags.ignore_permissions = True
+	card.save()
+
+
+def withdraw(student: str, reason: str) -> list[str]:
+	"""The student's active cards withdrawn: they no longer verify"""
+	names = frappe.get_all("Student Card", filters={"student": student, "status": ACTIVE}, pluck="name")
+	for name in names:
+		frappe.db.set_value("Student Card", name, {"status": WITHDRAWN, "replacement_reason": reason})
+	return names
+
+
+def on_student_update(doc, method=None):
+	"""Student on_update: studies ended (the student disabled, or completed) withdraw the card"""
+	if not doc.enabled and doc.has_value_changed("enabled"):
+		withdraw(doc.name, _("Studies ended"))
+	elif doc.get("educore_completed_on") and doc.has_value_changed("educore_completed_on"):
+		withdraw(doc.name, _("Completed the {0}").format(doc.get("educore_completed_programme") or _("programme")))
 
 
 def of_student(student: str) -> list[dict]:
 	return [
-		{**c, "issued_on": str(c.issued_on or ""), "valid_until": str(c.valid_until or "")}
+		{**c, "issued_on": str(c.issued_on or ""), "valid_until": str(c.valid_until or ""), "prints": prints_of(c.name)}
 		for c in frappe.get_all(
 			"Student Card",
 			filters={"student": student},
 			fields=["name", "academic_year", "valid_until", "status", "issued_on", "issued_by", "replaces", "replacement_reason", "fee_invoice", "printed"],
 			order_by="creation desc",
+		)
+	]
+
+
+def prints_of(card: str) -> list[dict]:
+	return [
+		{**p, "printed_on": str(p.printed_on or "")}
+		for p in frappe.get_all(
+			"Student Card Print", filters={"parent": card, "parenttype": "Student Card"}, fields=["printed_on", "printed_by", "reason", "fee_invoice"], order_by="idx"
 		)
 	]
 
