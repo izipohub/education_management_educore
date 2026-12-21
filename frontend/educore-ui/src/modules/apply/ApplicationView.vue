@@ -17,7 +17,7 @@ import Tag from "primevue/tag";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { eligibilityLabel } from "@/core/status";
-import { formatDate, toIsoDate } from "@/core/format";
+import { formatDate, framework, toIsoDate } from "@/core/format";
 import FeePanel from "./FeePanel.vue";
 import OfferPanel from "./OfferPanel.vue";
 import StudiesAndWork from "./StudiesAndWork.vue";
@@ -250,7 +250,7 @@ function requirementText(name: string | null) {
   if (!o) return "";
   if (o.level === "Postgraduate") {
     return [
-      o.min_prior_nqf ? `a qualification at NQF level ${o.min_prior_nqf} or higher` : "",
+      o.min_prior_nqf ? `a qualification at ${framework()} level ${o.min_prior_nqf} or higher` : "",
       o.min_prior_average ? `an average of at least ${o.min_prior_average}%` : "",
     ]
       .filter(Boolean)

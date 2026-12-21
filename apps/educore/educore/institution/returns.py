@@ -22,12 +22,13 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 from educore.institution import money
+from educore.institution import framework
 
 LAYOUT = "Return Layout"
 FINANCE = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer")
 QUALITY = ("Quality Assurance Officer", "Registrar")
-NQA_BODY = ("qualifications authority", "nqa")
-NTA_BODY = ("training authority", "nta")
+# the regulators, by the words that name them in an accreditation's body (Institution Settings)
+QUALIFICATIONS, TRAINING = "qualifications_regulator", "training_regulator"
 
 #: report: title, who makes it, its parameters, the fields it can show (key: heading), its default columns
 STUDENT_FIELDS = {
@@ -356,14 +357,14 @@ def _nqa_rows(academic_year: str) -> list[dict]:
 			if not frappe.db.exists("Program Enrollment", {"student": s, "program": program, "docstatus": 1, "academic_year": ("!=", academic_year), "enrollment_date": ("<", start)})
 		} if start else set()
 		done = [c for c in completed if c.educore_completed_programme == program]
-		a = _accreditation(program, NQA_BODY, census)
+		a = _accreditation(program, framework.regulator(QUALIFICATIONS), census)
 		women, men, other = _gendered(mine, genders.get)
 		done_women, done_men, done_other = _gendered(done, lambda c: c.gender)
 		out.append(
 			{
 				**_programme(program),
 				"accreditation_reference": a.reference if a else None,
-				"accreditation_status": a.status if a else _("No NQA accreditation recorded"),
+				"accreditation_status": a.status if a else _("No accreditation by the qualifications regulator recorded"),
 				"accredited_until": a.valid_until if a else None,
 				"enrolled": len(mine),
 				"enrolled_women": women,
@@ -389,7 +390,7 @@ def _nta_rows(academic_year: str) -> list[dict]:
 		fields=["student", "program"],
 		order_by="program asc, student asc",
 	):
-		a = _accreditation(e.program, NTA_BODY)
+		a = _accreditation(e.program, framework.regulator(TRAINING))
 		if not a:
 			continue
 		row = {**_student(e.student), **_enrolment(e.student, academic_year), **_progress(e.student, academic_year), "accreditation_reference": a.reference}

@@ -10,7 +10,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { formatDate, toIsoDate } from "@/core/format";
+import { formatDate, framework, frameworkTop, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -237,7 +237,7 @@ function applyNeeds() {
 const subtitle = computed(() => {
   const d = data.value;
   return d
-    ? [d.code, d.qualification, d.nqf_level ? `NQF ${d.nqf_level}` : "", d.faculty, d.duration ? `${d.duration} years` : ""].filter(Boolean).join(" · ")
+    ? [d.code, d.qualification, d.nqf_level ? `${framework()} ${d.nqf_level}` : "", d.faculty, d.duration ? `${d.duration} years` : ""].filter(Boolean).join(" · ")
     : "";
 });
 </script>
@@ -328,7 +328,7 @@ const subtitle = computed(() => {
             <tr>
               <th>Code</th>
               <th>Course</th>
-              <th class="num">NQF</th>
+              <th class="num">{{ framework() }}</th>
               <th class="num">Credits</th>
               <th>Required</th>
               <th v-if="editable">Runs in</th>
@@ -352,7 +352,7 @@ const subtitle = computed(() => {
                     <button v-if="editable" type="button" class="needs-edit" @click="startNeeds(r)">{{ r.prerequisites.length ? "Change prerequisites" : "Add a prerequisite" }}</button>
                   </td>
                   <template v-if="editable">
-                    <td class="num"><InputNumber v-model="r.nqf_level" :min="1" :max="10" :use-grouping="false" size="small" :aria-label="`NQF level of ${r.course_name}`" @input="(e) => (r.nqf_level = typeof e.value === 'number' ? e.value : null)" class="num-input" fluid /></td>
+                    <td class="num"><InputNumber v-model="r.nqf_level" :min="1" :max="frameworkTop()" :use-grouping="false" size="small" :aria-label="`${framework()} level of ${r.course_name}`" @input="(e) => (r.nqf_level = typeof e.value === 'number' ? e.value : null)" class="num-input" fluid /></td>
                     <td class="num"><InputNumber v-model="r.credits" :min="0" :use-grouping="false" size="small" :aria-label="`Credits of ${r.course_name}`" @input="(e) => (r.credits = typeof e.value === 'number' ? e.value : 0)" class="num-input" fluid /></td>
                   </template>
                   <template v-else>

@@ -29,6 +29,8 @@ export interface Me {
   time_zone?: string;
   /** The university's currency: amounts in the app are shown with its symbol */
   currency?: { code: string; symbol: string };
+  /** The qualifications framework: its short name (NQF, NCQF) and highest level */
+  framework?: { name: string; top: number };
   csrf_token: string;
 }
 

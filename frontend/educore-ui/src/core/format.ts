@@ -51,6 +51,15 @@ export function addDaysIso(value: string, days: number): string {
 
 const NUMBER = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+let qualifications = { name: "NQF", top: 10 };
+
+/** The country's qualifications framework: its short name (NQF, NCQF, ZQF) and its highest level */
+export function setFramework(framework: { name?: string; top?: number } | null | undefined) {
+  if (framework?.name) qualifications = { name: framework.name, top: framework.top || 10 };
+}
+export const framework = () => qualifications.name;
+export const frameworkTop = () => qualifications.top;
+
 let money = { code: "NAD", symbol: "N$" };
 
 /** The university's currency, from the session (the default company's currency) */

@@ -7,7 +7,7 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { computed, reactive, watch } from "vue";
-import { formatDate, fromIsoDate, toIsoDate } from "@/core/format";
+import { formatDate, framework, frameworkTop, fromIsoDate, toIsoDate } from "@/core/format";
 import type { Employment, Evidence, PriorQualification, Referee } from "./api";
 
 /** The evidence a pathway is judged on, besides school results: what applies is set by the pathway */
@@ -50,7 +50,7 @@ const jobDone = (r: Employment) => Boolean(r.employer && r.position && r.from_da
 const refereeDone = (r: Referee) => Boolean(r.full_name && r.email);
 
 const priorLine = (r: PriorQualification) =>
-  [r.qualification, r.institution, r.nqf_level ? `NQF ${r.nqf_level}` : "", r.year_completed ? String(r.year_completed) : "not finished", r.average != null ? `${r.average}%` : ""]
+  [r.qualification, r.institution, r.nqf_level ? `${framework()} ${r.nqf_level}` : "", r.year_completed ? String(r.year_completed) : "not finished", r.average != null ? `${r.average}%` : ""]
     .filter(Boolean)
     .join(" · ");
 const jobLine = (r: Employment) => `${r.position}, ${r.employer} · ${formatDate(r.from_date)} to ${r.to_date ? formatDate(r.to_date) : "now"}`;
@@ -89,7 +89,7 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
     <section v-if="showPrior" class="block">
       <h2>{{ evidence === "Prior qualification" ? "Your qualifications" : "Your studies after school" }}</h2>
       <p class="sub">
-        <template v-if="evidence === 'Prior qualification'">Your highest completed qualification first. The NQF level is on your certificate or academic record.</template>
+        <template v-if="evidence === 'Prior qualification'">Your highest completed qualification first. The {{ framework() }} level is on your certificate or academic record.</template>
         <template v-else>List all institutions attended, including incomplete studies. Credit is determined by the faculty.</template>
       </p>
       <template v-for="(row, index) in prior" :key="index">
@@ -107,8 +107,8 @@ const iso = (value: Date | Date[] | (Date | null)[] | null | undefined) => (valu
             <Select v-model="row.country" :input-id="`country-${index}`" :options="countries" filter fluid />
           </div>
           <div class="field">
-            <label :for="`nqf-${index}`">NQF level</label>
-            <InputNumber v-model="row.nqf_level" :input-id="`nqf-${index}`" :min="1" :max="10" :use-grouping="false" fluid />
+            <label :for="`nqf-${index}`">{{ framework() }} level</label>
+            <InputNumber v-model="row.nqf_level" :input-id="`nqf-${index}`" :min="1" :max="frameworkTop()" :use-grouping="false" fluid />
           </div>
           <div class="field">
             <label :for="`year-${index}`">Year completed</label>

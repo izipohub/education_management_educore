@@ -5,7 +5,7 @@ import Message from "primevue/message";
 import Tag from "primevue/tag";
 import { computed, onMounted, ref } from "vue";
 import { useBranding } from "@/core/branding";
-import { formatDate } from "@/core/format";
+import { formatDate, framework } from "@/core/format";
 import { type ApplyOptions, getOptions } from "./api";
 
 const { branding } = useBranding();
@@ -74,7 +74,7 @@ const programmes = computed(() => {
           <article v-for="{ offering, places } in programmes" :key="offering.program" class="programme">
             <div class="programme-head">
               <h3>{{ offering.program }}</h3>
-              <Tag v-if="offering.nqf_level" :value="`NQF ${offering.nqf_level}`" severity="secondary" />
+              <Tag v-if="offering.nqf_level" :value="`${framework()} ${offering.nqf_level}`" severity="secondary" />
             </div>
             <p class="sub">
               {{ offering.qualification }} · {{ offering.faculty }}<template v-if="offering.duration_years"> · {{ offering.duration_years }} years</template>

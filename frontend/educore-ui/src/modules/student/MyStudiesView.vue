@@ -13,7 +13,7 @@ import { officeName } from "@/modules/records/api";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import Tag from "primevue/tag";
 import { computed, onMounted, ref } from "vue";
-import { formatDate, formatMoney } from "@/core/format";
+import { formatDate, formatMoney, framework } from "@/core/format";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { myResults } from "@/modules/examinations/api";
 import { resultLabel } from "@/modules/records/api";
@@ -202,7 +202,7 @@ const feeStatus = computed(() => {
           <h2>Programme</h2>
           <p class="big">{{ current.program }}</p>
           <p class="sub">
-            {{ current.qualification }}<template v-if="current.nqf_level"> · NQF level {{ current.nqf_level }}</template>
+            {{ current.qualification }}<template v-if="current.nqf_level"> · {{ framework() }} level {{ current.nqf_level }}</template>
           </p>
           <dl class="facts">
             <div><dt>Offering</dt><dd>{{ current.offering }}</dd></div>
@@ -264,7 +264,7 @@ const feeStatus = computed(() => {
           <Column field="code" header="Code" />
           <Column field="course" header="Course" />
           <Column field="credits" header="Credits" />
-          <Column header="NQF level">
+          <Column :header="`${framework()} level`">
             <template #body="{ data: course }">{{ course.nqf_level ?? "" }}</template>
           </Column>
         </DataTable>

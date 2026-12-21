@@ -9,7 +9,7 @@ import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate } from "@/core/format";
+import { formatDate, framework, frameworkTop } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -210,7 +210,7 @@ async function keepCampus() {
               <td>
                 {{ p.code }} · {{ p.title }}
                 <span class="sub">
-                  {{ p.kind }} · {{ p.credits }} credits · NQF {{ p.nqf_level }}
+                  {{ p.kind }} · {{ p.credits }} credits · {{ framework() }} {{ p.nqf_level }}
                   <template v-if="p.kind === 'Programme'"> · {{ p.qualification_type }}, {{ p.duration_years }} years</template>
                 </span>
                 <span class="sub">{{ p.rationale }}</span>
@@ -311,7 +311,7 @@ async function keepCampus() {
         <EcField label="Credits" for="cp-credits"><InputNumber v-model="draft.credits" input-id="cp-credits" :min="1" fluid /></EcField>
       </div>
       <div class="grid">
-        <EcField label="NQF level" for="cp-nqf"><InputNumber v-model="draft.nqf_level" input-id="cp-nqf" :min="1" :max="10" fluid /></EcField>
+        <EcField :label="`${framework()} level`" for="cp-nqf"><InputNumber v-model="draft.nqf_level" input-id="cp-nqf" :min="1" :max="frameworkTop()" fluid /></EcField>
         <EcField v-if="draft.kind === 'Programme'" label="Qualification type" for="cp-qual">
           <Select v-model="draft.qualification_type" input-id="cp-qual" :options="data.options.qualification_types" fluid />
         </EcField>

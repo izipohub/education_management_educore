@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { framework } from "@/core/format";
 import { Search } from "@lucide/vue";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
@@ -62,7 +63,7 @@ const title = computed(() => (cls.value ? `${cls.value.code} ${cls.value.course}
 const subtitle = computed(() => {
   const c = cls.value;
   if (!c) return undefined;
-  return [c.campus, c.academic_year, c.credits ? `${c.credits} credits` : null, c.nqf_level ? `NQF level ${c.nqf_level}` : null, c.co_lecturers.length ? `with ${c.co_lecturers.join(", ")}` : null]
+  return [c.campus, c.academic_year, c.credits ? `${c.credits} credits` : null, c.nqf_level ? `${framework()} level ${c.nqf_level}` : null, c.co_lecturers.length ? `with ${c.co_lecturers.join(", ")}` : null]
     .filter(Boolean)
     .join(" · ");
 });

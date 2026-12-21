@@ -6,7 +6,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, fromIsoDate, shortUser, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, framework, fromIsoDate, shortUser, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -234,7 +234,7 @@ const subtitle = computed(() => {
       <EcPanel v-if="review.prior_qualifications.length" title="Qualifications" flush>
         <table class="ec-table">
           <thead>
-            <tr><th>Qualification</th><th>NQF</th><th>Completed</th><th class="num">Average</th></tr>
+            <tr><th>Qualification</th><th>{{ framework() }}</th><th>Completed</th><th class="num">Average</th></tr>
           </thead>
           <tbody>
             <tr v-for="q in review.prior_qualifications" :key="q.qualification + q.institution">

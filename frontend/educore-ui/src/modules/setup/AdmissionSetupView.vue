@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { framework } from "@/core/format";
 import { Plus, X } from "@lucide/vue";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
@@ -120,7 +121,7 @@ const asDocument = (i: Record<string, unknown>) => i as unknown as DocumentType;
 const asProgramme = (i: Record<string, unknown>) => i as unknown as Programme;
 function entry(p: Programme) {
   if (p.level === "Postgraduate") {
-    return [p.min_prior_nqf ? `NQF ${p.min_prior_nqf}` : "", p.min_prior_average ? `${p.min_prior_average}%` : ""].filter(Boolean).join(", ") || "No minimum set";
+    return [p.min_prior_nqf ? `${framework()} ${p.min_prior_nqf}` : "", p.min_prior_average ? `${p.min_prior_average}%` : ""].filter(Boolean).join(", ") || "No minimum set";
   }
   return [p.min_points ? `${p.min_points} points` : "", p.subject_requirements.length ? `${p.subject_requirements.length} subjects` : ""].filter(Boolean).join(" · ") || "No minimum set";
 }

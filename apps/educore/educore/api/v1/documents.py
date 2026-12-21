@@ -13,7 +13,7 @@ from frappe.utils.pdf import get_pdf
 
 from educore.academics import issued_documents
 from educore.registration import rules as registration_rules
-from educore.institution import money
+from educore.institution import framework, money
 from educore.institution.money import fmt as money_fmt
 
 ADMISSIONS_ROLES = ("Admissions Officer", "Registrar", "Registry Officer")
@@ -462,7 +462,7 @@ def proof_of_registration(enrollment: str):
 	programme_box = box("Programme", [
 		("Programme", pe.program),
 		("Qualification", program.get("educore_qualification_type")),
-		("NQF level", program.get("educore_nqf_level")),
+		(f"{framework.name()} level", program.get("educore_nqf_level")),
 		("Department", (program.get("department") or "").rsplit(" - ", 1)[0]),
 		("Campus", pe.get("campus")),
 		("Mode of study", pe.get("educore_mode_of_study")),
@@ -488,7 +488,7 @@ def proof_of_registration(enrollment: str):
 		course_rows += f"<tr class='sub'><td colspan='4'>{_e(label)}: {len(group)} courses</td><td class='num'>{sum(c[4] for c in group)}</td></tr>"
 	courses_html = (
 		"<div class='section'>Registered courses</div>"
-		"<table class='list'><thead><tr><th>Period</th><th>Code</th><th>Course</th><th class='num'>NQF level</th><th class='num'>Credits</th></tr></thead>"
+		"<table class='list'><thead><tr><th>Period</th><th>Code</th><th>Course</th><th class='num'>" + _e(framework.name()) + " level</th><th class='num'>Credits</th></tr></thead>"
 		f"<tbody>{course_rows}</tbody>"
 		f"<tfoot><tr><td colspan='4'>Total for the year: {len(courses)} courses</td><td class='num'>{sum(c[4] for c in courses)}</td></tr></tfoot></table>"
 		if courses
@@ -636,7 +636,7 @@ def academic_record_html(student: str) -> str:
 		passed_total += passed
 		years += (
 			f"<div class='section'>{_e(year)}</div>"
-			"<table class='list'><thead><tr><th>Code</th><th>Course</th><th class='num'>NQF</th><th class='num'>Credits</th>"
+			"<table class='list'><thead><tr><th>Code</th><th>Course</th><th class='num'>" + _e(framework.name()) + "</th><th class='num'>Credits</th>"
 			"<th class='num'>Final</th><th>Grade</th><th>Result</th></tr></thead>"
 			f"<tbody>{lines}</tbody>"
 			f"<tfoot><tr><td colspan='3'>Credits passed in {_e(year)}</td><td class='num'>{passed}</td><td colspan='3'>of {attempted} taken</td></tr></tfoot></table>"
@@ -656,7 +656,7 @@ def academic_record_html(student: str) -> str:
 		passed_total += credited
 		years += (
 			"<div class='section'>Recognised modules</div>"
-			"<table class='list'><thead><tr><th>Code</th><th>Course</th><th class='num'>NQF</th><th class='num'>Credits</th>"
+			"<table class='list'><thead><tr><th>Code</th><th>Course</th><th class='num'>" + _e(framework.name()) + "</th><th class='num'>Credits</th>"
 			"<th>Recognised as</th><th>Approved by</th></tr></thead>"
 			f"<tbody>{lines}</tbody>"
 			f"<tfoot><tr><td colspan='3'>Credits by recognition</td><td class='num'>{credited}</td><td colspan='2'></td></tr></tfoot></table>"
@@ -685,7 +685,7 @@ def academic_record_html(student: str) -> str:
 	programme_box = box("Programme", [
 		("Programme", latest.get("program")),
 		("Qualification", program.get("educore_qualification_type")),
-		("NQF level", program.get("educore_nqf_level")),
+		(f"{framework.name()} level", program.get("educore_nqf_level")),
 		("Campus", latest.get("campus")),
 		("Credits passed", f"{passed_total} of {required}" if required else passed_total),
 		("Completed", date(completed) if completed else "Not yet"),
@@ -805,15 +805,18 @@ def award_certificate(student: str):
 		f"<div class='name'>{_e(doc.student_name)}</div>"
 		"<p class='lead'>having fulfilled the requirements prescribed by the university, was awarded the</p>"
 		f"<div class='qual'>{_e(program)}</div>"
-		f"<div class='nqf'>{_e(qualification) + ' · ' if qualification else ''}{'NQF level ' + _e(nqf) if nqf else ''}</div>"
+		f"<div class='nqf'>{_e(qualification) + ' · ' if qualification else ''}{framework.name() + ' level ' + _e(nqf) if nqf else ''}</div>"
 		+ (f"<div class='nqf'>{_e(doc.educore_award_class)}</div>" if doc.get("educore_award_class") else "")
 		+
 		f"<p class='lead'>on {_e(completed)}{', by resolution of the ' + _e(doc.educore_completion_reference) if doc.get('educore_completion_reference') else ''}.</p>"
 		"<table class='sign'><tr>"
-		"<td><div class='line'>Vice-Chancellor</div></td>"
-		f"<td><div class='line'>Dean<br><span class='office'>{_e(_faculty_of(program) or 'of the Faculty')}</span></div></td>"
-		"<td><div class='line'>Registrar</div></td>"
-		"</tr></table>"
+		+ "".join(
+			f"<td><div class='line'>{_e(title)}<br><span class='office'>{_e(_faculty_of(program) or 'of the Faculty')}</span></div></td>"
+			if title.lower().startswith("dean")
+			else f"<td><div class='line'>{_e(title)}</div></td>"
+			for title in framework.signatories()
+		)
+		+ "</tr></table>"
 		"<table class='foot'><tr>"
 		f"<td style='width:70px'><img src='{_qr(_doc_url(entry))}' alt=''></td>"
 		f"<td>Certificate <b>{_e(number)}</b> · document <b>{_e(entry)}</b> · code <b>{_code(entry)}</b><br>"
