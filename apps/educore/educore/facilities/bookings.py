@@ -86,6 +86,23 @@ def bookable_assets(kind: str, campus: str) -> list:
 	)
 
 
+def _credit_hire(doc) -> None:
+	from educore.finance import student_fees
+
+	invoice = frappe.get_doc("Sales Invoice", doc.sales_invoice)
+	owing = flt(invoice.outstanding_amount)
+	if owing <= 0 or not invoice.items:
+		return
+	# each line's share of what is owed, before tax (the credit note copies the invoice's tax)
+	shares = [(item, flt(owing * flt(item.amount) / flt(invoice.grand_total), 2)) for item in invoice.items if flt(invoice.grand_total)]
+	user = frappe.session.user
+	frappe.set_user("Administrator")
+	try:
+		student_fees.credit_note(invoice, shares, _("Booking {0} cancelled").format(doc.name))
+	finally:
+		frappe.set_user(user)
+
+
 def free_assets(kind: str, campus: str, start, end) -> list[dict]:
 	start, end = _times(start, end)
 	return [
@@ -146,6 +163,11 @@ def book(values: dict, user: str | None = None):
 		campus = frappe.db.get_value("Location", asset.location, "educore_campus")
 		if not asset.get("educore_pool_vehicle" if kind == VEHICLE else "educore_lendable"):
 			frappe.throw(_("{0} is not booked by staff").format(asset.asset_name))
+		# the same rules as the list of what is free: not scrapped or sold, and no urgent fault open
+		if asset.docstatus != 1 or asset.status in ("Scrapped", "Sold", "Draft", "Cancelled"):
+			frappe.throw(_("{0} is not in use").format(asset.asset_name))
+		if _out_of_order(asset.name):
+			frappe.throw(_("{0} has an urgent fault reported and cannot be booked until it is fixed").format(asset.asset_name))
 		if rooms.booked("asset", asset.name, start, end):
 			frappe.throw(_("{0} is booked then").format(asset.asset_name))
 		doc = _new(kind, campus, values.get("title"), start, end, user)
@@ -292,6 +314,9 @@ def cancel(name: str, note: str | None = None):
 		invoice = doc.sales_invoice
 		doc.db_set("sales_invoice", None)
 		frappe.delete_doc("Sales Invoice", invoice, ignore_permissions=True)
+	elif doc.sales_invoice and frappe.db.get_value("Sales Invoice", doc.sales_invoice, "docstatus") == 1:
+		# outside hire already invoiced: a credit note for what is still owed, so nothing stays owing for a cancelled hire
+		_credit_hire(doc)
 	if doc.booked_by != user:
 		from educore.facilities import notify
 

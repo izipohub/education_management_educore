@@ -15,7 +15,7 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import RecordPage from "@/core/ui/RecordPage.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { committeeNames, listResolutions } from "./committees";
-import { type Policy, type PolicyVersion, documentUrl, getPolicy, savePolicy, saveVersion, setStatus } from "./policies";
+import { type Acknowledge, type Policy, type PolicyVersion, documentUrl, getPolicy, savePolicy, saveVersion, setStatus } from "./policies";
 
 /**
  * A policy: what it covers, its versions (each approved document, when it took effect and the resolution that
@@ -63,6 +63,8 @@ const upcoming = (v: PolicyVersion) => Boolean(v.effective_from && v.effective_f
 const editingVersion = ref<string | null | undefined>(undefined);
 const version = ref({ version: "", approved_on: null as Date | null, effective_from: null as Date | null, resolution: null as string | null, changes: "" });
 const file = ref<File | null>(null);
+const editorial = ref(false);
+const replacing = computed(() => Boolean(editingVersion.value && file.value && data.value?.versions.find((x) => x.name === editingVersion.value)?.has_document));
 const resolutions = ref<{ value: string; label: string; resolved_on: string }[]>([]);
 async function startVersion(v?: PolicyVersion) {
   version.value = {
@@ -73,6 +75,7 @@ async function startVersion(v?: PolicyVersion) {
     changes: v?.changes ?? "",
   };
   file.value = null;
+  editorial.value = false;
   editingVersion.value = v ? v.name : null;
   const committee = data.value?.approving_committee;
   resolutions.value = committee ? await listResolutions(committee).catch(() => []) : [];
@@ -93,6 +96,7 @@ async function storeVersion() {
     effective_from: toIsoDate(v.effective_from),
     resolution: v.resolution,
     changes: v.changes,
+    editorial: editorial.value,
   };
   if (await run(() => saveVersion(data.value!.name, editingVersion.value ?? null, values, file.value), "Version saved")) editingVersion.value = undefined;
 }
@@ -100,7 +104,8 @@ async function storeVersion() {
 // the details
 const committees = ref<string[]>([]);
 const editingDetails = ref(false);
-const details = ref({ title: "", code: "", category: "", owner_office: "", approving_committee: null as string | null, for_students: false, next_review: null as Date | null, summary: "" });
+const details = ref({ title: "", code: "", category: "", owner_office: "", approving_committee: null as string | null, for_students: false, acknowledged_by: "Nobody" as Acknowledge, next_review: null as Date | null, summary: "" });
+const acknowledgeOptions: Acknowledge[] = ["Nobody", "Staff", "Students", "Staff and students"];
 async function startDetails() {
   const d = data.value!;
   details.value = {
@@ -110,6 +115,7 @@ async function startDetails() {
     owner_office: d.owner_office ?? "",
     approving_committee: d.approving_committee,
     for_students: d.for_students,
+    acknowledged_by: d.acknowledged_by ?? "Nobody",
     next_review: d.next_review ? fromIsoDate(d.next_review) : null,
     summary: d.summary ?? "",
   };
@@ -159,7 +165,7 @@ async function toggleStatus() {
                 <td>
                   {{ v.version }}
                   <span v-if="isCurrent(v)" class="sub">In force</span>
-                  <span v-else-if="upcoming(v)" class="sub">Coming into force</span>
+                  <span v-else-if="upcoming(v)" class="sub">Takes effect on {{ formatDate(v.effective_from) }}</span>
                 </td>
                 <td class="ec-nowrap">{{ formatDate(v.approved_on) }}</td>
                 <td class="ec-nowrap">{{ formatDate(v.effective_from) }}</td>
@@ -171,6 +177,9 @@ async function toggleStatus() {
               </tr>
               <tr v-if="v.changes" class="changes" :class="{ past: !isCurrent(v) && !upcoming(v) }">
                 <td colspan="5"><span class="label">What changed</span> {{ v.changes }}</td>
+              </tr>
+              <tr v-if="v.corrections && data.can_edit" class="changes">
+                <td colspan="5"><span class="label">Corrections</span> {{ v.corrections }}</td>
               </tr>
             </template>
             <tr v-if="!data.versions.length">
@@ -191,6 +200,8 @@ async function toggleStatus() {
           <div><dt>Responsible office</dt><dd>{{ data.owner_office ?? "Not set" }}</dd></div>
           <div v-if="data.can_edit || data.next_review"><dt>Next review</dt><dd>{{ data.next_review ? formatDate(data.next_review) : "Not set" }}</dd></div>
           <div v-if="data.can_edit"><dt>Students and applicants</dt><dd>{{ data.for_students ? "See it" : "Staff only" }}</dd></div>
+          <div v-if="data.can_edit"><dt>Accepted by</dt><dd>{{ data.acknowledged_by && data.acknowledged_by !== "Nobody" ? data.acknowledged_by : "Nobody is asked" }}</dd></div>
+          <div v-if="data.acceptance"><dt>Version {{ data.acceptance.version }}</dt><dd>{{ data.acceptance.accepted }} accepted, {{ data.acceptance.waiting }} not yet</dd></div>
           <div v-if="data.withdrawn_on"><dt>Withdrawn</dt><dd>{{ formatDate(data.withdrawn_on) }}</dd></div>
         </dl>
         <template v-if="data.can_edit" #footer>
@@ -237,9 +248,13 @@ async function toggleStatus() {
     <EcField :label="editingVersion ? 'Replace the document (optional)' : 'The approved document (PDF or Word)'" for="v-file">
       <input id="v-file" type="file" accept=".pdf,.doc,.docx" @change="(e) => (file = (e.target as HTMLInputElement).files?.[0] ?? null)" />
     </EcField>
+    <div v-if="replacing" class="check">
+      <Checkbox v-model="editorial" binary input-id="v-editorial" />
+      <label for="v-editorial">An editorial correction only (a typo, a broken link). A changed text is a new version, approved again. The earlier file is kept.</label>
+    </div>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editingVersion = undefined" />
-      <EcButton label="Save" variant="primary" :disabled="!version.version.trim() || !version.effective_from || (!editingVersion && !file)" :loading="saving" @click="storeVersion" />
+      <EcButton label="Save" variant="primary" :disabled="!version.version.trim() || !version.effective_from || (!editingVersion && !file) || (replacing && !editorial)" :loading="saving" @click="storeVersion" />
     </template>
   </EcModal>
 
@@ -273,6 +288,9 @@ async function toggleStatus() {
       <Checkbox v-model="details.for_students" binary input-id="p-students" />
       <label for="p-students">Students and applicants see it</label>
     </div>
+    <EcField label="Who must accept it" for="p-ack" hint="Asked once per version when they sign in">
+      <Select v-model="details.acknowledged_by" input-id="p-ack" :options="acknowledgeOptions" fluid />
+    </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="editingDetails = false" />
       <EcButton label="Save" variant="primary" :disabled="!details.title.trim()" :loading="saving" @click="storeDetails" />

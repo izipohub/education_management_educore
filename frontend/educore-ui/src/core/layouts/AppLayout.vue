@@ -123,6 +123,7 @@ import { CLEARANCE_ROLES } from "@/modules/finance/clearance";
 import { REFUND_ROLES } from "@/modules/finance/refunds";
 import { WAIVER_ROLES } from "@/modules/finance/waivers";
 import { TIMETABLE_ROLES } from "@/modules/teaching/timetable";
+import PolicyAcceptPrompt from "@/modules/institution/PolicyAcceptPrompt.vue";
 
 const session = useSession();
 const router = useRouter();
@@ -476,6 +477,7 @@ async function signOut() {
         <RouterView :key="String(route.name)" />
       </main>
       <AssistantChat v-if="session.me?.assistant === 'ask'" />
+      <PolicyAcceptPrompt v-if="session.me" />
       <nav class="bar" aria-label="Quick">
         <RouterLink
           v-for="item in bar"

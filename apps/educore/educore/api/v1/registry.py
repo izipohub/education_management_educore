@@ -157,9 +157,14 @@ def enrolment(name: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def enrol(name: str, email: str | None = None, enrollment_date: str | None = None) -> dict:
 	"""Make an approved applicant a student: Student record, login, enrolment and the year's fees"""
+	# the applicant's row stays locked until this enrolment is saved: two clicks on Enrol cannot both pass the
+	# "Approved" check and make two students
+	frappe.db.sql("select name from `tabStudent Applicant` where name = %s for update", name)
 	applicant = frappe.get_doc("Student Applicant", name)
 	# campus scope (User Permissions) and the right to enrol, before anything is written
 	applicant.check_permission("read")
+	if frappe.db.exists("Student", {"student_applicant": name}):
+		frappe.throw(_("{0} is already enrolled").format(applicant.title))
 	if not can_enrol():
 		frappe.throw(_("You are not allowed to enrol students"), frappe.PermissionError)
 	if applicant.application_status != "Approved":

@@ -137,6 +137,14 @@ def clashes(doc) -> list[str]:
 		return found
 	mine_lecturers = set(lecturers(doc.student_group))
 	mine_students = students(doc.student_group)
+	# every other class's lecturers and students in two queries, not two per overlapping slot
+	groups = list({o.student_group for o in others})
+	their_lecturers: dict[str, set] = {}
+	for r in frappe.get_all("Student Group Instructor", filters={"parent": ("in", groups)}, fields=["parent", "instructor"]):
+		their_lecturers.setdefault(r.parent, set()).add(r.instructor)
+	their_students: dict[str, set] = {}
+	for r in frappe.get_all("Student Group Student", filters={"parent": ("in", groups), "active": 1}, fields=["parent", "student"]):
+		their_students.setdefault(r.parent, set()).add(r.student)
 	for other in others:
 		hours = f"{_t(other.start_time)}–{_t(other.end_time)}"
 		if other.room == doc.room:
@@ -144,11 +152,11 @@ def clashes(doc) -> list[str]:
 		if other.student_group == doc.student_group:
 			found.append(_("{0} already meets on {1}, {2}").format(doc.student_group, doc.day, hours))
 			continue
-		both = mine_lecturers & set(lecturers(other.student_group))
+		both = mine_lecturers & their_lecturers.get(other.student_group, set())
 		for instructor in sorted(both):
 			name = frappe.db.get_value("Instructor", instructor, "instructor_name") or instructor
 			found.append(_("{0} teaches {1} on {2}, {3}").format(name, other.student_group, doc.day, hours))
-		shared = mine_students & students(other.student_group)
+		shared = mine_students & their_students.get(other.student_group, set())
 		if shared:
 			found.append(
 				_("{0} students are also in {1} on {2}, {3}").format(len(shared), other.student_group, doc.day, hours)
