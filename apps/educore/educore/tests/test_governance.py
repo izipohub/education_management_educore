@@ -233,9 +233,15 @@ class TestInstitution(IntegrationTestCase):
 		assessment = frappe.get_doc("Institutional Policy", {"code": "ACA-001"})
 		row = next(v for v in assessment.versions if v.version == "2.0")
 		before = row.document
+		from io import BytesIO
 		from unittest.mock import patch
 
-		with patch("educore.api.v1.policies._upload", return_value=(b"%PDF-1.4 corrected", "fix.pdf")):
+		from pypdf import PdfWriter
+
+		writer, pdf = PdfWriter(), BytesIO()
+		writer.add_blank_page(width=72, height=72)
+		writer.write(pdf)
+		with patch("educore.api.v1.policies._upload", return_value=(pdf.getvalue(), "fix.pdf")):
 			self.assertRaises(frappe.ValidationError, policies.save_version, assessment.name, "2.0", str(row.effective_from), row=row.name)
 			data = policies.save_version(assessment.name, "2.0", str(row.effective_from), row=row.name, editorial="1")
 		corrected = next(v for v in data["versions"] if v["name"] == row.name)
