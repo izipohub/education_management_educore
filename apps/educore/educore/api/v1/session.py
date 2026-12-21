@@ -44,6 +44,8 @@ def me() -> dict:
 		"assistant": assistant.serves(user.name),
 		# View as (educore.access.view_as): ICT seeing this person's EduCore, read-only
 		"viewing_by": _viewer(),
+		# the university's time zone: "today" and deadlines in the app follow it, not the browser's
+		"time_zone": frappe.utils.get_system_timezone(),
 		"csrf_token": get_csrf_token(),
 	}
 

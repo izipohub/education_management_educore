@@ -3,7 +3,7 @@ import Message from "primevue/message";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
-import { formatDate } from "@/core/format";
+import { formatDate, fromIsoDate, todayIso } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -44,8 +44,8 @@ const state = computed(() => {
   if (t.holiday) return `${t.holiday}: no working day`;
   return "Not checked in today";
 });
-const monthLabel = computed(() => (data.value?.month ? new Date(data.value.month).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : ""));
-const thisMonth = computed(() => !month.value || month.value.slice(0, 7) === new Date().toISOString().slice(0, 7));
+const monthLabel = computed(() => (data.value?.month ? fromIsoDate(data.value.month).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : ""));
+const thisMonth = computed(() => !month.value || month.value.slice(0, 7) === todayIso().slice(0, 7));
 async function go(by: number) {
   if (!data.value?.month) return;
   month.value = shiftMonth(data.value.month, by);
@@ -118,7 +118,7 @@ async function storeExplanation() {
     busy.value = false;
   }
 }
-const weekday = (date: string) => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const weekday = (date: string) => fromIsoDate(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 </script>
 
 <template>

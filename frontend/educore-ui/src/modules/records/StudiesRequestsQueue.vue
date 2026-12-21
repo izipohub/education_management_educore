@@ -4,7 +4,7 @@ import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, watch } from "vue";
-import { formatDate, formatMoney, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, toIsoDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -140,7 +140,7 @@ const approveNote = (r: StudiesRequest) =>
         Check the last day attending: {{ approving.flags.join("; ") }}. Approve it with a note on why it stands, or correct the day.
       </Message>
       <EcField label="Last day attending" hint="The refund counts from this day or the request, as the fee settings say" for="approve-last-day">
-        <DatePicker v-model="approveDay" input-id="approve-last-day" date-format="dd-mm-yy" show-icon fluid :max-date="new Date()" />
+        <DatePicker v-model="approveDay" input-id="approve-last-day" date-format="dd-mm-yy" show-icon fluid :max-date="today()" />
       </EcField>
       <EcField :label="noteNeeded ? 'Note (needed), shown to the student' : 'Note (optional), shown to the student'" for="approve-note">
         <InputText id="approve-note" v-model="approveText" fluid />

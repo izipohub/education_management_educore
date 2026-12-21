@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, fromIsoDate, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -108,7 +108,7 @@ function openChange(r: PurchaseRequest) {
     department: r.department,
     campus: r.campus,
     purpose: r.purpose,
-    needed_by: r.needed_by ? new Date(r.needed_by) : null,
+    needed_by: r.needed_by ? fromIsoDate(r.needed_by) : null,
     items: r.items.map((i) => ({ ...i })),
   });
   editing.value = { name: r.name };

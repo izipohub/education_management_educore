@@ -18,6 +18,37 @@ export function toIsoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+let zone: string | undefined;
+
+/** The university's time zone, from the session: "today" is its day, wherever the browser is */
+export function setTimeZone(timeZone: string | null | undefined) {
+  try {
+    if (timeZone) new Intl.DateTimeFormat("en", { timeZone });
+    zone = timeZone || undefined;
+  } catch {
+    zone = undefined; // a name the browser does not know: its own zone
+  }
+}
+
+/** Today's date at the university, "2027-02-01" */
+export function todayIso(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/** Today at the university, as a local Date at midnight (for date pickers) */
+export function today(): Date {
+  return fromIsoDate(todayIso());
+}
+
+/** "2027-02-01" moved by a number of days, by the calendar (no time zone involved) */
+export function addDaysIso(value: string, days: number): string {
+  const d = fromIsoDate(value);
+  d.setDate(d.getDate() + days);
+  return toIsoDate(d);
+}
+
 const NUMBER = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Namibian dollars: "N$ 33,400.00" (AGENT.md 9) */

@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, toIsoDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -115,7 +115,7 @@ const decision = reactive({ open: false, finding: "Responsible", sanction: null 
 const afterHearing = computed(() => c.value?.status === "Hearing");
 const sanctionOptions = computed(() => (afterHearing.value ? SANCTIONS : MINOR_SANCTIONS));
 function openDecision() {
-  Object.assign(decision, { open: true, finding: "Responsible", sanction: null, fine: 0, from: new Date(), until: null, reasons: "", record: c.value?.hearing_note ?? "" });
+  Object.assign(decision, { open: true, finding: "Responsible", sanction: null, fine: 0, from: today(), until: null, reasons: "", record: c.value?.hearing_note ?? "" });
 }
 const decisionReady = computed(
   () =>
@@ -206,7 +206,7 @@ const outcomes = [
         <EcButton label="Change the hearing" variant="ghost" :disabled="busy" @click="openHearing" />
         <EcButton v-if="!c.reported_by_me" label="Record the decision" variant="primary" :disabled="busy" @click="openDecision" />
       </template>
-      <EcButton v-else-if="c.can_decide_appeal" label="Record the appeal decision" variant="primary" :disabled="busy" @click="Object.assign(appeal, { open: true, outcome: 'Upheld', sanction: null, fine: 0, from: new Date(), until: null, note: '', body: c.appeals_decided_by, reference: '' })" />
+      <EcButton v-else-if="c.can_decide_appeal" label="Record the appeal decision" variant="primary" :disabled="busy" @click="Object.assign(appeal, { open: true, outcome: 'Upheld', sanction: null, fine: 0, from: today(), until: null, note: '', body: c.appeals_decided_by, reference: '' })" />
     </template>
 
     <template v-if="c">
@@ -286,7 +286,7 @@ const outcomes = [
       </EcField>
       <div class="pair">
         <EcField label="Date and time" for="h-on">
-          <DatePicker v-model="hearing.on" input-id="h-on" show-time hour-format="24" date-format="dd-mm-yy" :min-date="c?.hearing_from ? new Date(`${c.hearing_from}T00:00:00`) : new Date()" fluid />
+          <DatePicker v-model="hearing.on" input-id="h-on" show-time hour-format="24" date-format="dd-mm-yy" :min-date="c?.hearing_from ? new Date(`${c.hearing_from}T00:00:00`) : today()" fluid />
         </EcField>
         <EcField label="Venue" for="h-venue">
           <InputText id="h-venue" v-model="hearing.venue" fluid />

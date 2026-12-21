@@ -15,7 +15,7 @@ import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
 import { downloadXlsx } from "@/core/export/tables";
-import { formatDate } from "@/core/format";
+import { addDaysIso, formatDate } from "@/core/format";
 import { type Column, type Plan, applyPlan, parsePasted, planImport, readSheet, templateRows } from "./marksImport";
 import { type Entry, type Sheet, caOnly, closeCa, mySheet, saveMarks, saveSupplementary, submitMarks, submitSupplementary, workOut, workOutSitting } from "./api";
 
@@ -63,9 +63,7 @@ const examLocked = computed(() => Boolean(sheet.value?.exam_marks_wait));
 const caDeadline = computed(() => {
   const s = sheet.value;
   if (!s || caClosed.value || noExam.value || !s.exam_day || !s.ca_close_days) return "";
-  const d = new Date(`${s.exam_day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - s.ca_close_days);
-  return `The examination is on ${formatDate(s.exam_day)}. The CA closes by itself on ${formatDate(d.toISOString().slice(0, 10))} if every mark is in.`;
+  return `The examination is on ${formatDate(s.exam_day)}. The CA closes by itself on ${formatDate(addDaysIso(s.exam_day, -s.ca_close_days))} if every mark is in.`;
 });
 const none = { final_mark: null, grade: null, result: null };
 const live = (e: Entry) => (sheet.value && !e.withdrawn ? workOut(e, sheet.value.rules) : none);
