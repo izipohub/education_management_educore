@@ -8,7 +8,7 @@ from educore.institution import returns
 
 class TestExportSafety(IntegrationTestCase):
 	def test_formula_like_text_is_kept_as_text(self):
-		for typed in ("=HYPERLINK(\\"http://x\\")", "+1+1", "-2+3", "@SUM(A1)"):
+		for typed in ('=HYPERLINK("http://x")', "+1+1", "-2+3", "@SUM(A1)"):
 			self.assertEqual(safe_text(typed), "'" + typed)
 		self.assertEqual(safe_text("Ndapewa Shikongo"), "Ndapewa Shikongo")
 		self.assertEqual(safe_text(-5), -5)  # a number stays a number
