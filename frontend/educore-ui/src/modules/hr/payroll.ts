@@ -77,6 +77,8 @@ export interface Run extends RunSummary {
   exports?: string[];
   no_bank: string[];
   without_salary: { employee: string; employee_name: string; designation: string | null }[];
+  /** Suspended or Inactive staff this payroll leaves out */
+  left_off?: { employee: string; employee_name: string; designation: string | null; status: string }[];
   can_prepare: boolean;
   can_off_cycle?: boolean;
   own: boolean;

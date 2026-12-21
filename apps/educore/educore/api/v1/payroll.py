@@ -111,6 +111,8 @@ def run(name: str) -> dict:
 		"banks": sorted(banks.values(), key=lambda b: (not b["bank"], b["bank"])),
 		"no_bank": [l["employee_name"] for l in lines if not l["bank_ac_no"]],
 		"without_salary": payroll.without_salary(doc.period) if doc.status in (payroll.DRAFT, payroll.RETURNED) else [],
+		# Suspended or Inactive staff the run leaves out (Institution Settings suspended_staff_unpaid)
+		"left_off": payroll.left_off(doc.period) if doc.status in (payroll.DRAFT, payroll.RETURNED) else [],
 		"can_prepare": payroll.can_prepare() and doc.status in (payroll.DRAFT, payroll.RETURNED),
 		"can_off_cycle": payroll.can_prepare() and _off_cycle_on() and doc.status == payroll.APPROVED and doc.run_type != payroll.OFF_CYCLE,
 		"can_decide": payroll.can_decide(doc),

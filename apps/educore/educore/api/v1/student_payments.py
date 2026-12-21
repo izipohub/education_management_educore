@@ -27,8 +27,13 @@ def _student_by_customer() -> dict[str, dict]:
 def _waiting() -> list[dict]:
 	"""Deposits no payment could be matched to: no student or application number found, or one that is not known"""
 	rows = []
-	for d in student_payments.unallocated_deposits():
-		if any(frappe.db.exists("Student Applicant", r) for r in references_in(d.description, d.reference_number)):
+	deposits = student_payments.unallocated_deposits()
+	refs = {d.name: references_in(d.description, d.reference_number) for d in deposits}
+	every = sorted({r for found in refs.values() for r in found})
+	# one query for every reference, not one per deposit
+	applicants = set(frappe.get_all("Student Applicant", filters={"name": ("in", every)}, pluck="name")) if every else set()
+	for d in deposits:
+		if applicants & set(refs[d.name]):
 			continue  # an application fee: matched by educore.admissions.fees
 		numbers = student_payments.student_numbers_in(d.description, d.reference_number)
 		rows.append({**d, "amount": flt(d.unallocated_amount), "numbers_found": numbers})
