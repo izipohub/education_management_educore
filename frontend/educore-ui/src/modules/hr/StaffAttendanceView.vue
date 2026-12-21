@@ -9,7 +9,7 @@ import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useSession } from "@/core/auth/session";
-import { toIsoDate } from "@/core/format";
+import { fromIsoDate, toIsoDate, todayIso } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -69,7 +69,7 @@ watch(
   (t) => t && (tab.value = t as Tab),
 );
 watch(tab, async (t) => {
-  if (t === "month" && !report.value) await loadMonth(new Date().toISOString().slice(0, 8) + "01");
+  if (t === "month" && !report.value) await loadMonth(todayIso().slice(0, 8) + "01");
 });
 
 const tabs = computed(() => [
@@ -79,7 +79,7 @@ const tabs = computed(() => [
   ...(isHr.value ? [{ value: "setup" as Tab, label: "Working day" }] : []),
 ]);
 const unit = (d: string | null | undefined) => (d ?? "").replace(/ - [A-Z]+$/, "");
-const weekday = (date: string) => new Date(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const weekday = (date: string) => fromIsoDate(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const counts = computed(() => {
   const rows = team.value?.today ?? [];
   return {
@@ -133,8 +133,8 @@ async function loadMonth(month: string) {
     fail(e);
   }
 }
-const monthLabel = computed(() => (report.value ? new Date(report.value.month).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : ""));
-const thisMonth = computed(() => report.value?.month.slice(0, 7) === new Date().toISOString().slice(0, 7));
+const monthLabel = computed(() => (report.value ? fromIsoDate(report.value.month).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : ""));
+const thisMonth = computed(() => report.value?.month.slice(0, 7) === todayIso().slice(0, 7));
 
 // --- HR: the working day and the campus points --------------------------------------------------------
 const hours = reactive({ starts_at: "", ends_at: "", grace_minutes: 0, checking_from: null as Date | null, exempt: [] as string[] });
@@ -142,7 +142,7 @@ const points = reactive<Record<string, { latitude: number | null; longitude: num
 function applySetup(s: AttendanceSetup) {
   setup.value = s;
   Object.assign(hours, { starts_at: s.starts_at, ends_at: s.ends_at, grace_minutes: s.grace_minutes, exempt: [...s.exempt] });
-  hours.checking_from = s.checking_from ? new Date(s.checking_from) : null;
+  hours.checking_from = s.checking_from ? fromIsoDate(s.checking_from) : null;
   for (const c of s.campuses) points[c.name] = { latitude: c.latitude, longitude: c.longitude, radius: c.check_in_radius };
 }
 const unlocated = computed(() => (setup.value?.campuses ?? []).filter((c) => c.latitude === null));

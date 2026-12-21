@@ -12,7 +12,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSession } from "@/core/auth/session";
 import { CERTIFICATE_ROLES, graduationListUrl } from "@/core/documents";
-import { formatDate, toIsoDate } from "@/core/format";
+import { formatDate, toIsoDate, today } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
@@ -32,7 +32,7 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const session = useSession();
-const thisYear = new Date().getFullYear();
+const thisYear = today().getFullYear();
 const tab = ref<Tab>((route.query.tab as Tab) || "all");
 const programme = ref<string | null>((route.query.programme as string) || null);
 const campus = ref<string | null>((route.query.campus as string) || null);
@@ -94,12 +94,12 @@ const ready = computed(() => (page.value?.rows ?? []).filter((r) => r.status ===
 const confirming = ref(false);
 const chosen = ref<string[]>([]);
 const reference = ref("");
-const completedOn = ref<Date>(new Date());
+const completedOn = ref<Date>(today());
 const saving = ref(false);
 function openConfirm() {
   chosen.value = ready.value.map((r) => r.name);
   reference.value = "";
-  completedOn.value = new Date();
+  completedOn.value = today();
   confirming.value = true;
 }
 async function confirm() {
@@ -228,7 +228,7 @@ async function settle() {
       <InputText id="senate" v-model="reference" fluid />
     </EcField>
     <EcField label="Date of completion" for="completed-on">
-      <DatePicker v-model="completedOn" input-id="completed-on" date-format="dd-mm-yy" show-icon fluid :max-date="new Date()" />
+      <DatePicker v-model="completedOn" input-id="completed-on" date-format="dd-mm-yy" show-icon fluid :max-date="today()" />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="confirming = false" />

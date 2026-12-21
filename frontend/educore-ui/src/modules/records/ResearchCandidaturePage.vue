@@ -7,7 +7,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, toIsoDate } from "@/core/format";
+import { formatDate, toIsoDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -96,10 +96,10 @@ const STEPS: Record<Step, { title: string; description: string; dateLabel: strin
   corrections: { title: "Approve the corrections", description: "The final copy is then due", dateLabel: "Approved on", button: "Approve", done: "Corrections approved" },
   final: { title: "Lodge the final copy", description: "With the library; the candidature is completed", dateLabel: "Lodged on", button: "Lodge", done: "Completed" },
 };
-const dated = reactive({ open: false, step: "proposal" as Step, on: new Date() as Date | null, reference: "" });
+const dated = reactive({ open: false, step: "proposal" as Step, on: today() as Date | null, reference: "" });
 const step = computed(() => STEPS[dated.step]);
 function openStep(s: Step) {
-  Object.assign(dated, { open: true, step: s, on: new Date(), reference: "" });
+  Object.assign(dated, { open: true, step: s, on: today(), reference: "" });
 }
 const datedReady = computed(() => Boolean(dated.on && (!step.value.reference || dated.reference.trim())));
 async function confirmStep() {
@@ -115,7 +115,7 @@ async function confirmStep() {
 }
 
 // ethics
-const ethics = reactive({ open: false, status: "Cleared" as Ethics, reference: "", on: new Date() as Date | null });
+const ethics = reactive({ open: false, status: "Cleared" as Ethics, reference: "", on: today() as Date | null });
 const ETHICS = [
   { value: "Cleared" as Ethics, label: "Cleared" },
   { value: "Pending" as Ethics, label: "Pending" },
@@ -128,7 +128,7 @@ async function confirmEthics() {
 }
 
 // progress (a supervisor or the office)
-const progress = reactive({ open: false, end: new Date() as Date | null, rating: "Satisfactory" as Rating, note: "" });
+const progress = reactive({ open: false, end: today() as Date | null, rating: "Satisfactory" as Rating, note: "" });
 async function confirmProgress() {
   const ok = await act(() => reportProgress(props.name, iso(progress.end), progress.rating, progress.note.trim()), "Report recorded");
   if (ok) progress.open = false;
@@ -156,12 +156,12 @@ async function confirmTitle() {
 }
 
 // examiners (the board)
-const appointing = reactive({ open: false, on: new Date() as Date | null, reference: "", examiners: [] as Examiner[] });
+const appointing = reactive({ open: false, on: today() as Date | null, reference: "", examiners: [] as Examiner[] });
 function openExaminers() {
   const existing = c.value?.examiners.map((e) => ({ examiner_name: e.examiner_name, institution: e.institution ?? "", external: e.external, email: e.email ?? "" })) ?? [];
   const needed = Math.max(c.value?.examiners_needed ?? 2, existing.length);
   while (existing.length < needed) existing.push({ examiner_name: "", institution: "", external: false, email: "" });
-  Object.assign(appointing, { open: true, on: new Date(), reference: "", examiners: existing });
+  Object.assign(appointing, { open: true, on: today(), reference: "", examiners: existing });
 }
 const named = computed(() => appointing.examiners.filter((e) => e.examiner_name.trim()));
 const appointReady = computed(
@@ -176,14 +176,14 @@ async function confirmExaminers() {
 }
 
 // an examiner's report (the office)
-const reporting = reactive({ open: false, row: "", who: "", recommendation: null as Outcome | null, on: new Date() as Date | null });
+const reporting = reactive({ open: false, row: "", who: "", recommendation: null as Outcome | null, on: today() as Date | null });
 async function confirmReport() {
   const ok = await act(() => recordExaminerReport(props.name, reporting.row, reporting.recommendation!, iso(reporting.on)), "Report recorded");
   if (ok) reporting.open = false;
 }
 
 // the outcome (the board)
-const deciding = reactive({ open: false, outcome: null as Outcome | null, on: new Date() as Date | null, reference: "" });
+const deciding = reactive({ open: false, outcome: null as Outcome | null, on: today() as Date | null, reference: "" });
 async function confirmOutcome() {
   const ok = await act(() => decideOutcome(props.name, deciding.outcome!, iso(deciding.on), deciding.reference.trim()), "Outcome recorded");
   if (ok) deciding.open = false;
@@ -203,14 +203,14 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
       <StatusTag kind="research" :value="c.status" />
     </template>
     <template v-if="c" #actions>
-      <EcButton v-if="c.can_report" label="Report progress" variant="ghost" :disabled="busy" @click="Object.assign(progress, { open: true, end: new Date(), rating: 'Satisfactory', note: '' })" />
+      <EcButton v-if="c.can_report" label="Report progress" variant="ghost" :disabled="busy" @click="Object.assign(progress, { open: true, end: today(), rating: 'Satisfactory', note: '' })" />
       <EcButton v-if="board && c.status === 'Proposal'" label="Approve the proposal" variant="primary" :disabled="busy" @click="openStep('proposal')" />
       <template v-if="keep && c.status === 'In progress'">
         <EcButton v-if="c.notice_days && !c.notice_on" label="Notice to submit" :disabled="busy" @click="openStep('notice')" />
         <EcButton v-else label="Submit for examination" variant="primary" :disabled="busy" @click="openStep('submit')" />
       </template>
       <EcButton v-if="mayAppoint" :label="c.examiners.length ? 'Change the examiners' : 'Appoint examiners'" :disabled="busy" @click="openExaminers" />
-      <EcButton v-if="board && c.status === 'Under examination' && allReported" label="Record the outcome" variant="primary" :disabled="busy" @click="Object.assign(deciding, { open: true, outcome: null, on: new Date(), reference: '' })" />
+      <EcButton v-if="board && c.status === 'Under examination' && allReported" label="Record the outcome" variant="primary" :disabled="busy" @click="Object.assign(deciding, { open: true, outcome: null, on: today(), reference: '' })" />
       <EcButton v-if="keep && c.status === 'Corrections'" label="Approve the corrections" variant="primary" :disabled="busy" @click="openStep('corrections')" />
       <EcButton v-if="keep && c.status === 'Final copy due'" label="Lodge the final copy" variant="primary" :disabled="busy" @click="openStep('final')" />
     </template>
@@ -225,7 +225,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
             <dt>Ethics clearance</dt>
             <dd>
               {{ c.ethics_status === "Cleared" ? `Cleared ${formatDate(c.ethics_cleared_on)} · ${c.ethics_reference}` : c.ethics_status }}
-              <EcButton v-if="keep && open && !['Corrections', 'Final copy due'].includes(c.status)" label="Record" variant="ghost" size="sm" @click="Object.assign(ethics, { open: true, status: 'Cleared', reference: c.ethics_reference ?? '', on: new Date() })" />
+              <EcButton v-if="keep && open && !['Corrections', 'Final copy due'].includes(c.status)" label="Record" variant="ghost" size="sm" @click="Object.assign(ethics, { open: true, status: 'Cleared', reference: c.ethics_reference ?? '', on: today() })" />
             </dd>
           </div>
         </dl>
@@ -261,7 +261,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
               label="Record the report"
               variant="ghost"
               size="sm"
-              @click="Object.assign(reporting, { open: true, row: e.row ?? '', who: e.examiner_name, recommendation: null, on: new Date() })"
+              @click="Object.assign(reporting, { open: true, row: e.row ?? '', who: e.examiner_name, recommendation: null, on: today() })"
             />
             <span v-else class="ec-muted">Report not in</span>
           </li>
@@ -298,7 +298,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
   <EcModal v-model:open="dated.open" :title="step.title" :description="step.description">
     <div class="form">
       <EcField :label="step.dateLabel" for="rc-step-on">
-        <DatePicker v-model="dated.on" input-id="rc-step-on" date-format="dd-mm-yy" :max-date="new Date()" fluid />
+        <DatePicker v-model="dated.on" input-id="rc-step-on" date-format="dd-mm-yy" :max-date="today()" fluid />
       </EcField>
       <EcField v-if="step.reference" :label="step.reference" for="rc-step-ref">
         <InputText id="rc-step-ref" v-model="dated.reference" fluid />
@@ -315,7 +315,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
       <EcSegmented v-model="ethics.status" :options="ETHICS" label="Ethics clearance" />
       <div v-if="ethics.status === 'Cleared'" class="pair">
         <EcField label="Ethics committee reference" for="rc-eth-ref"><InputText id="rc-eth-ref" v-model="ethics.reference" fluid /></EcField>
-        <EcField label="Cleared on" for="rc-eth-on"><DatePicker v-model="ethics.on" input-id="rc-eth-on" date-format="dd-mm-yy" :max-date="new Date()" fluid /></EcField>
+        <EcField label="Cleared on" for="rc-eth-on"><DatePicker v-model="ethics.on" input-id="rc-eth-on" date-format="dd-mm-yy" :max-date="today()" fluid /></EcField>
       </div>
     </div>
     <template #footer>
@@ -326,7 +326,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
 
   <EcModal v-model:open="progress.open" title="Progress report" description="For the period ending on the date below" size="md">
     <div class="form">
-      <EcField label="Period ending" for="rc-p-end"><DatePicker v-model="progress.end" input-id="rc-p-end" date-format="dd-mm-yy" :max-date="new Date()" fluid /></EcField>
+      <EcField label="Period ending" for="rc-p-end"><DatePicker v-model="progress.end" input-id="rc-p-end" date-format="dd-mm-yy" :max-date="today()" fluid /></EcField>
       <EcSegmented v-model="progress.rating" :options="ratingOptions" label="Progress" />
       <EcField label="Report" for="rc-p-note" hint="What was done, what is next, any concerns">
         <Textarea id="rc-p-note" v-model="progress.note" rows="4" auto-resize fluid />
@@ -374,7 +374,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
   >
     <div class="form">
       <div class="pair">
-        <EcField label="Appointed on" for="rc-x-on"><DatePicker v-model="appointing.on" input-id="rc-x-on" date-format="dd-mm-yy" :max-date="new Date()" fluid /></EcField>
+        <EcField label="Appointed on" for="rc-x-on"><DatePicker v-model="appointing.on" input-id="rc-x-on" date-format="dd-mm-yy" :max-date="today()" fluid /></EcField>
         <EcField label="Board minute or resolution" for="rc-x-ref"><InputText id="rc-x-ref" v-model="appointing.reference" fluid /></EcField>
       </div>
       <div v-for="(e, i) in appointing.examiners" :key="i" class="examiner-row">
@@ -393,7 +393,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
   <EcModal v-model:open="reporting.open" :title="`${reporting.who}'s report`">
     <div class="form">
       <EcField label="Recommendation" for="rc-r-rec"><Select v-model="reporting.recommendation" input-id="rc-r-rec" :options="OUTCOMES" placeholder="Choose" fluid /></EcField>
-      <EcField label="Received on" for="rc-r-on"><DatePicker v-model="reporting.on" input-id="rc-r-on" date-format="dd-mm-yy" :max-date="new Date()" fluid /></EcField>
+      <EcField label="Received on" for="rc-r-on"><DatePicker v-model="reporting.on" input-id="rc-r-on" date-format="dd-mm-yy" :max-date="today()" fluid /></EcField>
     </div>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="reporting.open = false" />
@@ -405,7 +405,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
     <div class="form">
       <EcField label="Outcome" for="rc-o"><Select v-model="deciding.outcome" input-id="rc-o" :options="OUTCOMES" placeholder="Choose" fluid /></EcField>
       <div class="pair">
-        <EcField label="Decided on" for="rc-o-on"><DatePicker v-model="deciding.on" input-id="rc-o-on" date-format="dd-mm-yy" :max-date="new Date()" fluid /></EcField>
+        <EcField label="Decided on" for="rc-o-on"><DatePicker v-model="deciding.on" input-id="rc-o-on" date-format="dd-mm-yy" :max-date="today()" fluid /></EcField>
         <EcField label="Board minute or resolution" for="rc-o-ref"><InputText id="rc-o-ref" v-model="deciding.reference" fluid /></EcField>
       </div>
       <p v-if="deciding.outcome === 'Revise and resubmit'" class="ec-muted small">The candidature goes back to the research, to be submitted and examined again.</p>

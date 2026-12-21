@@ -10,7 +10,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { formatDate, formatMoney, formatMoneyCompact, fromIsoDate, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, formatMoneyCompact, fromIsoDate, toIsoDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -214,7 +214,7 @@ const form = reactive({ from: null as Date | null, basic: 0, housing_allowance: 
 function edit(row: SalaryRow) {
   editing.value = row;
   const s = row.salary;
-  const now = new Date();
+  const now = today();
   Object.assign(form, {
     from: new Date(now.getFullYear(), now.getMonth() + 1, 1),
     basic: s?.basic ?? 0,

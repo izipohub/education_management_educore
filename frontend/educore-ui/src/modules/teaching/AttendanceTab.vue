@@ -8,7 +8,7 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
-import { formatDate } from "@/core/format";
+import { formatDate, today } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import { type AttendanceStatus, type Register, STATUS_LABELS, getRegister, takeRegister } from "./attendance";
@@ -112,7 +112,7 @@ async function save() {
   <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
   <section v-else-if="register" class="ec-card tab">
     <div class="bar">
-      <DatePicker v-model="day" :max-date="new Date()" date-format="dd-mm-yy" show-icon icon-display="input" aria-label="Date" class="day" size="small" />
+      <DatePicker v-model="day" :max-date="today()" date-format="dd-mm-yy" show-icon icon-display="input" aria-label="Date" class="day" size="small" />
       <Select v-if="earlier.length" :options="earlier" option-label="label" option-value="value" placeholder="Earlier registers" size="small" aria-label="Earlier registers" class="earlier" @update:model-value="pickEarlier" />
       <EcSegmented v-if="lessonOptions.length > 1" :model-value="lesson ?? ''" @update:model-value="(v: string) => (lesson = v)" :options="lessonOptions" label="Lesson" />
       <span v-if="current" class="state ec-muted">{{ lessonOptions.length > 1 ? "" : `${current.start_time}–${current.end_time} ${current.kind.toLowerCase()} · ` }}{{ current.room_name }}</span>
