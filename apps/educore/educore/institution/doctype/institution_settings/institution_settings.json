@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-19 16:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -142,21 +142,18 @@
    "fieldname": "claim_rate_teaching",
    "fieldtype": "Currency",
    "label": "Part-time teaching, per hour",
-   "options": "NAD",
    "default": "350"
   },
   {
    "fieldname": "claim_rate_invigilation",
    "fieldtype": "Currency",
    "label": "Invigilation, per hour",
-   "options": "NAD",
    "default": "150"
   },
   {
    "fieldname": "claim_rate_marking",
    "fieldtype": "Currency",
    "label": "Marking, per script",
-   "options": "NAD",
    "default": "25"
   },
   {
@@ -297,7 +294,6 @@
    "fieldname": "cash_up_note_over",
    "fieldtype": "Currency",
    "label": "A cash-up difference above this needs the cashier's explanation",
-   "options": "NAD",
    "default": "0"
   },
   {
@@ -345,6 +341,19 @@
    "fieldtype": "Check",
    "label": "A new sponsorship needs the Sponsorships approval before the student's fees move to the sponsor (never by the person who recorded it)",
    "default": "1"
+  },
+  {
+   "fieldname": "online_payment_lowest",
+   "fieldtype": "Float",
+   "label": "Smallest online payment",
+   "default": "10",
+   "description": "In the university's currency; online payments outside these amounts are refused before the card page"
+  },
+  {
+   "fieldname": "online_payment_highest",
+   "fieldtype": "Float",
+   "label": "Largest online payment",
+   "default": "500000"
   },
   {
    "fieldname": "academic_integrity_section",
@@ -642,6 +651,8 @@
   "sponsor_payments_by_remittance",
   "financial_year_start",
   "sponsorships_need_approval",
+  "online_payment_lowest",
+  "online_payment_highest",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",

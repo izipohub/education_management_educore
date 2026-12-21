@@ -37,7 +37,6 @@
    "fieldtype": "Currency",
    "label": "Largest Outstanding Balance Allowed",
    "default": "0",
-   "options": "NAD",
    "description": "Fees owed from earlier years above this amount block registration."
   },
   {
@@ -171,7 +170,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Academics",
  "name": "Registration Settings",

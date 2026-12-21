@@ -6,7 +6,7 @@
  "module": "Academics",
  "name": "External Examiner Appointment",
  "owner": "Administrator",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "description": "An external examiner appointed by the Registrar to review a module's moderated marks for one academic year (educore.api.v1.external_examiners).",
  "field_order": [
@@ -82,7 +82,6 @@
    "fieldname": "fee",
    "fieldtype": "Currency",
    "label": "Fee",
-   "options": "NAD",
    "description": "Paid to the examiner on a claim, once the Examinations Officer verifies the work is done"
   },
   {

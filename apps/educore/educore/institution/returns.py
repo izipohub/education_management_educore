@@ -21,6 +21,7 @@ import io
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate
+from educore.institution import money
 
 LAYOUT = "Return Layout"
 FINANCE = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer")
@@ -60,8 +61,8 @@ REPORTS = {
 			**STUDENT_FIELDS,
 			"sponsor_reference": "Sponsor's reference",
 			"cover": "Cover",
-			"invoiced": "Invoiced (N$)",
-			"owing": "Owing (N$)",
+			"invoiced": "Invoiced",
+			"owing": "Owing",
 			"sponsor_invoice": "Invoice",
 		},
 		"default": (

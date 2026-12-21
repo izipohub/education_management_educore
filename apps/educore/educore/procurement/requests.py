@@ -22,6 +22,7 @@ from frappe.utils import cint, flt, get_fullname, getdate, now_datetime
 
 from educore.access import approvals
 from educore.staff import leave
+from educore.institution import money
 
 DOCTYPE = "Purchase Request"
 SETTINGS = "Procurement Settings"
@@ -327,5 +328,5 @@ def refresh_status(name: str):
 
 
 def describe(doc) -> str:
-	return _("{0}: {1} (N${2})").format(get_fullname(doc.requester), doc.purpose, frappe.format(doc.total, {"fieldtype": "Float", "precision": 2}))
+	return _("{0}: {1} ({2})").format(get_fullname(doc.requester), doc.purpose, money.fmt(doc.total))
 

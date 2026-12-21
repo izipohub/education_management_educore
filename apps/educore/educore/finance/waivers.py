@@ -14,6 +14,7 @@ waivers). Withdrawing an approved waiver cancels its credit note: the student ow
 import frappe
 from frappe import _
 from frappe.utils import flt, nowdate
+from educore.institution import money
 
 PERCENT, AMOUNT, LATE = "Percent of fees", "Amount", "Late registration fee"
 REQUESTED, APPROVED, REJECTED, WITHDRAWN = "Requested", "Approved", "Rejected", "Withdrawn"
@@ -114,7 +115,7 @@ def _tell(doc):
 	from educore.academics import notify
 
 	if doc.status == APPROVED:
-		amount = frappe.format(doc.amount or doc.value, {"fieldtype": "Currency", "options": "NAD"})
+		amount = money.fmt(doc.amount or doc.value)
 		notify.send(doc.student, "fee_waiver_approved", doc, amount=amount, reason=doc.reason)
 	if doc.requested_by:
 		verdict = _("approved") if doc.status == APPROVED else _("rejected")

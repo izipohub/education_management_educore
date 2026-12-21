@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 20:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -19,8 +19,7 @@
    "fieldtype": "Currency",
    "label": "One Quotation Up To",
    "default": "5000",
-   "reqd": 1,
-   "options": "NAD"
+   "reqd": 1
   },
   {
    "fieldname": "three_quote_limit",
@@ -28,7 +27,6 @@
    "label": "Three Quotations Up To",
    "default": "100000",
    "reqd": 1,
-   "options": "NAD",
    "description": "Above this, the bid committee's resolution."
   },
   {
@@ -37,7 +35,6 @@
    "label": "Bursar Approves Over",
    "default": "50000",
    "reqd": 1,
-   "options": "NAD",
    "description": "And every request over its unit's budget."
   },
   {

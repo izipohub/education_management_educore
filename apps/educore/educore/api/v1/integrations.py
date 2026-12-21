@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 
 from educore.learning import moodle, moodle_sso
+from educore.institution import money
 
 ICT_ROLES = ("System Manager",)
 SSO = "Single sign-on"
@@ -141,7 +142,7 @@ def save_payments(data: dict | str) -> dict:
 		frappe.throw(_("Give the DPO company token and the bank account payments are booked to before switching it on"))
 	if s.enabled and not s.service_type:
 		frappe.throw(_("Give the service type DPO set up for the university"))
-	s.currency = (s.currency or "NAD").strip().upper()
+	s.currency = (s.currency or money.currency()).strip().upper()
 	dpo.check_currency(s)
 	s.save(ignore_permissions=True)
 	return _payments()

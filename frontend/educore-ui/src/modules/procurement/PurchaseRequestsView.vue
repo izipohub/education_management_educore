@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, fromIsoDate, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, fromIsoDate, moneySymbol, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -309,7 +309,7 @@ async function confirmDisposal() {
           <td><InputText v-model="item.description" :aria-label="`Item ${i + 1}`" fluid /></td>
           <td><InputNumber v-model="item.qty" :min="0" :max-fraction-digits="2" :aria-label="`Item ${i + 1} quantity`" fluid /></td>
           <td><InputText v-model="item.uom" placeholder="Each" :aria-label="`Item ${i + 1} unit`" fluid /></td>
-          <td><InputNumber v-model="item.rate" prefix="N$ " :min-fraction-digits="2" :max-fraction-digits="2" :min="0" :aria-label="`Item ${i + 1} price`" fluid /></td>
+          <td><InputNumber v-model="item.rate" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" :aria-label="`Item ${i + 1} price`" fluid /></td>
           <td class="act"><EcButton v-if="form.items.length > 1" label="Remove" variant="ghost" size="sm" @click="form.items.splice(i, 1)" /></td>
         </tr>
       </tbody>

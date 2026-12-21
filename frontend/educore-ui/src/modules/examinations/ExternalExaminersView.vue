@@ -10,7 +10,7 @@ import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
-import { formatDate, formatMoney } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol } from "@/core/format";
 import { type Appointment, type AppointmentsPage, appointExaminer, endAppointment, listAppointments } from "./externalExaminers";
 
 /**
@@ -146,7 +146,7 @@ const columns: Column[] = [
       <Select v-model="form.campus" input-id="ex-campus" :options="page?.campuses ?? []" show-clear fluid />
     </EcField>
     <EcField label="Fee" for="ex-fee" hint="What the examiner claims for the year's examining; empty: no fee">
-      <InputNumber v-model="form.fee" input-id="ex-fee" :min="0" mode="currency" currency="NAD" locale="en-NA" fluid />
+      <InputNumber v-model="form.fee" input-id="ex-fee" :min="0" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" fluid />
     </EcField>
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="appointing = false" />

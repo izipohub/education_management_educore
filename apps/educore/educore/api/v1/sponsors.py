@@ -13,6 +13,7 @@ from educore.access import approvals
 from educore.finance import remittance, sponsor_portal
 from educore.finance import sponsors as sponsorship
 from educore.institution import rules
+from educore.institution import money
 
 #: who records sponsors and sponsorships
 SPONSOR_ROLES = ("Bursar", "Finance Officer", "Student Fees Officer", "Financial Aid Officer")
@@ -87,7 +88,7 @@ def _cover_label(row) -> str:
 	if row.cover_type == sponsorship.PERCENT:
 		return _("{0}% of fees").format(frappe.utils.fmt_money(row.cover_value, precision=0).replace(",", " "))
 	if row.cover_type == sponsorship.AMOUNT:
-		return _("N$ {0}").format(frappe.utils.fmt_money(row.cover_value, precision=2))
+		return money.fmt(row.cover_value)
 	return _("Full fees")
 
 

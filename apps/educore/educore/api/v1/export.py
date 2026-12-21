@@ -15,7 +15,17 @@ import frappe
 from frappe import _
 
 MAX_CELLS = 500_000
-MONEY = re.compile(r"^(-?)N\$\s?(-?[\d,]+(?:\.\d+)?)$")
+def _symbol() -> str:
+	from educore.institution import money
+
+	return money.symbol().replace('"', "")
+
+
+def _money_pattern():
+	"""An amount as the app shows it, in the university's currency: "N$ 1,200.00", "R 950.00" """
+	from educore.institution import money
+
+	return re.compile(rf"^(-?){re.escape(money.symbol())}\s?(-?[\d,]+(?:\.\d+)?)$")
 NUMBER = re.compile(r"^-?(?:0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*)(?:\.\d+)?$")
 PERCENT = re.compile(r"^(-?\d+(?:\.\d+)?)\s?%$")
 DATE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})(?: (\d{2}):(\d{2}))?$")
@@ -27,7 +37,7 @@ def cell(text: str):
 	text = (text or "").strip()
 	if text in EMPTY:
 		return None, None
-	if m := MONEY.match(text):
+	if m := _money_pattern().match(text):
 		value = float(m.group(2).replace(",", ""))
 		return (-value if m.group(1) else value), "money"
 	if m := PERCENT.match(text):
@@ -63,7 +73,7 @@ def workbook(sheets: list[dict]) -> bytes:
 	book = xlsxwriter.Workbook(buffer, {"in_memory": True, "remove_timezone": True})
 	formats = {
 		"header": book.add_format({"bold": True, "bottom": 1, "text_wrap": True, "valign": "top"}),
-		"money": book.add_format({"num_format": '"N$" #,##0.00'}),
+		"money": book.add_format({"num_format": f'"{_symbol()}" #,##0.00'}),
 		"percent": book.add_format({"num_format": "0.0%"}),
 		"date": book.add_format({"num_format": "dd-mm-yyyy"}),
 		"datetime": book.add_format({"num_format": "dd-mm-yyyy hh:mm"}),

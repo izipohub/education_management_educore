@@ -16,7 +16,7 @@ const props = defineProps<{
 }>();
 
 const scale = computed(() => Math.max(1, ...props.rows.map((r) => r.max ?? r.value)));
-const fmt = (v: number) => (props.format ? props.format(v) : v.toLocaleString("en-NA"));
+const fmt = (v: number) => (props.format ? props.format(v) : v.toLocaleString("en"));
 const share = (r: { value: number; max?: number }) => Math.min(100, (r.value / (r.max || scale.value)) * 100);
 const full = (r: { value: number; max?: number }) => Boolean(r.max) && r.value >= r.max!;
 const describe = (r: { label: string; value: number; max?: number; note?: string }) =>

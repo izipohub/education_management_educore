@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { moneyCode } from "@/core/format";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
@@ -18,7 +19,7 @@ const toast = useToast();
 const data = ref<PaymentSettings | null>(null);
 const error = ref("");
 const busy = ref(false);
-const form = reactive({ enabled: false, test_mode: true, company_token: "", service_type: "", currency: "NAD", time_limit_hours: 5, bank_account: "" });
+const form = reactive({ enabled: false, test_mode: true, company_token: "", service_type: "", currency: moneyCode(), time_limit_hours: 5, bank_account: "" });
 
 function take(d: PaymentSettings) {
   data.value = d;
@@ -27,7 +28,7 @@ function take(d: PaymentSettings) {
     test_mode: Boolean(d.test_mode),
     company_token: "",
     service_type: d.service_type ?? "",
-    currency: d.currency || "NAD",
+    currency: d.currency || moneyCode(),
     time_limit_hours: d.time_limit_hours || 5,
     bank_account: d.bank_account ?? "",
   });
@@ -48,7 +49,7 @@ const changed = computed(() => {
     form.enabled !== Boolean(d.enabled) ||
     form.test_mode !== Boolean(d.test_mode) ||
     form.service_type !== (d.service_type ?? "") ||
-    form.currency !== (d.currency || "NAD") ||
+    form.currency !== (d.currency || moneyCode()) ||
     form.time_limit_hours !== (d.time_limit_hours || 5) ||
     form.bank_account !== (d.bank_account ?? "")
   );

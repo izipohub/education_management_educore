@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-18 16:00:00.000000",
- "modified": "2026-12-18 16:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -76,26 +76,22 @@
    "fieldname": "basic",
    "fieldtype": "Currency",
    "label": "Basic Salary a Month",
-   "options": "NAD",
    "reqd": 1
   },
   {
    "fieldname": "housing_allowance",
    "fieldtype": "Currency",
-   "label": "Housing Allowance",
-   "options": "NAD"
+   "label": "Housing Allowance"
   },
   {
    "fieldname": "transport_allowance",
    "fieldtype": "Currency",
-   "label": "Transport Allowance",
-   "options": "NAD"
+   "label": "Transport Allowance"
   },
   {
    "fieldname": "other_allowance",
    "fieldtype": "Currency",
-   "label": "Other Allowance",
-   "options": "NAD"
+   "label": "Other Allowance"
   },
   {
    "fieldname": "pension_member",
@@ -117,14 +113,12 @@
    "fieldname": "current_basic",
    "fieldtype": "Currency",
    "label": "Basic Salary Before",
-   "options": "NAD",
    "read_only": 1
   },
   {
    "fieldname": "current_allowances",
    "fieldtype": "Currency",
    "label": "Allowances Before",
-   "options": "NAD",
    "read_only": 1
   },
   {

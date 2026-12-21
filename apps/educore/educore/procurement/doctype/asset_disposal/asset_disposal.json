@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 20:00:00.000000",
- "modified": "2026-12-16 16:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -55,7 +55,6 @@
    "fieldname": "proceeds",
    "fieldtype": "Currency",
    "label": "Expected Proceeds",
-   "options": "NAD",
    "depends_on": "eval:doc.method=='Sale'"
   },
   {

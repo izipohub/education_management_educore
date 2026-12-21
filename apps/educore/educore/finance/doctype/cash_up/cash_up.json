@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-17 12:00:00.000000",
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -68,20 +68,17 @@
   {
    "fieldname": "expected_cash",
    "fieldtype": "Currency",
-   "label": "Cash receipted",
-   "options": "NAD"
+   "label": "Cash receipted"
   },
   {
    "fieldname": "expected_card",
    "fieldtype": "Currency",
-   "label": "Card receipted",
-   "options": "NAD"
+   "label": "Card receipted"
   },
   {
    "fieldname": "expected_cheque",
    "fieldtype": "Currency",
-   "label": "Cheques receipted",
-   "options": "NAD"
+   "label": "Cheques receipted"
   },
   {
    "fieldname": "column_break_2",
@@ -91,26 +88,22 @@
   {
    "fieldname": "counted_cash",
    "fieldtype": "Currency",
-   "label": "Cash counted",
-   "options": "NAD"
+   "label": "Cash counted"
   },
   {
    "fieldname": "counted_card",
    "fieldtype": "Currency",
-   "label": "Card machine total",
-   "options": "NAD"
+   "label": "Card machine total"
   },
   {
    "fieldname": "counted_cheque",
    "fieldtype": "Currency",
-   "label": "Cheques counted",
-   "options": "NAD"
+   "label": "Cheques counted"
   },
   {
    "fieldname": "variance",
    "fieldtype": "Currency",
    "label": "Difference",
-   "options": "NAD",
    "in_list_view": 1
   },
   {

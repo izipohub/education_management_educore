@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 15:00:00.000000",
- "modified": "2026-12-19 16:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -97,32 +97,27 @@
   {
    "fieldname": "total_gross",
    "fieldtype": "Currency",
-   "label": "Gross Pay",
-   "options": "NAD"
+   "label": "Gross Pay"
   },
   {
    "fieldname": "total_paye",
    "fieldtype": "Currency",
-   "label": "PAYE",
-   "options": "NAD"
+   "label": "PAYE"
   },
   {
    "fieldname": "total_ssc",
    "fieldtype": "Currency",
-   "label": "Social Security (Both Sides)",
-   "options": "NAD"
+   "label": "Social Security (Both Sides)"
   },
   {
    "fieldname": "total_pension",
    "fieldtype": "Currency",
-   "label": "Pension (Both Sides)",
-   "options": "NAD"
+   "label": "Pension (Both Sides)"
   },
   {
    "fieldname": "total_net",
    "fieldtype": "Currency",
    "label": "Net Pay",
-   "options": "NAD",
    "in_list_view": 1
   },
   {

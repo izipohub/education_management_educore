@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 15:00:00.000000",
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -69,38 +69,32 @@
   {
    "fieldname": "basic",
    "fieldtype": "Currency",
-   "label": "Basic Salary",
-   "options": "NAD"
+   "label": "Basic Salary"
   },
   {
    "fieldname": "housing_allowance",
    "fieldtype": "Currency",
-   "label": "Housing Allowance",
-   "options": "NAD"
+   "label": "Housing Allowance"
   },
   {
    "fieldname": "transport_allowance",
    "fieldtype": "Currency",
-   "label": "Transport Allowance",
-   "options": "NAD"
+   "label": "Transport Allowance"
   },
   {
    "fieldname": "other_allowance",
    "fieldtype": "Currency",
-   "label": "Other Allowance",
-   "options": "NAD"
+   "label": "Other Allowance"
   },
   {
    "fieldname": "claims",
    "fieldtype": "Currency",
-   "label": "Claims",
-   "options": "NAD"
+   "label": "Claims"
   },
   {
    "fieldname": "adjustments",
    "fieldtype": "Currency",
    "label": "Adjustments",
-   "options": "NAD",
    "in_list_view": 0
   },
   {
@@ -112,57 +106,48 @@
    "fieldname": "gross",
    "fieldtype": "Currency",
    "label": "Gross Pay",
-   "options": "NAD",
    "in_list_view": 1
   },
   {
    "fieldname": "pension_employee",
    "fieldtype": "Currency",
-   "label": "Pension Fund",
-   "options": "NAD"
+   "label": "Pension Fund"
   },
   {
    "fieldname": "ssc_employee",
    "fieldtype": "Currency",
-   "label": "Social Security",
-   "options": "NAD"
+   "label": "Social Security"
   },
   {
    "fieldname": "paye",
    "fieldtype": "Currency",
-   "label": "PAYE",
-   "options": "NAD"
+   "label": "PAYE"
   },
   {
    "fieldname": "total_deductions",
    "fieldtype": "Currency",
-   "label": "Total Deductions",
-   "options": "NAD"
+   "label": "Total Deductions"
   },
   {
    "fieldname": "net",
    "fieldtype": "Currency",
    "label": "Net Pay",
-   "options": "NAD",
    "in_list_view": 1
   },
   {
    "fieldname": "pension_employer",
    "fieldtype": "Currency",
-   "label": "Employer Pension Contribution",
-   "options": "NAD"
+   "label": "Employer Pension Contribution"
   },
   {
    "fieldname": "ssc_employer",
    "fieldtype": "Currency",
-   "label": "Employer Social Security",
-   "options": "NAD"
+   "label": "Employer Social Security"
   },
   {
    "fieldname": "taxable",
    "fieldtype": "Currency",
-   "label": "Taxable Income for the Month",
-   "options": "NAD"
+   "label": "Taxable Income for the Month"
   }
  ],
  "permissions": [],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { moneySymbol } from "@/core/format";
 import InputNumber from "primevue/inputnumber";
 import { useToast } from "primevue/usetoast";
 import { ref } from "vue";
@@ -31,7 +32,7 @@ async function pay() {
   <form class="pay-online" @submit.prevent="pay">
     <label v-if="!fixed" class="amount">
       <span>Amount</span>
-      <InputNumber v-model="value" mode="currency" currency="NAD" locale="en-NA" :min="10" :max="500000" input-id="pay-amount" aria-label="Amount to pay" />
+      <InputNumber v-model="value" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" input-id="pay-amount" aria-label="Amount to pay" />
     </label>
     <EcButton label="Pay online" variant="primary" size="sm" type="submit" :loading="busy" :disabled="!value" />
     <p class="sub">By card or instant EFT on DPO's secure page; you come back here after.</p>

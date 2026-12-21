@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -251,7 +251,7 @@ const methodLabel = (m: Method) => ({ Cash: "Cash", Card: "Card", Cheque: "Chequ
             <Select v-model="method" input-id="pay-method" :options="data?.methods ?? ['Cash']" fluid />
           </EcField>
           <EcField label="Amount" for="pay-amount">
-            <InputNumber v-model="amount" input-id="pay-amount" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+            <InputNumber v-model="amount" input-id="pay-amount" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
           </EcField>
         </div>
         <EcField v-if="method !== 'Cash'" :label="method === 'Card' ? 'Card slip number' : 'Cheque number'" for="pay-ref">
@@ -267,13 +267,13 @@ const methodLabel = (m: Method) => ({ Cash: "Cash", Card: "Card", Cheque: "Chequ
     <EcModal :open="counting" title="Cash up" :description="`Receipted today: ${formatMoney(expectedTotal)}. Enter what you counted.`" size="md" @update:open="(v: boolean) => (counting = v)">
       <div class="form">
         <EcField label="Cash counted" for="cu-cash" :hint="`Receipted ${formatMoney(today?.expected.Cash)}`">
-          <InputNumber v-model="counted.cash" input-id="cu-cash" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+          <InputNumber v-model="counted.cash" input-id="cu-cash" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
         </EcField>
         <EcField v-if="data?.methods.includes('Card')" label="Card machine total" for="cu-card" :hint="`Receipted ${formatMoney(today?.expected.Card)}`">
-          <InputNumber v-model="counted.card" input-id="cu-card" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+          <InputNumber v-model="counted.card" input-id="cu-card" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
         </EcField>
         <EcField v-if="data?.methods.includes('Cheque')" label="Cheques counted" for="cu-cheque" :hint="`Receipted ${formatMoney(today?.expected.Cheque)}`">
-          <InputNumber v-model="counted.cheque" input-id="cu-cheque" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+          <InputNumber v-model="counted.cheque" input-id="cu-cheque" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
         </EcField>
         <p class="say" :class="{ out: countedTotal !== expectedTotal }">
           {{ countedTotal === expectedTotal ? "The count matches." : `The count is ${formatMoney(countedTotal - expectedTotal)} out.` }}

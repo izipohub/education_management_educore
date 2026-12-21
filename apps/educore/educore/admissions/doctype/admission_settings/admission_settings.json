@@ -180,15 +180,13 @@
    "fieldname": "fee_namibian",
    "fieldtype": "Currency",
    "label": "Online Fee, Local Applicants",
-   "default": "150",
-   "options": "NAD"
+   "default": "150"
   },
   {
    "fieldname": "fee_international",
    "fieldtype": "Currency",
    "label": "Online Fee, International Applicants",
-   "default": "300",
-   "options": "NAD"
+   "default": "300"
   },
   {
    "fieldname": "fee_regional",
@@ -200,7 +198,6 @@
    "fieldname": "fee_paper_local",
    "fieldtype": "Currency",
    "label": "Paper Fee, Local Applicants",
-   "options": "NAD",
    "default": "150",
    "description": "Paid at a campus when a hard-copy form is handed in."
   },
@@ -208,7 +205,6 @@
    "fieldname": "fee_paper_international",
    "fieldtype": "Currency",
    "label": "Paper Fee, International Applicants",
-   "options": "NAD",
    "default": "300"
   },
   {
@@ -323,7 +319,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-19 15:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admissions",
  "name": "Admission Settings",

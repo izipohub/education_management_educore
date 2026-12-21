@@ -24,6 +24,7 @@ from frappe.utils import flt, getdate, now_datetime, nowdate
 
 from educore.admissions import application as rules
 from educore.admissions import pathways
+from educore.institution import money
 
 #: An application number in free text, e.g. "EDU-APP-2026-00016" (Education's naming series); banks often drop
 #: the hyphens. The university's own format: Institution Settings, application_number_pattern.
@@ -181,8 +182,8 @@ def _record_payment(applicant: str, bank_transaction: str) -> bool:
 	if flt(txn.unallocated_amount) < fee:
 		_note(
 			applicant,
-			_("Bank line {0} has N$ {1}, less than the fee of N$ {2}: check it with Finance.").format(
-				txn.name, flt(txn.unallocated_amount), fee
+			_("Bank line {0} has {1}, less than the fee of {2}: check it with Finance.").format(
+				txn.name, money.fmt(txn.unallocated_amount), money.fmt(fee)
 			),
 		)
 		return False
@@ -200,8 +201,8 @@ def _record_payment(applicant: str, bank_transaction: str) -> bool:
 		"educore_fee_note": None,
 	}
 	if flt(txn.unallocated_amount) > fee:
-		values["educore_fee_note"] = _("N$ {0} more than the fee was paid on {1}: refund or reallocate it.").format(
-			flt(txn.unallocated_amount) - fee, txn.name
+		values["educore_fee_note"] = _("{0} more than the fee was paid on {1}: refund or reallocate it.").format(
+			money.fmt(flt(txn.unallocated_amount) - fee), txn.name
 		)
 	frappe.db.set_value("Student Applicant", applicant, values)
 	doc.add_comment("Info", _("Application fee received: {0}, reconciled with {1}").format(entry.name, txn.name))

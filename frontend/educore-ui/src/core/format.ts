@@ -51,15 +51,24 @@ export function addDaysIso(value: string, days: number): string {
 
 const NUMBER = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Namibian dollars: "N$ 33,400.00" (AGENT.md 9) */
+let money = { code: "NAD", symbol: "N$" };
+
+/** The university's currency, from the session (the default company's currency) */
+export function setCurrency(currency: { code: string; symbol: string } | null | undefined) {
+  if (currency?.code) money = { code: currency.code, symbol: currency.symbol || currency.code };
+}
+export const moneySymbol = () => money.symbol;
+export const moneyCode = () => money.code;
+
+/** An amount in the university's currency: "N$ 33,400.00" (AGENT.md 9) */
 export function formatMoney(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : `N$ ${NUMBER.format(value)}`;
+  return value === null || value === undefined ? "" : `${money.symbol} ${NUMBER.format(value)}`;
 }
 
 /** A headline amount, short: N$ 104.7K, N$ 1.2M */
 export function formatMoneyCompact(value: number | null | undefined): string {
   if (value === null || value === undefined) return "";
-  return `N$ ${new Intl.NumberFormat("en-NA", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
+  return `${money.symbol} ${new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
 }
 
 /** "registry-officer.osh@educore.localhost" → "registry-officer.osh" */

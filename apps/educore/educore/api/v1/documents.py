@@ -13,6 +13,8 @@ from frappe.utils.pdf import get_pdf
 
 from educore.academics import issued_documents
 from educore.registration import rules as registration_rules
+from educore.institution import money
+from educore.institution.money import fmt as money_fmt
 
 ADMISSIONS_ROLES = ("Admissions Officer", "Registrar", "Registry Officer")
 
@@ -397,7 +399,7 @@ def offer_letter(name: str):
 	if doc.get("educore_offer_conditions"):
 		paragraphs.append(f"This offer is subject to the following conditions: {_e(doc.educore_offer_conditions)}")
 	if fees:
-		paragraphs.append(f"First-year fees: N$ {fmt_money(fees, precision=2)}.")
+		paragraphs.append(f"First-year fees: {money.fmt(fees)}.")
 	if doc.get("educore_offer_deadline") and doc.get("educore_applicant_user"):
 		paragraphs.append(f"Please accept or decline this offer in the applicant portal by {formatdate(doc.educore_offer_deadline, 'dd-MM-yyyy')}.")
 	elif not doc.get("educore_applicant_user"):
@@ -897,7 +899,7 @@ def sponsor_statement(sponsor: str, academic_year: str):
 	doc = frappe.get_doc("Sponsor", sponsor)
 	brand = _brand()
 	date = lambda d: formatdate(d, "dd MMMM yyyy") if d else ""  # noqa: E731
-	money = lambda v: f"N$ {frappe.utils.fmt_money(v, precision=2)}"  # noqa: E731
+	money = money_fmt
 
 	rows, invoiced, owing = "", 0.0, 0.0
 	for s in frappe.get_all(
@@ -968,7 +970,7 @@ def fee_statement(student: str):
 
 	doc = _own_or(student, "fees")
 	st = _fee_statement(student)
-	money = lambda v: f"N$ {frappe.utils.fmt_money(v, precision=2)}"  # noqa: E731
+	money = money_fmt
 	date = lambda d: formatdate(d, "dd-MM-yyyy") if d else ""  # noqa: E731
 	program = frappe.db.get_value("Program Enrollment", {"student": student, "docstatus": 1}, "program", order_by="academic_year desc")
 	rows = "".join(

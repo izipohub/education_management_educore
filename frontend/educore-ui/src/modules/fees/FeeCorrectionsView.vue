@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, toIsoDate, today } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol, today, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -280,7 +280,7 @@ async function ask() {
             <Select v-model="invoice" input-id="fix-invoice" :options="invoiceOptions" option-label="label" option-value="value" fluid />
           </EcField>
           <EcField label="Amount to credit" for="fix-amount">
-            <InputNumber v-model="amount" input-id="fix-amount" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+            <InputNumber v-model="amount" input-id="fix-amount" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
           </EcField>
         </template>
 
@@ -290,7 +290,7 @@ async function ask() {
               <Select v-model="item" input-id="fix-item" :options="data?.fee_items ?? []" fluid />
             </EcField>
             <EcField label="Amount" for="fix-amount2">
-              <InputNumber v-model="amount" input-id="fix-amount2" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+              <InputNumber v-model="amount" input-id="fix-amount2" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
             </EcField>
           </div>
         </template>
@@ -302,7 +302,7 @@ async function ask() {
               <DatePicker v-model="i.date" :input-id="`arr-date-${n}`" :min-date="today()" date-format="d M yy" fluid />
             </EcField>
             <EcField label="Amount" :for="`arr-amount-${n}`">
-              <InputNumber v-model="i.amount" :input-id="`arr-amount-${n}`" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+              <InputNumber v-model="i.amount" :input-id="`arr-amount-${n}`" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
             </EcField>
             <EcButton label="Remove" size="sm" variant="ghost" :disabled="instalments.length === 1" @click="instalments.splice(n, 1)" />
           </div>

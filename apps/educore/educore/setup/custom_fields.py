@@ -527,7 +527,6 @@ CUSTOM_FIELDS = {
 			"fieldname": "educore_fee_amount",
 			"label": "Fee",
 			"fieldtype": "Currency",
-			"options": "NAD",
 			"read_only": 1,
 			"insert_after": "educore_fee_section",
 		},
@@ -1071,7 +1070,7 @@ CUSTOM_FIELDS = {
 			"description": "Shown to whoever books it, who confirms they have read them.",
 		},
 		{"fieldname": "educore_for_hire", "label": "Hired Out", "fieldtype": "Check", "insert_after": "educore_safety_rules"},
-		{"fieldname": "educore_hire_rate", "label": "Hire Rate an Hour", "fieldtype": "Currency", "options": "NAD", "insert_after": "educore_for_hire", "depends_on": "educore_for_hire"},
+		{"fieldname": "educore_hire_rate", "label": "Hire Rate an Hour", "fieldtype": "Currency", "insert_after": "educore_for_hire", "depends_on": "educore_for_hire"},
 	],
 	# staff self-service (educore.staff)
 	"Employee": [

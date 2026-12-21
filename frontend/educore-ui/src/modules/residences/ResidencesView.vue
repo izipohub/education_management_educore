@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -259,7 +259,7 @@ const why = (a: Waiting) =>
     <EcModal :open="!!leaving" :title="`Check out ${leaving?.student_name ?? ''}`" description="Damage is charged to the student's fee account" size="md" @update:open="(v: boolean) => !v && (leaving = null)">
       <div class="form">
         <EcField label="Damage to charge" for="out-damage" hint="0 when the room is in order">
-          <InputNumber v-model="damage" input-id="out-damage" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+          <InputNumber v-model="damage" input-id="out-damage" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
         </EcField>
         <EcField v-if="damage > 0" label="What was damaged" for="out-note">
           <Textarea id="out-note" v-model="damageNote" rows="2" auto-resize fluid />
@@ -289,7 +289,7 @@ const why = (a: Waiting) =>
         <EcField label="Room" for="room-number"><InputText id="room-number" v-model="editingRoom.room_number" fluid /></EcField>
         <EcField label="Beds" for="room-beds"><InputNumber v-model="editingRoom.beds" input-id="room-beds" :min="1" :max="20" show-buttons fluid /></EcField>
         <EcField label="Fee per bed for the year" for="room-fee">
-          <InputNumber v-model="editingRoom.fee" input-id="room-fee" mode="currency" currency="NAD" locale="en-NA" :min="0" fluid />
+          <InputNumber v-model="editingRoom.fee" input-id="room-fee" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" :min="0" fluid />
         </EcField>
         <label class="check"><Checkbox v-model="editingRoom.accessible" :true-value="1" :false-value="0" binary /> Accessible: step-free, adapted bathroom</label>
         <label class="check"><Checkbox v-model="editingRoom.disabled" :true-value="1" :false-value="0" binary /> Closed</label>

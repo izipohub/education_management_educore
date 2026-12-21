@@ -50,7 +50,6 @@
    "fieldname": "late_fee",
    "fieldtype": "Currency",
    "label": "Late Registration Fee",
-   "options": "NAD",
    "default": "0"
   },
   {
@@ -62,7 +61,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Academics",
  "name": "Registration Period",

@@ -16,6 +16,7 @@ from frappe.utils import cint, flt
 
 from educore.finance import clearance
 from educore.institution import rules
+from educore.institution import money
 
 ROLES = clearance.OFFICE_ROLES[clearance.LIBRARY]
 #: how a hold placed from the library system's report starts, so that a later report lifts only its own
@@ -92,7 +93,7 @@ def report(student_id: str, books_out: int | str = 0, fines: float | str = 0) ->
 		if books:
 			parts.append(_("{0} books not returned").format(books))
 		if owed > 0:
-			parts.append(_("fines of N$ {0}").format(frappe.utils.fmt_money(owed, precision=2)))
+			parts.append(_("fines of {0}").format(money.fmt(owed)))
 		clearance.place(student, SYSTEM + ", ".join(parts), clearance.LIBRARY)
 		return {"student": student, "hold": "placed"}
 	if not due and mine:

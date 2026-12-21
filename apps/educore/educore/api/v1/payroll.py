@@ -11,6 +11,7 @@ from frappe.utils import flt, get_first_day, get_fullname, getdate, nowdate
 from educore.access import approvals
 from educore.institution import rules
 from educore.staff import final_pay, payroll
+from educore.institution import money
 
 LINE_FIELDS = (
 	"name", "employee", "employee_name", "designation", "department", "bank_name", "bank_ac_no", "working_days", "paid_days",
@@ -207,7 +208,7 @@ def payment_list(name: str, bank: str | None = None, format: str = "csv", reason
 	_require()
 	doc = frappe.get_doc("Payroll Run", name)
 	rows = payroll.payment_list(doc, bank or None)
-	header = [_("Bank"), _("Account holder"), _("Staff number"), _("Account number"), _("Amount (N$)"), _("Reference")]
+	header = [_("Bank"), _("Account holder"), _("Staff number"), _("Account number"), money.heading(_("Amount")), _("Reference")]
 	data = [[r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"]] for r in rows]
 	stem = f"Payments {doc.name.removeprefix('PAY-')}" + (f" {bank}" if bank else "")
 	if format == "xlsx":
