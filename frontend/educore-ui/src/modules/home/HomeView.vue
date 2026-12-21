@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLatest } from "@/core/latest";
 import { BadgeCheck, BookCheck, BookOpen, CalendarDays, ClipboardCheck, FileStack, FileText, GraduationCap, HandCoins, ListChecks, NotebookPen, Percent, Send, UserPlus, Users, UsersRound, Wallet } from "@lucide/vue";
 import Message from "primevue/message";
 import Select from "primevue/select";
@@ -75,16 +76,18 @@ const LIST = 5;
 const byDate = <T,>(rows: T[], key: (r: T) => string | null) => [...rows].sort((a, b) => (key(a) ?? "").localeCompare(key(b) ?? ""));
 
 let workRead = false;
+const latest = useLatest();
 async function load() {
+  const turn = latest();
   loading.value = true;
   error.value = "";
   try {
-    const [s, a, r] = await Promise.all([
+    const [s, a, r] = await turn.only(Promise.all([
       getStats(chosen.value || undefined),
       // the work lists are read once; the campus filter narrows them here
       workRead || !session.hasRole("Admissions Officer", "Registrar") && !session.holds("admission_decision") ? null : listApplications({ status: "Applied" }).catch(() => null),
       workRead || !session.holds("registration") ? null : getQueue("Submitted").catch(() => null),
-    ]);
+    ]));
     stats.value = s;
     if (a) applications.value = byDate(a.rows, (x) => x.application_date);
     if (r) registrations.value = byDate(r.rows, (x) => x.submitted_on);

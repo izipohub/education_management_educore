@@ -791,8 +791,8 @@ router.beforeEach(async (to) => {
   if (to.meta.roles && !session.hasRole(...to.meta.roles) && !session.holds(...(to.meta.approvals ?? [])) && !flagged) {
     return { name: "home" };
   }
-  // a student's home is their own studies; an applicant's, their application
-  if (to.name === "home" && session.isStudent) {
+  // a student's home is their own studies (staff who also study keep the staff Home); an applicant's, their application
+  if (to.name === "home" && session.isStudent && !session.hasRole("University Staff")) {
     return { name: "my-studies" };
   }
   if (to.name === "home" && session.hasRole("Applicant") && !session.hasRole("University Staff")) {

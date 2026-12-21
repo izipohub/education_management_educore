@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLatest } from "@/core/latest";
 import { RefreshCw, Search } from "@lucide/vue";
 import AutoComplete from "primevue/autocomplete";
 import IconField from "primevue/iconfield";
@@ -44,21 +45,23 @@ const onlineNotes = ref(0);
 const loading = ref(false);
 const error = ref("");
 
+const latest = useLatest();
 async function load() {
+  const turn = latest();
   loading.value = true;
   error.value = "";
   try {
     if (view.value === "received") {
-      const page = await listStudentPayments<ReceivedPayment>("received", search.value.trim() || undefined);
+      const page = await turn.only(listStudentPayments<ReceivedPayment>("received", search.value.trim() || undefined));
       received.value = page.rows;
       waitingCount.value = page.counts.waiting;
       onlineNotes.value = page.counts.online_notes;
     } else if (view.value === "online") {
-      const page = await listStudentPayments<OnlinePayment>("online", search.value.trim() || undefined);
+      const page = await turn.only(listStudentPayments<OnlinePayment>("online", search.value.trim() || undefined));
       online.value = page.rows;
       waitingCount.value = page.counts.waiting;
     } else {
-      const page = await listStudentPayments<WaitingDeposit>("waiting", search.value.trim() || undefined);
+      const page = await turn.only(listStudentPayments<WaitingDeposit>("waiting", search.value.trim() || undefined));
       waiting.value = page.rows;
       waitingCount.value = page.counts.waiting;
     }
