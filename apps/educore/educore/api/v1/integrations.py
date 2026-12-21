@@ -223,7 +223,7 @@ def test_text(number: str) -> dict:
 
 # --- the AI assistant: Ollama (educore.assistant) -------------------------------------------------------------
 
-AI_FIELDS = ("enabled", "base_url", "model", "timeout_seconds", "for_students", "for_staff")
+AI_FIELDS = ("enabled", "base_url", "model", "timeout_seconds", "for_students", "for_staff", "include_own_record", "processor_name")
 
 
 def _assistant() -> dict:

@@ -80,6 +80,10 @@ export interface AssistantSettings {
   timeout_seconds: number | null;
   for_students: 0 | 1;
   for_staff: 0 | 1;
+  /** the asker's own record goes into the question (personal data sent to the AI service) */
+  include_own_record?: 0 | 1;
+  /** who runs the AI service, for the data protection register */
+  processor_name?: string | null;
   has_key: boolean;
 }
 export const getAssistant = () => get<AssistantSettings>(`${API}.assistant_settings`);

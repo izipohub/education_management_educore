@@ -17,7 +17,7 @@ const toast = useToast();
 const saved = ref<AssistantSettings | null>(null);
 const error = ref("");
 const busy = ref(false);
-const form = reactive({ enabled: false, base_url: "", modelName: "", api_key: "", timeout_seconds: 90, for_students: true, for_staff: true });
+const form = reactive({ enabled: false, base_url: "", modelName: "", api_key: "", timeout_seconds: 90, for_students: true, for_staff: true, include_own_record: false, processor_name: "" });
 
 function take(d: AssistantSettings) {
   saved.value = d;
@@ -29,6 +29,8 @@ function take(d: AssistantSettings) {
     timeout_seconds: d.timeout_seconds || 90,
     for_students: Boolean(d.for_students),
     for_staff: Boolean(d.for_staff),
+    include_own_record: Boolean(d.include_own_record),
+    processor_name: d.processor_name ?? "",
   });
 }
 onMounted(async () => {
@@ -48,7 +50,9 @@ const changed = computed(() => {
     form.modelName !== (d.model ?? "") ||
     form.timeout_seconds !== (d.timeout_seconds || 90) ||
     form.for_students !== Boolean(d.for_students) ||
-    form.for_staff !== Boolean(d.for_staff)
+    form.for_staff !== Boolean(d.for_staff) ||
+    form.include_own_record !== Boolean(d.include_own_record) ||
+    form.processor_name !== (d.processor_name ?? "")
   );
 });
 const cloud = computed(() => form.base_url.includes("ollama.com"));
@@ -65,6 +69,8 @@ async function save() {
         timeout_seconds: form.timeout_seconds,
         for_students: form.for_students ? 1 : 0,
         for_staff: form.for_staff ? 1 : 0,
+        include_own_record: form.include_own_record ? 1 : 0,
+        processor_name: form.processor_name,
         ...(form.api_key ? { api_key: form.api_key } : {}),
       }),
     );
@@ -112,6 +118,12 @@ async function test() {
       </SettingRow>
       <SettingRow label="Answers applicants and students" for="ai-students">
         <ToggleSwitch v-model="form.for_students" input-id="ai-students" />
+      </SettingRow>
+      <SettingRow label="Answers may use the person's own record" help="Their application or studies, fees and holds are sent to the AI service with the question: personal data leaving the university" for="ai-own">
+        <ToggleSwitch v-model="form.include_own_record" input-id="ai-own" />
+      </SettingRow>
+      <SettingRow label="Who runs the AI service" help="For the data protection register, and shown in the chat" for="ai-processor">
+        <InputText id="ai-processor" v-model="form.processor_name" fluid />
       </SettingRow>
       <SettingRow label="Drafts replies for staff" for="ai-staff">
         <ToggleSwitch v-model="form.for_staff" input-id="ai-staff" />

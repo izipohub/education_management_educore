@@ -208,7 +208,9 @@ def payment_list(name: str, bank: str | None = None, format: str = "csv", reason
 	doc = frappe.get_doc("Payroll Run", name)
 	rows = payroll.payment_list(doc, bank or None)
 	header = [_("Bank"), _("Account holder"), _("Staff number"), _("Account number"), _("Amount (N$)"), _("Reference")]
-	data = [[r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"]] for r in rows]
+	from educore.api.v1.export import safe_text
+
+	data = [[safe_text(v) for v in (r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"])] for r in rows]
 	stem = f"Payments {doc.name.removeprefix('PAY-')}" + (f" {bank}" if bank else "")
 	if format == "xlsx":
 		from frappe.utils.xlsxutils import make_xlsx

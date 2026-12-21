@@ -276,7 +276,7 @@ def _done(name: str):
 	frappe.db.set_value("Asset Disposal", name, "status", DONE)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def scrap_asset(asset_name: str, scrap_date=None):
 	"""ERPNext's scrapping (write-off or donation), once the disposal is approved"""
 	from erpnext.assets.doctype.asset.depreciation import scrap_asset as erpnext_scrap

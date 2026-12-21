@@ -15,6 +15,14 @@ import frappe
 from frappe import _
 
 MAX_CELLS = 500_000
+
+
+def safe_text(value):
+	"""A typed text that a spreadsheet would run as a formula (=, +, -, @ first) is written with a leading
+	apostrophe, so a name like "=HYPERLINK(...)" stays a name when the file is opened in Excel. Numbers stay numbers."""
+	if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+		return "'" + value
+	return value
 MONEY = re.compile(r"^(-?)N\$\s?(-?[\d,]+(?:\.\d+)?)$")
 NUMBER = re.compile(r"^-?(?:0|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*)(?:\.\d+)?$")
 PERCENT = re.compile(r"^(-?\d+(?:\.\d+)?)\s?%$")
