@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { MessageCircleQuestion, Send, X } from "@lucide/vue";
 import Textarea from "primevue/textarea";
-import { nextTick, ref } from "vue";
-import { type Turn, ask } from "./api";
+import { nextTick, ref, watch } from "vue";
+import { type Turn, about, ask } from "./api";
 
 /**
  * "Ask": the assistant for applicants and students, in a corner of every page. It answers from the university's
  * published information and the person's own record; the conversation is kept only while the page is open.
  */
 const open = ref(false);
+/** what the person is told about their data: whether their own record is used, and who runs the AI service */
+const notice = ref<{ own_record: boolean; processor: string | null } | null>(null);
+watch(open, async (v) => {
+  if (v && !notice.value) notice.value = await about().catch(() => null);
+});
 const turns = ref<Turn[]>([]);
 const question = ref("");
 const busy = ref(false);
@@ -58,6 +63,10 @@ function keydown(event: KeyboardEvent) {
         <p v-if="!turns.length" class="hint">
           Ask about programmes, fees, dates, your application or your studies. Answers come from an AI and may be wrong;
           for a decision, ask the office concerned.
+        </p>
+        <p v-if="!turns.length && notice" class="hint">
+          {{ notice.own_record ? "Your question and your own record (application or studies, fees and holds) are sent" : "Your question is sent, without your record," }}
+          to {{ notice.processor || "the university's AI service" }}.
         </p>
         <p v-for="(t, i) in turns" :key="i" class="turn" :class="t.role">{{ t.content }}</p>
         <p v-if="busy" class="turn assistant thinking">Thinking…</p>

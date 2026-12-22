@@ -26,7 +26,7 @@ class TestAssistant(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.savepoint("assistant_test")
 		integrations.save_assistant(
-			{"enabled": 1, "base_url": "https://ollama.com/", "model": "gpt-oss:120b", "api_key": "cloud-key", "for_students": 1, "for_staff": 1}
+			{"enabled": 1, "base_url": "https://ollama.com/", "model": "gpt-oss:120b", "api_key": "cloud-key", "for_students": 1, "for_staff": 1, "include_own_record": 1}
 		)
 		frappe.clear_document_cache(assistant.SETTINGS)
 		self.sent = []
@@ -69,6 +69,17 @@ class TestAssistant(IntegrationTestCase):
 		self.assertIn(mine, system["content"])
 		self.assertNotIn(theirs, system["content"])
 		self.assertEqual(rest, [{"role": "user", "content": "What do I owe?"}])  # the browser's "system" turn dropped
+
+	def test_without_the_setting_the_record_stays_at_the_university(self):
+		integrations.save_assistant({"include_own_record": 0, "processor_name": "Ollama Cloud"})
+		frappe.clear_document_cache(assistant.SETTINGS)
+		mine = frappe.db.get_value("Student", {"user": STUDENT})
+		frappe.set_user(STUDENT)
+		self.assertEqual(api.about(), {"own_record": False, "processor": "Ollama Cloud"})
+		api.ask(json.dumps([{"role": "user", "content": "What do I owe?"}]))
+		system = self.sent[0][1]["messages"][0]["content"]
+		self.assertNotIn(mine, system)
+		self.assertNotIn("about_the_person_asking", system)
 
 	def test_staff_draft_and_students_do_not(self):
 		frappe.set_user(LECTURER)
