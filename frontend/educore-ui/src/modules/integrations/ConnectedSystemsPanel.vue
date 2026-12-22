@@ -18,6 +18,7 @@ import {
   type Delivery,
   type Shown,
   type Systems,
+  fetchKodebook,
   getDeliveries,
   getSystems,
   issueAccess,
@@ -40,7 +41,7 @@ const error = ref("");
 const busy = ref(false);
 const log = ref<Delivery[]>([]);
 const editing = ref<ConnectedSystem | null | undefined>(undefined);
-const draft = ref({ endpoint_name: "", enabled: true, kind: "Other", url: "", every: true, events: [] as string[], receives: false });
+const draft = ref({ endpoint_name: "", enabled: true, kind: "Other", url: "", every: true, events: [] as string[], receives: false, kodebook_url: "", kodebook_key: "", webhook_secret: "" });
 const shown = ref<(Shown & { system: string }) | null>(null);
 
 async function load() {
@@ -65,6 +66,9 @@ function edit(s: ConnectedSystem | null) {
     every: listed.length === 0,
     events: listed,
     receives: Boolean(s?.receives),
+    kodebook_url: s?.kodebook_url ?? "",
+    kodebook_key: "",
+    webhook_secret: "",
   });
   editing.value = s;
 }
@@ -84,6 +88,9 @@ async function save() {
       url: draft.value.url.trim() || null,
       events: draft.value.every ? "" : draft.value.events.join("\n"),
       receives: draft.value.receives ? 1 : 0,
+      kodebook_url: draft.value.kodebook_url.trim() || null,
+      ...(draft.value.kodebook_key ? { kodebook_key: draft.value.kodebook_key } : {}),
+      ...(draft.value.webhook_secret ? { webhook_secret: draft.value.webhook_secret } : {}),
     });
     editing.value = undefined;
     if (got.secret) shown.value = { system: got.endpoint_name, secret: got.secret };
@@ -149,6 +156,24 @@ async function again(d: Delivery) {
   }
 }
 
+async function kodebook(s: ConnectedSystem) {
+  busy.value = true;
+  try {
+    const r = await fetchKodebook(s.name);
+    toast.add({
+      severity: "success",
+      summary: `Marks from ${s.endpoint_name}`,
+      detail: `${r.new} new, ${r.changed} changed${r.skipped ? `, ${r.skipped} for students or courses not in EduCore` : ""}`,
+      life: 6000,
+    });
+    await load();
+  } catch (e) {
+    fail("Marks not fetched", e);
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function copy(text: string | null | undefined) {
   if (!text) return;
   await navigator.clipboard?.writeText(text);
@@ -183,7 +208,8 @@ async function copy(text: string | null | undefined) {
             <td class="num">{{ s.waiting }}</td>
             <td class="num">{{ s.failed }}</td>
             <td class="actions">
-              <EcButton label="Test" variant="ghost" size="sm" :disabled="busy || !s.url" @click="test(s)" />
+              <EcButton v-if="s.kind === 'KodeBook'" label="Fetch marks" variant="ghost" size="sm" :disabled="busy || !s.has_kodebook_key" @click="kodebook(s)" />
+              <EcButton v-if="s.url" label="Test" variant="ghost" size="sm" :disabled="busy" @click="test(s)" />
               <EcButton :label="s.has_access ? 'New API key' : 'Issue API key'" variant="ghost" size="sm" :disabled="busy" @click="access(s)" />
               <EcButton label="New secret" variant="ghost" size="sm" :disabled="busy" @click="secret(s)" />
             </td>
@@ -235,6 +261,20 @@ async function copy(text: string | null | undefined) {
       <EcField label="Kind" for="cs-kind">
         <Select v-model="draft.kind" input-id="cs-kind" :options="KINDS" fluid />
       </EcField>
+      <template v-if="draft.kind === 'KodeBook'">
+        <EcField label="KodeBook address" for="cs-kb-url">
+          <InputText id="cs-kb-url" v-model="draft.kodebook_url" placeholder="https://kodebook.example.edu" fluid />
+        </EcField>
+        <EcField label="KodeBook API key" :note="editing?.has_kodebook_key ? 'Saved; type a new one to replace it' : 'From KodeBook: Admin, Integrations, with the grades:read scope'" for="cs-kb-key">
+          <InputText id="cs-kb-key" v-model="draft.kodebook_key" type="password" autocomplete="off" fluid />
+        </EcField>
+        <EcField label="KodeBook webhook secret" :note="editing?.has_webhook_secret ? 'Saved; type a new one to replace it' : 'Shown by KodeBook when its results.released webhook is made'" for="cs-kb-secret">
+          <InputText id="cs-kb-secret" v-model="draft.webhook_secret" type="password" autocomplete="off" fluid />
+        </EcField>
+        <p v-if="editing?.webhook_url" class="ec-muted small">
+          In KodeBook, point the results.released webhook at <code>{{ editing.webhook_url }}</code>.
+        </p>
+      </template>
       <EcField label="Events are sent to" note="The https address in the other system that receives EduCore's events" for="cs-url">
         <InputText id="cs-url" v-model="draft.url" placeholder="https://" fluid />
       </EcField>

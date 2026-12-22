@@ -29,7 +29,23 @@ then the event is listed as not received for ICT to send again.
 
 ICT chooses which events each system gets. `GET /api/method/educore.api.v1.events.catalogue` lists them.
 
-## Your system → EduCore: marks
+## KodeBook
+
+EduCore uses KodeBook's own integration API (KodeBook `docs/integration-api.md`), so KodeBook needs no changes.
+
+1. In KodeBook, create an API key with the `grades:read` scope (Admin, Integrations).
+2. In EduCore, connect a system of kind **KodeBook**, with KodeBook's address and that key, and switch on
+   **Sends marks to EduCore**.
+3. In KodeBook, add a webhook for `results.released`, pointed at the address EduCore shows for the connection, and
+   paste KodeBook's signing secret into EduCore as the webhook secret.
+
+When results are released, EduCore fetches that course's grades (`GET /api/v1/grades?courseId=`); every grade is
+fetched again once a day, and ICT can choose **Fetch marks**. Each student's final percentage and each category's
+(Practical, Test, Assignment, Quiz, Exam, Project) is kept for the course with the same code and the student with
+the same number. A later release updates them. In the gradebook, the lecturer links an assessment to `final` or a
+category name and brings the marks in to check and save.
+
+## Other systems → EduCore: marks
 
 ICT switches on **Sends marks to EduCore** and issues the system an API key. Send:
 

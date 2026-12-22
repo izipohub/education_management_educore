@@ -130,3 +130,69 @@ class TestIntegrationEvents(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			events.receive(bad, events.sign(SECRET, bad), "Administrator")
 		self.assertEqual(frappe.db.count("External Result"), 0)
+
+
+class TestKodeBook(IntegrationTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+		for doctype in ("External Result", "Integration Event", "Integration Endpoint"):
+			frappe.db.delete(doctype)
+		self.kb = frappe.get_doc(
+			{
+				"doctype": "Integration Endpoint",
+				"endpoint_name": "KodeBook",
+				"kind": "KodeBook",
+				"enabled": 1,
+				"receives": 1,
+				"kodebook_url": "https://kodebook.example.invalid",
+				"kodebook_key": "kb_test_key",
+				"webhook_secret": SECRET,
+			}
+		).insert(ignore_permissions=True)
+
+	def test_webhook_signature(self):
+		from educore.learning import kodebook
+
+		body = '{"event":"ping"}'
+		import hashlib
+		import hmac
+
+		good = "sha256=" + hmac.new(SECRET.encode(), body.encode(), hashlib.sha256).hexdigest()
+		self.assertEqual(kodebook.webhook(self.kb.name, body, good), {"ok": True})
+		with self.assertRaises(frappe.AuthenticationError):
+			kodebook.webhook(self.kb.name, body, "sha256=00")
+		with self.assertRaises(frappe.AuthenticationError):
+			kodebook.webhook("No such system", body, good)
+
+	def test_released_grades_kept_and_updated(self):
+		from educore.learning import kodebook
+
+		group = None
+		for g in frappe.get_all("Student Group", filters={"group_based_on": "Course", "disabled": 0}, fields=["name", "course"], limit=50):
+			students = frappe.get_all("Student Group Student", filters={"parent": g.name, "active": 1}, pluck="student")
+			if g.course and students:
+				group, student = g, students[0]
+				break
+		if not group:
+			self.skipTest("no class with students in the demo data")
+
+		def page(final, practical):
+			return {
+				"data": [
+					{"courseId": "c-1", "courseCode": group.course, "studentId": "s-1", "studentNumber": student, "final": final, "termName": "2027 S1",
+					 "categories": [{"category": "Practical", "percent": practical}, {"category": "Test", "percent": None}]},
+					{"courseId": "c-1", "courseCode": "NOT-A-COURSE", "studentId": "s-2", "studentNumber": student, "final": 50, "categories": []},
+				],
+				"page": 1, "pageSize": 200, "total": 2,
+			}
+
+		with patch("educore.learning.kodebook._get", return_value=page(70, 80)):
+			self.assertEqual(kodebook.fetch(self.kb.name), {"new": 1, "changed": 0, "skipped": 1})
+		self.assertEqual(frappe.db.count("External Result"), 2)
+		self.assertEqual(events.scores_for(group.name, "Practical", 20)["scores"], {student: 16.0})
+		# released again with a corrected mark: updated, not doubled
+		with patch("educore.learning.kodebook._get", return_value=page(70, 90)):
+			self.assertEqual(kodebook.fetch(self.kb.name)["changed"], 1)
+		self.assertEqual(frappe.db.count("External Result"), 2)
+		self.assertEqual(events.scores_for(group.name, "Practical", 20)["scores"], {student: 18.0})
+		self.assertEqual(events.scores_for(group.name, "final", 100)["scores"], {student: 70.0})

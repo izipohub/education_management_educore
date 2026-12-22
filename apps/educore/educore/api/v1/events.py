@@ -23,3 +23,13 @@ def catalogue() -> dict:
 	if not events.endpoint_of_user(frappe.session.user) and "System Manager" not in frappe.get_roles():
 		frappe.throw(_("Only connected systems and ICT see this"), frappe.PermissionError)
 	return {"version": events.VERSION, "sends": events.EVENTS, "takes": list(events.INBOUND)}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def kodebook(system: str) -> dict:
+	"""KodeBook's webhook (results released): checked against the webhook's signing secret before anything is done
+	(educore.learning.kodebook)"""
+	from educore.learning import kodebook as kb
+
+	body = frappe.request.get_data(as_text=True) if frappe.request else ""
+	return kb.webhook(system, body, frappe.get_request_header("X-KodeBook-Signature"))

@@ -68,6 +68,8 @@ scheduler_events = {
 		"educore.learning.moodle.suspend_leavers",
 		# events received by connected systems more than 90 days ago (educore.learning.events)
 		"educore.learning.events.clear_old",
+		# KodeBook's released grades fetched again, in case a webhook was missed (educore.learning.kodebook)
+		"educore.learning.kodebook.fetch_all",
 		"educore.facilities.residences.lift_paid_damage_holds",
 		"educore.finance.corrections.review_arrangements",
 		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)

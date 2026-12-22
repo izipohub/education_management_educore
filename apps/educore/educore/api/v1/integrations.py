@@ -1,6 +1,8 @@
 """Integrations, for ICT: connecting Moodle (educore.learning.moodle) and, with single sign-on, letting people sign in to
 Moodle with EduCore (educore.learning.moodle_sso). The token is written, never read back."""
 
+import urllib.parse
+
 import frappe
 from frappe import _
 
@@ -296,6 +298,11 @@ def _system(name: str) -> dict:
 		"last_error": d.last_error,
 		"waiting": counts["Pending"],
 		"failed": counts["Failed"],
+		"kodebook_url": d.get("kodebook_url"),
+		"has_kodebook_key": bool(d.get_password("kodebook_key", raise_exception=False)),
+		"has_webhook_secret": bool(d.get_password("webhook_secret", raise_exception=False)),
+		# where KodeBook's results.released webhook is pointed
+		"webhook_url": frappe.utils.get_url(f"/api/method/educore.api.v1.events.kodebook?system={urllib.parse.quote(d.name)}") if d.kind == "KodeBook" else None,
 	}
 
 
@@ -334,6 +341,15 @@ def save_system(data: dict | str) -> dict:
 		"events": "\n".join(listed) or None,
 		"receives": 1 if data.get("receives") else 0,
 	}
+	kb_url = (data.get("kodebook_url") or "").strip()
+	if kb_url and not kb_url.startswith("https://"):
+		frappe.throw(_("KodeBook's address starts with https://"))
+	if values["kind"] == "KodeBook":
+		values["kodebook_url"] = kb_url or None
+	# written, never read back
+	for field in ("kodebook_key", "webhook_secret"):
+		if data.get(field):
+			values[field] = data[field].strip()
 	secret = None
 	if data.get("name"):
 		doc = frappe.get_doc("Integration Endpoint", data["name"])
@@ -439,3 +455,17 @@ def send_again(name: str) -> dict:
 
 	ok = events.send_again(name)
 	return {"ok": ok, **frappe.db.get_value("Integration Event", name, ["status", "response_code", "last_error"], as_dict=True)}
+
+
+@frappe.whitelist(methods=["POST"])
+def fetch_kodebook(name: str) -> dict:
+	"""KodeBook's released grades fetched now"""
+	_require()
+	from educore.learning import kodebook
+
+	try:
+		return kodebook.fetch(name)
+	except frappe.ValidationError:
+		raise
+	except Exception as e:
+		frappe.throw(_("KodeBook could not be reached: {0}").format(str(e)[:300]))

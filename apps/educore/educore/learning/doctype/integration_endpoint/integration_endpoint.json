@@ -13,7 +13,11 @@
   "api_user",
   "receives",
   "last_sent_on",
-  "last_error"
+  "last_error",
+  "kodebook_section",
+  "kodebook_url",
+  "kodebook_key",
+  "webhook_secret"
  ],
  "fields": [
   {
@@ -81,6 +85,31 @@
    "fieldtype": "Small Text",
    "label": "Last error",
    "read_only": 1
+  },
+  {
+   "fieldname": "kodebook_section",
+   "fieldtype": "Section Break",
+   "label": "KodeBook",
+   "depends_on": "eval:doc.kind=='KodeBook'"
+  },
+  {
+   "fieldname": "kodebook_url",
+   "fieldtype": "Data",
+   "label": "KodeBook address",
+   "options": "URL",
+   "description": "KodeBook's own address, e.g. https://kodebook.example.edu"
+  },
+  {
+   "fieldname": "kodebook_key",
+   "fieldtype": "Password",
+   "label": "KodeBook API key",
+   "description": "From KodeBook's Admin, Integrations, with the grades:read scope."
+  },
+  {
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "KodeBook webhook secret",
+   "description": "The signing secret KodeBook showed when its results.released webhook was made."
   }
  ],
  "index_web_pages_for_search": 0,

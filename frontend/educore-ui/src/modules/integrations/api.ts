@@ -107,6 +107,12 @@ export interface ConnectedSystem {
   last_error: string | null;
   waiting: number;
   failed: number;
+  /** KodeBook: its address, and whether its API key and webhook secret are saved (never read back) */
+  kodebook_url?: string | null;
+  has_kodebook_key?: boolean;
+  has_webhook_secret?: boolean;
+  /** where KodeBook's results.released webhook is pointed */
+  webhook_url?: string | null;
 }
 export interface Systems {
   systems: ConnectedSystem[];
@@ -133,9 +139,10 @@ export interface Delivery {
   last_error: string | null;
 }
 export const getSystems = () => get<Systems>(`${API}.systems`);
-export const saveSystem = (data: Partial<ConnectedSystem>) => post<ConnectedSystem & Shown>(`${API}.save_system`, { data });
+export const saveSystem = (data: Partial<ConnectedSystem> & { kodebook_key?: string; webhook_secret?: string }) => post<ConnectedSystem & Shown>(`${API}.save_system`, { data });
 export const newSecret = (name: string) => post<ConnectedSystem & Shown>(`${API}.new_secret`, { name });
 export const issueAccess = (name: string) => post<ConnectedSystem & Shown>(`${API}.issue_access`, { name });
 export const testSystem = (name: string) => post<{ ok: boolean; response_code: number | null; error: string | null }>(`${API}.test_system`, { name });
 export const getDeliveries = (name?: string, status?: string) => get<Delivery[]>(`${API}.deliveries`, { name, status });
 export const sendAgain = (name: string) => post<{ ok: boolean; status: string; last_error: string | null }>(`${API}.send_again`, { name });
+export const fetchKodebook = (name: string) => post<{ new: number; changed: number; skipped: number }>(`${API}.fetch_kodebook`, { name });
