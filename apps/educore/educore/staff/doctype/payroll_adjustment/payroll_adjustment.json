@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-18 12:00:00.000000",
- "modified": "2026-12-19 13:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -57,7 +57,6 @@
    "fieldname": "amount",
    "fieldtype": "Currency",
    "label": "Amount",
-   "options": "NAD",
    "reqd": 1,
    "in_list_view": 1,
    "description": "Added to the pay; a negative amount is deducted. Taxed in the month it is paid."
@@ -66,7 +65,6 @@
    "fieldname": "basic_amount",
    "fieldtype": "Currency",
    "label": "Of which basic salary",
-   "options": "NAD",
    "description": "The part that is basic salary, on which pension and Social Security are worked out."
   },
   {

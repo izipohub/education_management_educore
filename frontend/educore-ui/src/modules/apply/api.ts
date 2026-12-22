@@ -1,3 +1,4 @@
+import { setFramework } from "@/core/format";
 import { get, http, post, toApiError } from "@/core/api/client";
 
 /** a school-leaving level: the university's own list (Admission Settings, educore.admissions.form_settings) */
@@ -257,7 +258,11 @@ export interface DraftChanges {
 
 const API = "educore.api.v1.apply";
 
-export const getOptions = () => get<ApplyOptions>(`${API}.options`);
+export const getOptions = () =>
+  get<ApplyOptions & { framework?: { name: string; top: number } }>(`${API}.options`).then((o) => {
+    setFramework(o.framework);
+    return o;
+  });
 export const startRegistration = (data: { first_name: string; last_name: string; email: string }) =>
   post<{ email: string; code_sent: boolean; minutes?: number }>(`${API}.start_registration`, data);
 export const register = (data: { first_name: string; last_name: string; email: string; password: string; code?: string }) =>

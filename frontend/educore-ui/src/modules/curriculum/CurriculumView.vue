@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { framework } from "@/core/format";
 import { Search } from "@lucide/vue";
 import Checkbox from "primevue/checkbox";
 import IconField from "primevue/iconfield";
@@ -102,7 +103,7 @@ const columns: Column[] = [
       </template>
       <template #cell-name="{ row: r }">
         <span class="who">{{ row(r).name }}</span>
-        <span class="sub">{{ [row(r).code, row(r).qualification, row(r).nqf_level ? `NQF ${row(r).nqf_level}` : ""].filter(Boolean).join(" · ") }}</span>
+        <span class="sub">{{ [row(r).code, row(r).qualification, row(r).nqf_level ? `${framework()} ${row(r).nqf_level}` : ""].filter(Boolean).join(" · ") }}</span>
       </template>
       <template #cell-version="{ row: r }">
         <span class="version">

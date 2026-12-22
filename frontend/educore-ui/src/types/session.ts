@@ -27,6 +27,10 @@ export interface Me {
   viewing_by?: { user: string; full_name: string } | null;
   /** The university's time zone (IANA name): "today" and deadlines follow it, not the browser's */
   time_zone?: string;
+  /** The university's currency: amounts in the app are shown with its symbol */
+  currency?: { code: string; symbol: string };
+  /** The qualifications framework: its short name (NQF, NCQF) and highest level */
+  framework?: { name: string; top: number };
   csrf_token: string;
 }
 

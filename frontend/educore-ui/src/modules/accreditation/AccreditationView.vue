@@ -8,7 +8,7 @@ import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref } from "vue";
-import { formatDate } from "@/core/format";
+import { formatDate, framework } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
@@ -89,7 +89,7 @@ async function storeRules() {
 
 <template>
   <section class="list-page">
-    <PageHeader title="Accreditation" subtitle="Each programme's accreditation, qualification and NQF levels">
+    <PageHeader title="Accreditation" :subtitle="`Each programme's accreditation, qualification and ${framework()} levels`">
       <EcTabs v-model="tab" :tabs="tabs" label="Programmes" class="tabs" />
       <template v-if="canEdit" #actions>
         <EcButton label="Rules" variant="secondary" @click="openRules" />
@@ -115,7 +115,7 @@ async function storeRules() {
       </template>
       <template #cell-name="{ row: r }">
         <span class="who">{{ row(r).name }}</span>
-        <span class="sub">{{ [row(r).code, row(r).qualification, row(r).nqf_level ? `NQF ${row(r).nqf_level}` : ""].filter(Boolean).join(" · ") }}</span>
+        <span class="sub">{{ [row(r).code, row(r).qualification, row(r).nqf_level ? `${framework()} ${row(r).nqf_level}` : ""].filter(Boolean).join(" · ") }}</span>
       </template>
       <template #cell-bodies="{ row: r }">{{ row(r).bodies.join(", ") }}</template>
       <template #cell-until="{ row: r }">{{ formatDate(row(r).until) }}</template>

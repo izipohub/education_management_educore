@@ -7,7 +7,7 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
-import { formatDate, fromIsoDate, toIsoDate } from "@/core/format";
+import { formatDate, framework, frameworkTop, fromIsoDate, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -177,7 +177,7 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
             <template v-for="r in data.records" :key="r.name">
             <tr :class="{ past: !r.in_force, 'has-conditions': r.conditions }">
               <td>{{ r.body }}</td>
-              <td>{{ r.status }}<span v-if="r.nqf_level" class="sub">NQF {{ r.nqf_level }}</span></td>
+              <td>{{ r.status }}<span v-if="r.nqf_level" class="sub">{{ framework() }} {{ r.nqf_level }}</span></td>
               <td>{{ breakable(r.reference) }}</td>
               <td>{{ period(r) }}</td>
               <td class="num ec-nowrap">
@@ -211,7 +211,7 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
               <th>Code</th>
               <th>Course</th>
               <th class="num">Year</th>
-              <th class="num">NQF</th>
+              <th class="num">{{ framework() }}</th>
               <th class="num">Credits</th>
             </tr>
           </thead>
@@ -232,7 +232,7 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
       <EcPanel title="Qualification">
         <dl class="ec-facts stacked">
           <div><dt>Type</dt><dd>{{ data.qualification ?? "Not set" }}</dd></div>
-          <div><dt>NQF level</dt><dd>{{ data.nqf_level ?? "Not set" }}</dd></div>
+          <div><dt>{{ framework() }} level</dt><dd>{{ data.nqf_level ?? "Not set" }}</dd></div>
           <div><dt>Total credits</dt><dd>{{ data.credits ?? "Not set" }}</dd></div>
           <div v-if="data.duration"><dt>Minimum duration</dt><dd>{{ data.duration }} years</dd></div>
         </dl>
@@ -267,8 +267,8 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
       <EcField label="Decided on" for="r-decided">
         <DatePicker v-model="form.accredited_on" input-id="r-decided" date-format="dd-mm-yy" show-icon fluid />
       </EcField>
-      <EcField label="NQF level registered" for="r-nqf">
-        <InputNumber v-model="form.nqf_level" input-id="r-nqf" :min="1" :max="10" :use-grouping="false" fluid />
+      <EcField :label="`${framework()} level registered`" for="r-nqf">
+        <InputNumber v-model="form.nqf_level" input-id="r-nqf" :min="1" :max="frameworkTop()" :use-grouping="false" fluid />
       </EcField>
     </div>
     <div class="pair">
@@ -297,8 +297,8 @@ const courseCredits = computed(() => (data.value?.courses ?? []).reduce((sum, c)
       <Select v-model="qualification.type" input-id="q-type" :options="data?.qualification_types ?? []" show-clear fluid />
     </EcField>
     <div class="pair">
-      <EcField label="NQF level" for="q-nqf">
-        <InputNumber v-model="qualification.nqf" input-id="q-nqf" :min="1" :max="10" :use-grouping="false" fluid />
+      <EcField :label="`${framework()} level`" for="q-nqf">
+        <InputNumber v-model="qualification.nqf" input-id="q-nqf" :min="1" :max="frameworkTop()" :use-grouping="false" fluid />
       </EcField>
       <EcField label="Total credits" for="q-credits">
         <InputNumber v-model="qualification.credits" input-id="q-credits" :min="0" :use-grouping="false" fluid />

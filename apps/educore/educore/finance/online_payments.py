@@ -26,6 +26,7 @@ import frappe
 import requests
 from frappe import _
 from frappe.utils import add_to_date, flt, get_datetime, now_datetime
+from educore.institution import money
 
 SETTINGS = "Online Payment Settings"
 DOCTYPE = "Online Payment"
@@ -46,7 +47,11 @@ PAID_CODE = "000"
 WAITING_CODES = ("001", "003", "005", "007", "900")
 OUTCOME = {"901": NOT_PAID, "903": EXPIRED, "904": CANCELLED}
 #: the smallest and largest amount one payment may be (a typing slip is not sent to DPO)
-LOWEST, HIGHEST = 10.0, 500000.0
+def limits() -> tuple[float, float]:
+	"""The smallest and largest online payment (Institution Settings; default 10 to 500,000)"""
+	from educore.institution import rules
+
+	return rules.number("online_payment_lowest") or 10.0, rules.number("online_payment_highest") or 500000.0
 
 
 class DPOError(Exception):
@@ -107,8 +112,9 @@ def start(purpose: str, amount: float, user: str, student: str | None = None, ap
 	s = settings()
 	check_currency(s)
 	amount = round(flt(amount), 2)
-	if amount < LOWEST or amount > HIGHEST:
-		frappe.throw(_("Pay between N$ {0} and N$ {1} at a time").format(int(LOWEST), int(HIGHEST)))
+	lowest, highest = limits()
+	if amount < lowest or amount > highest:
+		frappe.throw(_("Pay between {0} and {1} at a time").format(money.fmt(lowest), money.fmt(highest)))
 	payer, email, customer = _payer(purpose, student, applicant)
 	doc = frappe.get_doc(
 		{
@@ -119,7 +125,7 @@ def start(purpose: str, amount: float, user: str, student: str | None = None, ap
 			"customer": customer,
 			"payer_name": payer.get("name"),
 			"amount": amount,
-			"currency": s.currency or "NAD",
+			"currency": s.currency or money.currency(),
 			"status": STARTED,
 			"started_by": user,
 			"test_mode": 1 if s.test_mode else 0,
@@ -308,7 +314,7 @@ def _tell(doc):
 	link = "/application" if doc.purpose == APPLICATION else "/my-studies/fees"
 	notifications.post(
 		doc.started_by,
-		_("Payment received: N$ {0}").format(frappe.utils.fmt_money(doc.amount, precision=2)),
+		_("Payment received: {0}").format(money.fmt(doc.amount)),
 		_("Your {0} payment {1} was received. Thank you.").format(_(doc.purpose).lower(), doc.name),
 		link,
 		doc,

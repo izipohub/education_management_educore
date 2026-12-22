@@ -10,7 +10,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { formatDate, formatMoney, formatMoneyCompact, fromIsoDate, toIsoDate, today } from "@/core/format";
+import { formatDate, formatMoney, formatMoneyCompact, fromIsoDate, moneySymbol, today, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -599,7 +599,7 @@ async function confirmTables() {
             </SettingRow>
             <table class="ec-table brackets">
               <thead>
-                <tr><th>Income over (N$)</th><th>Rate</th><th></th></tr>
+                <tr><th>Income over ({{ moneySymbol() }})</th><th>Rate</th><th></th></tr>
               </thead>
               <tbody>
                 <tr v-for="(b, i) in t.brackets" :key="i">
@@ -618,7 +618,7 @@ async function confirmTables() {
             </SettingRow>
             <table class="ec-table brackets">
               <thead>
-                <tr><th>From</th><th>Monthly ceiling (N$)</th><th></th></tr>
+                <tr><th>From</th><th>Monthly ceiling ({{ moneySymbol() }})</th><th></th></tr>
               </thead>
               <tbody>
                 <tr v-for="(c, i) in t.ceilings" :key="i">
@@ -642,7 +642,7 @@ async function confirmTables() {
               <InputNumber v-model="t.pension_employer_rate" input-id="pension-employer" :min="0" :max="100" :max-fraction-digits="2" suffix="%" :disabled="!tables.can_edit" fluid />
             </SettingRow>
             <SettingRow label="Deductible for PAYE, at most a year" for="pension-cap">
-              <InputNumber v-model="t.pension_tax_cap" input-id="pension-cap" :min="0" prefix="N$ " :disabled="!tables.can_edit" fluid />
+              <InputNumber v-model="t.pension_tax_cap" input-id="pension-cap" :min="0" :prefix="`${moneySymbol()} `" :disabled="!tables.can_edit" fluid />
             </SettingRow>
             <template v-if="tables.can_edit" #footer>
               <EcButton label="Save tax tables" variant="primary" size="sm" :loading="busy" @click="saveTables" />
@@ -711,10 +711,10 @@ async function confirmTables() {
         <Select v-model="adj.kind" input-id="adj-kind" :options="KINDS" fluid />
       </EcField>
       <EcField label="Amount" for="adj-amount" hint="Negative to deduct">
-        <InputNumber v-model="adj.amount" input-id="adj-amount" prefix="N$ " :max-fraction-digits="2" fluid />
+        <InputNumber v-model="adj.amount" input-id="adj-amount" :prefix="`${moneySymbol()} `" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Of which basic salary" for="adj-basic" hint="Pension and Social Security are worked out on this part">
-        <InputNumber v-model="adj.basic_amount" input-id="adj-basic" prefix="N$ " :max-fraction-digits="2" fluid />
+        <InputNumber v-model="adj.basic_amount" input-id="adj-basic" :prefix="`${moneySymbol()} `" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Reason" for="adj-reason">
         <Textarea id="adj-reason" v-model="adj.reason" rows="2" auto-resize fluid />
@@ -752,16 +752,16 @@ async function confirmTables() {
         <DatePicker v-model="form.from" input-id="salary-from" date-format="dd-mm-yy" show-icon fluid />
       </EcField>
       <EcField label="Basic salary" for="salary-basic">
-        <InputNumber v-model="form.basic" input-id="salary-basic" :min="0" prefix="N$ " :max-fraction-digits="2" fluid />
+        <InputNumber v-model="form.basic" input-id="salary-basic" :min="0" :prefix="`${moneySymbol()} `" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Housing allowance" for="salary-housing">
-        <InputNumber v-model="form.housing_allowance" input-id="salary-housing" :min="0" prefix="N$ " :max-fraction-digits="2" fluid />
+        <InputNumber v-model="form.housing_allowance" input-id="salary-housing" :min="0" :prefix="`${moneySymbol()} `" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Transport allowance" for="salary-transport">
-        <InputNumber v-model="form.transport_allowance" input-id="salary-transport" :min="0" prefix="N$ " :max-fraction-digits="2" fluid />
+        <InputNumber v-model="form.transport_allowance" input-id="salary-transport" :min="0" :prefix="`${moneySymbol()} `" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Other allowance" for="salary-other">
-        <InputNumber v-model="form.other_allowance" input-id="salary-other" :min="0" prefix="N$ " :max-fraction-digits="2" fluid />
+        <InputNumber v-model="form.other_allowance" input-id="salary-other" :min="0" :prefix="`${moneySymbol()} `" :max-fraction-digits="2" fluid />
       </EcField>
       <label class="check"><Checkbox v-model="form.pension_member" binary input-id="salary-pension" /> Member of the pension fund</label>
       <EcField label="Note" for="salary-note">

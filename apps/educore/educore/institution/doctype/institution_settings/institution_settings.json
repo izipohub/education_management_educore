@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-21 15:00:00.000000",
+ "modified": "2026-12-21 19:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -142,21 +142,18 @@
    "fieldname": "claim_rate_teaching",
    "fieldtype": "Currency",
    "label": "Part-time teaching, per hour",
-   "options": "NAD",
    "default": "350"
   },
   {
    "fieldname": "claim_rate_invigilation",
    "fieldtype": "Currency",
    "label": "Invigilation, per hour",
-   "options": "NAD",
    "default": "150"
   },
   {
    "fieldname": "claim_rate_marking",
    "fieldtype": "Currency",
    "label": "Marking, per script",
-   "options": "NAD",
    "default": "25"
   },
   {
@@ -304,7 +301,6 @@
    "fieldname": "cash_up_note_over",
    "fieldtype": "Currency",
    "label": "A cash-up difference above this needs the cashier's explanation",
-   "options": "NAD",
    "default": "0"
   },
   {
@@ -352,6 +348,19 @@
    "fieldtype": "Check",
    "label": "A new sponsorship needs the Sponsorships approval before the student's fees move to the sponsor (never by the person who recorded it)",
    "default": "1"
+  },
+  {
+   "fieldname": "online_payment_lowest",
+   "fieldtype": "Float",
+   "label": "Smallest online payment",
+   "default": "10",
+   "description": "In the university's currency; online payments outside these amounts are refused before the card page"
+  },
+  {
+   "fieldname": "online_payment_highest",
+   "fieldtype": "Float",
+   "label": "Largest online payment",
+   "default": "500000"
   },
   {
    "fieldname": "fee_sales_taxes",
@@ -552,6 +561,40 @@
    "description": "The census date: a student registered by then and still studying on it is counted."
   },
   {
+   "fieldname": "framework_name",
+   "fieldtype": "Data",
+   "label": "Qualifications framework",
+   "default": "NQF",
+   "description": "Its short name as it appears on screens, documents and returns: NQF, NCQF, ZQF"
+  },
+  {
+   "fieldname": "framework_top_level",
+   "fieldtype": "Int",
+   "label": "Its highest level",
+   "default": "10"
+  },
+  {
+   "fieldname": "qualifications_regulator",
+   "fieldtype": "Data",
+   "label": "Qualifications regulator",
+   "default": "qualifications authority, NQA",
+   "description": "Words that name it in an accreditation's body, separated by commas: its accreditations make the qualifications return"
+  },
+  {
+   "fieldname": "training_regulator",
+   "fieldtype": "Data",
+   "label": "Vocational training regulator",
+   "default": "training authority, NTA",
+   "description": "Likewise, for the vocational training return; empty: none"
+  },
+  {
+   "fieldname": "certificate_signatories",
+   "fieldtype": "Small Text",
+   "label": "Who signs certificates",
+   "default": "Vice-Chancellor\nDean\nRegistrar",
+   "description": "One title a line, left to right. A line that starts with Dean shows the faculty under it."
+  },
+  {
    "fieldname": "positions_section",
    "fieldtype": "Section Break",
    "label": "Positions and permissions"
@@ -657,6 +700,8 @@
   "sponsor_payments_by_remittance",
   "financial_year_start",
   "sponsorships_need_approval",
+  "online_payment_lowest",
+  "online_payment_highest",
   "fee_sales_taxes",
   "academic_integrity_section",
   "register_due_days",
@@ -690,6 +735,11 @@
   "returns_section",
   "returns_period",
   "returns_census",
+  "framework_name",
+  "framework_top_level",
+  "qualifications_regulator",
+  "training_regulator",
+  "certificate_signatories",
   "positions_section",
   "positions_follow_educore"
  ]

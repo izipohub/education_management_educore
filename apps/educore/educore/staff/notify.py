@@ -7,6 +7,7 @@ from frappe.utils import escape_html, formatdate, get_fullname
 
 from educore.academics.notify import app_url
 from educore.admissions.notify import _deliver, university
+from educore.institution import money
 
 
 def _body(first_name: str, paragraphs: list[str], page: str) -> str:
@@ -83,7 +84,7 @@ def payroll_submitted(doc):
 	for user in users:
 		if user == doc.prepared_by or not frappe.db.get_value("User", user, "enabled"):
 			continue
-		lines = [_("{0} has prepared the payroll for {1}: {2} staff, net pay N${3}.").format(get_fullname(doc.prepared_by), _month(doc), doc.staff_count, frappe.format(doc.total_net, {"fieldtype": "Float", "precision": 2}))]
+		lines = [_("{0} has prepared the payroll for {1}: {2} staff, net pay {3}.").format(get_fullname(doc.prepared_by), _month(doc), doc.staff_count, money.fmt(doc.total_net))]
 		_deliver(user, subject, _body(_first(user), lines, "payroll"), doc)
 
 
@@ -123,7 +124,7 @@ def carried_leave_warning(employee: str, days: float, until):
 
 def _salary(doc) -> str:
 	total = frappe.utils.flt(doc.basic) + sum(frappe.utils.flt(doc.get(f)) for f in ("housing_allowance", "transport_allowance", "other_allowance"))
-	return "N$" + frappe.format(frappe.utils.flt(total, 2), {"fieldtype": "Float", "precision": 2})
+	return money.fmt(total)
 
 
 def salary_change_asked(doc):

@@ -5,6 +5,7 @@ from frappe.sessions import get_csrf_token
 
 from educore import assistant
 from educore.access import approvals
+from educore.institution import framework, money
 from educore.staff import attendance, leave
 
 
@@ -46,6 +47,10 @@ def me() -> dict:
 		"viewing_by": _viewer(),
 		# the university's time zone: "today" and deadlines in the app follow it, not the browser's
 		"time_zone": frappe.utils.get_system_timezone(),
+		# the university's currency, for amounts in the app (educore.institution.money)
+		"currency": {"code": money.currency(), "symbol": money.symbol()},
+		# the qualifications framework's name (NQF, NCQF, ZQF) and highest level
+		"framework": framework.as_dict(),
 		"csrf_token": get_csrf_token(),
 	}
 

@@ -21,6 +21,7 @@ from frappe.utils import add_months, cint, flt, getdate, now_datetime, nowdate
 
 from educore.access import approvals
 from educore.institution import rules
+from educore.institution import money
 
 REQUEST_ROLES = ("Student Fees Officer", "Finance Officer", "Bursar")
 APPROVAL = "fee_correction"
@@ -42,7 +43,7 @@ def _save(doc):
 
 
 def _nad(amount) -> str:
-	return frappe.format(flt(amount), {"fieldtype": "Currency", "options": "NAD"})
+	return money.fmt(amount)
 
 
 def can_request(user: str | None = None) -> bool:

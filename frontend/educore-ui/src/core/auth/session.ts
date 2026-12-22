@@ -1,4 +1,4 @@
-import { setTimeZone } from "@/core/format";
+import { setCurrency, setFramework, setTimeZone } from "@/core/format";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { ApiError, get, post, setCsrfToken } from "@/core/api/client";
@@ -31,6 +31,8 @@ export const useSession = defineStore("session", () => {
       const data = await get<Me>("educore.api.v1.session.me");
       me.value = data;
       setTimeZone(data.time_zone);
+      setCurrency(data.currency);
+      setFramework(data.framework);
       setCsrfToken(data.csrf_token);
       markSignedIn(true);
       connection.unreachable = false;

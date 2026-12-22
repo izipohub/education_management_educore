@@ -5,7 +5,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -226,7 +226,7 @@ async function lift() {
   </RecordPage>
 
   <EcModal :open="refunding" title="Refund the credit" :description="`${data?.student_name ?? ''}: the Bursar approves or rejects it`" @update:open="(v: boolean) => (refunding = v)">
-    <EcField label="Amount (N$)" for="refund-amount" :hint="data ? `Up to ${formatMoney(data.credit_balance)}` : undefined">
+    <EcField :label="`Amount (${moneySymbol()})`" for="refund-amount" :hint="data ? `Up to ${formatMoney(data.credit_balance)}` : undefined">
       <InputNumber v-model="refundAmount" input-id="refund-amount" :min="0" :max="data?.credit_balance" :max-fraction-digits="2" fluid />
     </EcField>
     <EcField label="Reason" for="refund-reason" hint="The Bursar decides on this">
@@ -256,7 +256,7 @@ async function lift() {
       <EcField label="Waive" for="waiver-kind">
         <Select v-model="waive" input-id="waiver-kind" :options="[...WAIVE_KINDS]" fluid />
       </EcField>
-      <EcField v-if="waive !== 'Late registration fee'" :label="waive === 'Amount' ? 'Amount (N$)' : 'Percent of the year\'s fees'" for="waiver-value">
+      <EcField v-if="waive !== 'Late registration fee'" :label="waive === 'Amount' ? `Amount (${moneySymbol()})` : 'Percent of the year\'s fees'" for="waiver-value">
         <InputNumber v-model="waiverValue" input-id="waiver-value" :min="0" :max="waive === 'Amount' ? undefined : 100" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Reason" for="waiver-reason" hint="The Bursar decides on this">

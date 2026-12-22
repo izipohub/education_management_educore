@@ -24,6 +24,7 @@ import os
 import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, now_datetime, nowdate
+from educore.institution import money
 
 REPORTED, INVESTIGATING, NOTIFIED, HEARING, DECIDED, APPEALED, CLOSED, DISMISSED = (
 	"Reported", "Investigating", "Notified", "Hearing", "Decided", "Appealed", "Closed", "Dismissed",
@@ -366,7 +367,7 @@ def describe(doc) -> str:
 	if doc.finding == NOT_RESPONSIBLE:
 		return _("Not responsible")
 	if doc.sanction == FINE:
-		return _("Fine of N$ {0}").format(frappe.utils.fmt_money(doc.fine, precision=2))
+		return _("Fine of {0}").format(money.fmt(doc.fine))
 	if doc.sanction == SUSPENSION:
 		return _("Suspension from {0} to {1}").format(frappe.utils.formatdate(doc.suspended_from), frappe.utils.formatdate(doc.suspended_until))
 	return _(doc.sanction or "")

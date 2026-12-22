@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 20:00:00.000000",
- "modified": "2026-12-07 20:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -36,14 +36,12 @@
    "fieldname": "rate",
    "fieldtype": "Currency",
    "label": "Estimated Price Each",
-   "options": "NAD",
    "in_list_view": 1
   },
   {
    "fieldname": "amount",
    "fieldtype": "Currency",
    "label": "Estimated Amount",
-   "options": "NAD",
    "read_only": 1,
    "in_list_view": 1
   }

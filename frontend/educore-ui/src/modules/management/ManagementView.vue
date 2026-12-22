@@ -3,7 +3,7 @@ import Message from "primevue/message";
 import Select from "primevue/select";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { formatDate } from "@/core/format";
+import { formatDate, moneySymbol } from "@/core/format";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
@@ -81,7 +81,7 @@ function lastTip(m: Measure, campus: string): string | undefined {
 }
 /** the export value: the figure as a plain number Excel can add up */
 const raw = (v: number | null | undefined, kind: string) =>
-  v === null || v === undefined ? "" : kind === "percent" ? `${v}%` : kind === "money" ? `N$ ${v}` : String(v);
+  v === null || v === undefined ? "" : kind === "percent" ? `${v}%` : kind === "money" ? `${moneySymbol()} ${v}` : String(v);
 </script>
 
 <template>

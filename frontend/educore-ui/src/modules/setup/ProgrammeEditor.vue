@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { framework, frameworkTop } from "@/core/format";
 import { Plus, X } from "@lucide/vue";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
@@ -33,7 +34,7 @@ function save() {
 </script>
 
 <template>
-  <DetailPane :title="programme.name" :subtitle="[programme.code, programme.qualification, programme.nqf_level ? `NQF ${programme.nqf_level}` : ''].filter(Boolean).join(' · ')">
+  <DetailPane :title="programme.name" :subtitle="[programme.code, programme.qualification, programme.nqf_level ? `${framework()} ${programme.nqf_level}` : ''].filter(Boolean).join(' · ')">
     <DetailSection title="Level">
       <SelectButton v-model="form.level" :options="['Undergraduate', 'Postgraduate']" :allow-empty="false" aria-label="Level of study" size="small" />
     </DetailSection>
@@ -56,8 +57,8 @@ function save() {
 
     <DetailSection title="Prior qualification">
       <div class="grid">
-        <EcField label="NQF level at least" for="pg-nqf" hint="Empty: no minimum">
-          <InputNumber v-model="form.min_prior_nqf" input-id="pg-nqf" :min="0" :max="10" fluid />
+        <EcField :label="`${framework()} level at least`" for="pg-nqf" hint="Empty: no minimum">
+          <InputNumber v-model="form.min_prior_nqf" input-id="pg-nqf" :min="0" :max="frameworkTop()" fluid />
         </EcField>
         <EcField label="Average at least" for="pg-avg" hint="Empty: no minimum">
           <InputNumber v-model="form.min_prior_average" input-id="pg-avg" :min="0" :max="100" suffix="%" fluid />

@@ -31,6 +31,7 @@ from frappe.utils import add_days, cint, flt, get_first_day, get_last_day, getda
 
 from educore.access import approvals
 from educore.staff import leave
+from educore.institution import money
 
 DRAFT, SUBMITTED, APPROVED, RETURNED = "Draft", "Submitted", "Approved", "Returned"
 REGULAR, OFF_CYCLE = "Regular", "Off-cycle"
@@ -88,7 +89,7 @@ def _signature(doc) -> str:
 def validate_settings(doc):
 	overs = [flt(b.over) for b in doc.tax_brackets]
 	if not overs or min(overs) != 0:
-		frappe.throw(_("The PAYE brackets must start at N$0"))
+		frappe.throw(_("The PAYE brackets must start at 0"))
 	if len(set(overs)) != len(overs):
 		frappe.throw(_("Two PAYE brackets start at the same amount"))
 	if any(not 0 <= flt(b.rate) <= 100 for b in doc.tax_brackets):
@@ -334,7 +335,7 @@ def withdraw_change(name: str):
 
 
 def _money(v) -> str:
-	return frappe.format(flt(v, 2), {"fieldtype": "Float", "precision": 2})
+	return money.fmt(v)
 
 
 def changes_since(doc) -> list[dict]:
@@ -365,7 +366,7 @@ def changes_since(doc) -> list[dict]:
 		old, new = salary_of(employee, then_end), salary_of(employee, now_end)
 		if old and new and old.name != new.name and total(old) != total(new):
 			out.append(
-				{**row, "kind": "salary", "detail": _("Salary changed from N${0} to N${1} a month, from {2}").format(
+				{**row, "kind": "salary", "detail": _("Salary changed from {0} to {1} a month, from {2}").format(
 					_money(total(old)), _money(total(new)), getdate(new.from_date).strftime("%d %B %Y")
 				)}
 			)
@@ -995,12 +996,12 @@ def record_export(doc, rows: list[dict], content: bytes, reason: str | None = No
 		frappe.throw(_("Finance downloads the bank payment list, not whoever prepared the payroll"), frappe.PermissionError)
 	if doc.exports and not (reason or "").strip():
 		frappe.throw(_("The payment list was already downloaded: say why it is needed again"))
-	line = _("{0} {1} ({2}): {3} staff, N$ {4}, file {5}{6}").format(
+	line = _("{0} {1} ({2}): {3} staff, {4}, file {5}{6}").format(
 		now_datetime().strftime("%Y-%m-%d %H:%M"),
 		get_fullname(frappe.session.user),
 		frappe.session.user,
 		len(rows),
-		frappe.utils.fmt_money(sum(r["amount"] for r in rows), precision=2),
+		money.fmt(sum(r["amount"] for r in rows)),
 		hashlib.sha256(content).hexdigest()[:12],
 		f"; {reason.strip()}" if (reason or "").strip() else "",
 	)
@@ -1027,7 +1028,7 @@ def payslips(employee: str) -> list[dict]:
 			"gross_pay": r.gross,
 			"total_deduction": r.total_deductions,
 			"net_pay": r.net,
-			"currency": "NAD",
+			"currency": money.currency(),
 		}
 		for r in rows
 	]
@@ -1052,7 +1053,9 @@ def payslip_pdf(line) -> bytes:
 	from educore.admissions.notify import university
 
 	settings = frappe.get_cached_doc(SETTINGS)
-	money = lambda v: fmt_money(flt(v), 2, "NAD")
+	from educore.institution.money import fmt as in_currency
+
+	money = lambda v: in_currency(v)  # noqa: E731
 	rows = lambda items: "".join(f"<tr><td>{escape_html(label)}</td><td class='n'>{money(v)}</td></tr>" for label, v in items if flt(v))
 	earnings = [(_("Basic salary"), line.basic), (_("Housing allowance"), line.housing_allowance), (_("Transport allowance"), line.transport_allowance), (_("Other allowance"), line.other_allowance), (_("Claims"), line.claims), (_("Adjustments"), line.adjustments)]
 	deductions = [(_("PAYE"), line.paye), (_("Social Security"), line.ssc_employee), (settings.pension_fund or _("Pension fund"), line.pension_employee)]

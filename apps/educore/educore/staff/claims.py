@@ -20,6 +20,7 @@ from frappe.utils import cint, flt, get_first_day, getdate, now_datetime, nowdat
 
 from educore.access import approvals
 from educore.institution import rules
+from educore.institution import money
 
 TEACHING, MARKING, INVIGILATION, EXAMINING = "Part-time teaching", "Marking", "Invigilation", "External examining"
 KINDS = (TEACHING, MARKING, INVIGILATION, EXAMINING)
@@ -188,7 +189,7 @@ def submit(kind: str, period=None, lines: list[dict] | None = None, appointment:
 	doc.set("lines", checked)
 	doc.total = flt(sum(line["amount"] for line in checked), 2)
 	_save(doc)
-	_tell(verifiers(doc), _("Claim to verify: {0}").format(doc.claimant_name), _("{0}, {1}").format(_(doc.kind), frappe.format(doc.total, {"fieldtype": "Currency", "options": "NAD"})), doc, "verify")
+	_tell(verifiers(doc), _("Claim to verify: {0}").format(doc.claimant_name), _("{0}, {1}").format(_(doc.kind), money.fmt(doc.total)), doc, "verify")
 	return doc.name
 
 

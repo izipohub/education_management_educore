@@ -7,7 +7,7 @@ import Textarea from "primevue/textarea";
 import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, reactive, ref } from "vue";
-import { formatMoney } from "@/core/format";
+import { formatMoney, moneySymbol } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
@@ -224,7 +224,7 @@ async function saveOffice() {
         </EcField>
       </div>
       <EcField label="Fee" for="cat-fee" hint="Invoiced to the student when they ask. 0: free">
-        <InputNumber v-model="form.fee" input-id="cat-fee" :min="0" prefix="N$ " :min-fraction-digits="2" :max-fraction-digits="2" fluid />
+        <InputNumber v-model="form.fee" input-id="cat-fee" :min="0" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="What to include" for="cat-guidance" hint="Shown to the student when they ask">
         <Textarea id="cat-guidance" v-model="form.guidance" rows="2" auto-resize fluid />

@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { computed, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { formatDate, formatMoney, toIsoDate, today } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol, today, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -318,7 +318,7 @@ const outcomes = [
           <Select v-model="decision.sanction" input-id="d-sanction" :options="sanctionOptions" placeholder="Choose" aria-label="Sanction" fluid />
         </EcField>
         <EcField v-if="decision.sanction === 'Fine'" label="Fine" for="d-fine" hint="Invoiced to the student's fee account">
-          <InputNumber v-model="decision.fine" input-id="d-fine" :min="0" prefix="N$ " :min-fraction-digits="2" fluid />
+          <InputNumber v-model="decision.fine" input-id="d-fine" :min="0" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" fluid />
         </EcField>
         <div v-if="decision.sanction === 'Suspension'" class="pair">
           <EcField label="From" for="d-from"><DatePicker v-model="decision.from" input-id="d-from" date-format="dd-mm-yy" fluid /></EcField>
@@ -351,7 +351,7 @@ const outcomes = [
           <Select v-model="appeal.sanction" input-id="a-sanction" :options="SANCTIONS" placeholder="Choose" aria-label="New sanction" fluid />
         </EcField>
         <EcField v-if="appeal.sanction === 'Fine'" label="Fine" for="a-fine">
-          <InputNumber v-model="appeal.fine" input-id="a-fine" :min="0" prefix="N$ " :min-fraction-digits="2" fluid />
+          <InputNumber v-model="appeal.fine" input-id="a-fine" :min="0" :prefix="`${moneySymbol()} `" :min-fraction-digits="2" fluid />
         </EcField>
         <div v-if="appeal.sanction === 'Suspension'" class="pair">
           <EcField label="From" for="a-from"><DatePicker v-model="appeal.from" input-id="a-from" date-format="dd-mm-yy" fluid /></EcField>

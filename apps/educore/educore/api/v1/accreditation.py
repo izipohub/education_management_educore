@@ -124,9 +124,11 @@ def programme(name: str) -> dict:
 
 
 def _level(value) -> int | None:
+	from educore.institution import framework
+
 	level = cint(value)
-	if level and not 1 <= level <= 10:
-		frappe.throw(_("The NQF level is between 1 and 10"))
+	if level and not 1 <= level <= framework.top():
+		frappe.throw(_("The {0} level is between 1 and {1}").format(framework.name(), framework.top()))
 	return level or None
 
 

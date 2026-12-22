@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils import flt
 
 from educore.procurement import requests
+from educore.institution import money
 
 
 def _request(name):
@@ -48,16 +49,16 @@ def check_order(doc, method=None):
 	limit = flt(request.total) * (1 + flt(requests.settings().order_tolerance) / 100)
 	if ordered > limit + 0.005:
 		frappe.throw(
-			_("Orders for {0} would come to N${1}, more than the approved N${2} and its tolerance: the requester sends a new request for the rest").format(
-				request.name, frappe.format(ordered, {"fieldtype": "Float", "precision": 2}), frappe.format(request.total, {"fieldtype": "Float", "precision": 2})
+			_("Orders for {0} would come to {1}, more than the approved {2} and its tolerance: the requester sends a new request for the rest").format(
+				request.name, money.fmt(ordered), money.fmt(request.total)
 			)
 		)
 	needed = requests.quotes_for(max(flt(request.total), ordered))
 	if needed == requests.BID:
 		if not bid_resolution(request.name):
 			frappe.throw(
-				_("Above N${0} the bid committee decides: record its resolution on purchase request {1} first").format(
-					frappe.format(requests.settings().three_quote_limit, {"fieldtype": "Float", "precision": 0}), request.name
+				_("Above {0} the bid committee decides: record its resolution on purchase request {1} first").format(
+					money.fmt(requests.settings().three_quote_limit), request.name
 				)
 			)
 	else:

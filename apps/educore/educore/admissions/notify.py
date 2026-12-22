@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 import frappe
 from frappe import _
 from frappe.utils import escape_html, formatdate, get_url
+from educore.institution import money
 
 #: event: (subject, paragraphs); {placeholders} are filled from _context()
 TEMPLATES = {
@@ -123,8 +124,8 @@ def _context(doc, extra: dict) -> dict:
 		"conditions_paragraph": _("This offer is subject to the following conditions: {0}").format(conditions) if conditions else "",
 		"reason_paragraph": _("Reason: {0}").format(reason) if reason else "",
 		"fee_paragraph": (
-			_("If you have not yet paid the application fee of N$ {0}, please pay it with {1} as the payment reference.").format(
-				frappe.utils.fmt_money(fee, precision=2), doc.name
+			_("If you have not yet paid the application fee of {0}, please pay it with {1} as the payment reference.").format(
+				money.fmt(fee), doc.name
 			)
 			if fee and doc.get("educore_fee_status") == "Unpaid"
 			else ""

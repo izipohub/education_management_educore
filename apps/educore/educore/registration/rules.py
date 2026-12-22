@@ -14,6 +14,7 @@ until the examinations module sets it.
 import frappe
 from frappe import _
 from frappe.utils import flt, fmt_money, getdate, nowdate
+from educore.institution import money
 
 DRAFT, SUBMITTED, RETURNED, APPROVED = "Draft", "Submitted", "Returned", "Approved"
 BLOCKING_STANDING = ("On hold", "Excluded")
@@ -330,7 +331,7 @@ def deposit_required(offering: str, academic_year: str, student: str | None = No
 
 
 def _nad(amount: float) -> str:
-	return f"N$ {fmt_money(amount, precision=2)}"
+	return money.fmt(amount)
 
 
 def blockers(student: str, offering: str, period) -> list[str]:

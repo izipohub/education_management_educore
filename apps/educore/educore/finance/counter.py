@@ -19,6 +19,7 @@ from frappe.utils import flt, get_datetime, getdate, now_datetime, nowdate
 
 from educore.access import approvals
 from educore.institution import rules
+from educore.institution import money
 
 RECEIPT_ROLES = ("Cashier",)
 SIGN = "cash_up"
@@ -38,7 +39,7 @@ def _save(doc):
 
 
 def _nad(amount) -> str:
-	return frappe.format(flt(amount), {"fieldtype": "Currency", "options": "NAD"})
+	return money.fmt(amount)
 
 
 def methods() -> list[str]:

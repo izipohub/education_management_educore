@@ -13,6 +13,7 @@
 import frappe
 from frappe import _
 from frappe.utils import flt, fmt_money, nowdate
+from educore.institution import money
 
 ACTIVE, LIFTED = "Active", "Lifted"
 FINANCE, REGISTRY, STUDENT_AFFAIRS, ACCOMMODATION, LIBRARY = "Finance", "Registry", "Student Affairs", "Accommodation", "Library"
@@ -38,7 +39,7 @@ def contact(office: str) -> str:
 
 
 def _nad(amount: float) -> str:
-	return f"N$ {fmt_money(amount, precision=2)}"
+	return money.fmt(amount)
 
 
 def owing(student: str) -> float:

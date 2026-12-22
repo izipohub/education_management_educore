@@ -8,7 +8,7 @@ import Textarea from "primevue/textarea";
 import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { onMounted, ref } from "vue";
-import { formatDate, formatMoney, toIsoDate } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol, toIsoDate } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -196,7 +196,7 @@ async function reopen(c: Closure) {
         <legend>Booking</legend>
         <label><ToggleSwitch v-model="room.needs_approval" /> Bookings wait for the Facilities Manager's approval</label>
         <label><ToggleSwitch v-model="room.for_hire" /> Hired out to outside organisations</label>
-        <label v-if="room.for_hire" class="computers">Rate an hour <InputNumber v-model="room.hire_rate" prefix="N$ " :min="0" :min-fraction-digits="2" aria-label="Rate an hour" /></label>
+        <label v-if="room.for_hire" class="computers">Rate an hour <InputNumber v-model="room.hire_rate" :prefix="`${moneySymbol()} `" :min="0" :min-fraction-digits="2" aria-label="Rate an hour" /></label>
       </fieldset>
       <EcField label="Safety rules" for="room-safety" hint="For a laboratory or workshop: a booker confirms reading them">
         <Textarea id="room-safety" v-model="room.safety_rules" rows="3" auto-resize fluid />

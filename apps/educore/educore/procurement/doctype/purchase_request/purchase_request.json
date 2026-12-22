@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 20:00:00.000000",
- "modified": "2026-12-16 16:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -101,7 +101,6 @@
    "fieldname": "total",
    "fieldtype": "Currency",
    "label": "Estimated Total",
-   "options": "NAD",
    "read_only": 1,
    "in_list_view": 1
   },
@@ -127,7 +126,6 @@
    "fieldname": "budget",
    "fieldtype": "Currency",
    "label": "Unit's Budget",
-   "options": "NAD",
    "read_only": 1
   },
   {
@@ -138,7 +136,6 @@
    "fieldname": "budget_left",
    "fieldtype": "Currency",
    "label": "Left Before This Request",
-   "options": "NAD",
    "read_only": 1
   },
   {

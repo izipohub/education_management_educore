@@ -201,6 +201,7 @@ def options() -> dict:
 	"""Open intakes, the offerings and their entry requirements, subjects, grades and required documents"""
 	settings = rules.settings()
 	from educore.academics import accreditation
+	from educore.institution import framework
 
 	intakes = _open_intakes()
 	offerings = frappe.get_all(
@@ -258,6 +259,8 @@ def options() -> dict:
 		"max_file_size_mb": settings.max_file_size_mb,
 		"max_choices": rules.max_choices(),
 		"home_country": settings.home_country or "Namibia",
+		# the qualifications framework's name and highest level (Institution Settings)
+		"framework": framework.as_dict(),
 		# the university's own levels, results statement, regions and equity groups (educore.admissions.form_settings)
 		**form_settings.form(),
 		"countries": frappe.get_all("Country", pluck="name", order_by="name asc"),

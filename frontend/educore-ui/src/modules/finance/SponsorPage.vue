@@ -10,7 +10,7 @@ import { useToast } from "primevue/usetoast";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { sponsorStatementUrl } from "@/core/documents";
-import { formatDate, formatMoney } from "@/core/format";
+import { formatDate, formatMoney, moneySymbol } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
@@ -470,7 +470,7 @@ async function withdraw() {
       <EcField label="Pays" for="sponsored-cover">
         <Select v-model="cover" input-id="sponsored-cover" :options="COVERS" fluid />
       </EcField>
-      <EcField v-if="cover !== 'Full fees'" :label="cover === 'Amount' ? 'Amount (N$)' : 'Percent of the fees'" for="sponsored-value">
+      <EcField v-if="cover !== 'Full fees'" :label="cover === 'Amount' ? `Amount (${moneySymbol()})` : 'Percent of the fees'" for="sponsored-value">
         <InputNumber v-model="coverValue" input-id="sponsored-value" :min="0" :max="cover === 'Amount' ? undefined : 100" :max-fraction-digits="2" fluid />
       </EcField>
       <EcField label="Sponsor's reference" for="sponsored-reference" hint="Its bursary, loan or award number">

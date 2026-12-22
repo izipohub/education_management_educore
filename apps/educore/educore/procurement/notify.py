@@ -6,12 +6,13 @@ from frappe.utils import get_fullname
 
 from educore import notifications
 from educore.access import approvals
+from educore.institution import money
 
 SIGNED = _("Procurement")
 
 
 def _money(amount) -> str:
-	return "N$" + frappe.format(amount, {"fieldtype": "Float", "precision": 2})
+	return money.fmt(amount)
 
 
 def to_decide(doc):

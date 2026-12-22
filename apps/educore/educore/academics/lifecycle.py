@@ -11,6 +11,7 @@ import math
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
+from educore.institution import money
 
 DONE, CURRENT, UPCOMING, BLOCKED, PAUSED, ENDED = "done", "current", "upcoming", "blocked", "paused", "ended"
 #: the tone of the next step: blocking (nothing moves until it is cleared), an action to take, or for information
@@ -44,7 +45,8 @@ def _clear_of_money(lines: list[str], sees_fees: bool) -> list[str]:
 	"""Those who do not see fees learn that money stops registration, not how much"""
 	if sees_fees:
 		return lines
-	kept = [line for line in lines if "N$" not in line]
+	symbol = money.symbol()
+	kept = [line for line in lines if symbol not in line]
 	if len(kept) < len(lines):
 		kept.append(_("Fees: not financially cleared"))
 	return kept

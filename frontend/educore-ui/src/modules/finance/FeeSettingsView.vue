@@ -7,7 +7,7 @@ import Select from "primevue/select";
 import ToggleSwitch from "primevue/toggleswitch";
 import { useToast } from "primevue/usetoast";
 import { computed, onMounted, ref, watch } from "vue";
-import { formatDate } from "@/core/format";
+import { formatDate, moneySymbol } from "@/core/format";
 import EcButton from "@/core/ui/EcButton.vue";
 import EcPanel from "@/core/ui/EcPanel.vue";
 import EcSkeleton from "@/core/ui/EcSkeleton.vue";
@@ -130,7 +130,7 @@ const transcriptNeedsClearance = computed({
     <div v-else-if="!form" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
 
     <template v-else>
-      <EcPanel title="Application fees" note="N$, non-refundable">
+      <EcPanel title="Application fees" :note="`${moneySymbol()}, non-refundable`">
         <table class="fees">
           <thead>
             <tr><th scope="col"></th><th scope="col">Online</th><th scope="col">Paper form</th></tr>
@@ -178,14 +178,14 @@ const transcriptNeedsClearance = computed({
 
       <EcPanel title="Before registering">
         <SettingRow label="Outstanding balance allowed" help="Fees owed from earlier years above this block registration" for="outstanding">
-          <InputNumber v-model="form.registration.max_outstanding" input-id="outstanding" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+          <InputNumber v-model="form.registration.max_outstanding" input-id="outstanding" :min="0" :min-fraction-digits="2" :prefix="`${moneySymbol()} `" :disabled="!editable" fluid />
         </SettingRow>
         <SettingRow label="Registration deposit" for="deposit-type">
           <Select v-model="form.registration.deposit_type" input-id="deposit-type" :options="form.deposit_types" :disabled="!editable" fluid />
         </SettingRow>
         <SettingRow v-if="form.registration.deposit_type !== 'None'" :label="depositLabel" for="deposit">
           <InputNumber v-if="percent" v-model="form.registration.deposit_value" input-id="deposit" :min="0" :max="100" suffix=" %" show-buttons :disabled="!editable" fluid />
-          <InputNumber v-else v-model="form.registration.deposit_value" input-id="deposit" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+          <InputNumber v-else v-model="form.registration.deposit_value" input-id="deposit" :min="0" :min-fraction-digits="2" :prefix="`${moneySymbol()} `" :disabled="!editable" fluid />
         </SettingRow>
       </EcPanel>
 
@@ -207,7 +207,7 @@ const transcriptNeedsClearance = computed({
 
       <EcPanel title="Financial clearance">
         <SettingRow label="Owing allowed at clearance" help="A student owing more, or on hold, is not cleared" for="clear-owing">
-          <InputNumber v-model="form.registration.clearance_max_owing" input-id="clear-owing" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+          <InputNumber v-model="form.registration.clearance_max_owing" input-id="clear-owing" :min="0" :min-fraction-digits="2" :prefix="`${moneySymbol()} `" :disabled="!editable" fluid />
         </SettingRow>
         <SettingRow label="Graduation needs clearance" help="Completion and the award certificate only for cleared students" for="clear-grad">
           <ToggleSwitch v-model="needsClearance" input-id="clear-grad" :disabled="!editable" />
@@ -216,10 +216,10 @@ const transcriptNeedsClearance = computed({
           <ToggleSwitch v-model="transcriptNeedsClearance" input-id="clear-transcript" :disabled="!editable" />
         </SettingRow>
         <SettingRow label="Transcript fee" help="Per copy, invoiced when a student asks; 0 for free" for="transcript-fee">
-          <InputNumber v-model="form.registration.transcript_fee" input-id="transcript-fee" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+          <InputNumber v-model="form.registration.transcript_fee" input-id="transcript-fee" :min="0" :min-fraction-digits="2" :prefix="`${moneySymbol()} `" :disabled="!editable" fluid />
         </SettingRow>
         <SettingRow label="Student card replacement fee" help="Invoiced when a lost or damaged card is replaced; the first card and yearly renewals are free" for="card-fee">
-          <InputNumber v-model="form.registration.card_replacement_fee" input-id="card-fee" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+          <InputNumber v-model="form.registration.card_replacement_fee" input-id="card-fee" :min="0" :min-fraction-digits="2" :prefix="`${moneySymbol()} `" :disabled="!editable" fluid />
         </SettingRow>
         <SettingRow label="Free card reprints" help="Reprints of the same card free of charge (a printer jam); each one after these is invoiced the replacement fee" for="card-reprints">
           <InputNumber v-model="form.registration.free_card_reprints" input-id="card-reprints" :min="0" :max="99" :disabled="!editable" fluid />
@@ -265,7 +265,7 @@ const transcriptNeedsClearance = computed({
           :help="p.late_until ? `Late registration until ${formatDate(p.late_until)}` : 'No late registration this year'"
           :for="`late-${p.name}`"
         >
-          <InputNumber v-model="p.late_fee" :input-id="`late-${p.name}`" :min="0" :min-fraction-digits="2" prefix="N$ " :disabled="!editable" fluid />
+          <InputNumber v-model="p.late_fee" :input-id="`late-${p.name}`" :min="0" :min-fraction-digits="2" :prefix="`${moneySymbol()} `" :disabled="!editable" fluid />
         </SettingRow>
       </EcPanel>
 
