@@ -112,6 +112,8 @@ def run(name: str) -> dict:
 		"banks": sorted(banks.values(), key=lambda b: (not b["bank"], b["bank"])),
 		"no_bank": [l["employee_name"] for l in lines if not l["bank_ac_no"]],
 		"without_salary": payroll.without_salary(doc.period) if doc.status in (payroll.DRAFT, payroll.RETURNED) else [],
+		# Suspended or Inactive staff the run leaves out (Institution Settings suspended_staff_unpaid)
+		"left_off": payroll.left_off(doc.period) if doc.status in (payroll.DRAFT, payroll.RETURNED) else [],
 		"can_prepare": payroll.can_prepare() and doc.status in (payroll.DRAFT, payroll.RETURNED),
 		"can_off_cycle": payroll.can_prepare() and _off_cycle_on() and doc.status == payroll.APPROVED and doc.run_type != payroll.OFF_CYCLE,
 		"can_decide": payroll.can_decide(doc),
@@ -209,7 +211,9 @@ def payment_list(name: str, bank: str | None = None, format: str = "csv", reason
 	doc = frappe.get_doc("Payroll Run", name)
 	rows = payroll.payment_list(doc, bank or None)
 	header = [_("Bank"), _("Account holder"), _("Staff number"), _("Account number"), money.heading(_("Amount")), _("Reference")]
-	data = [[r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"]] for r in rows]
+	from educore.api.v1.export import safe_text
+
+	data = [[safe_text(v) for v in (r["bank"], r["name"], r["employee"], r["account"], r["amount"], r["reference"])] for r in rows]
 	stem = f"Payments {doc.name.removeprefix('PAY-')}" + (f" {bank}" if bank else "")
 	if format == "xlsx":
 		from frappe.utils.xlsxutils import make_xlsx

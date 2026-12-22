@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-21 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -69,6 +69,14 @@
    "fieldname": "for_students",
    "fieldtype": "Check",
    "label": "Shown To Students And Applicants"
+  },
+  {
+   "fieldname": "acknowledged_by",
+   "fieldtype": "Select",
+   "label": "Who must accept it",
+   "options": "Nobody\nStaff\nStudents\nStaff and students",
+   "default": "Nobody",
+   "description": "Each person asked once per version, when they sign in: a code of conduct, ICT acceptable use, student rules"
   },
   {
    "fieldname": "next_review",

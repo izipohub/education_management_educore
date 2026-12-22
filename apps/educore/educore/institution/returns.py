@@ -438,9 +438,11 @@ def as_xlsx(title: str, cols: list[dict], data: list[list]) -> bytes:
 
 
 def as_csv(cols: list[dict], data: list[list]) -> bytes:
+	from educore.api.v1.export import safe_text
+
 	out = io.StringIO()
 	writer = csv.writer(out)
 	writer.writerow([c["heading"] for c in cols])
 	for row in data:
-		writer.writerow(["" if v is None else (v.strftime("%Y-%m-%d") if isinstance(v, (datetime.date, datetime.datetime)) else v) for v in row])
+		writer.writerow(["" if v is None else (v.strftime("%Y-%m-%d") if isinstance(v, (datetime.date, datetime.datetime)) else safe_text(v)) for v in row])
 	return ("﻿" + out.getvalue()).encode()  # with a BOM, so Excel reads it as UTF-8

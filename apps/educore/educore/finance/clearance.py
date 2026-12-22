@@ -53,6 +53,18 @@ def owing(student: str) -> float:
 	)
 
 
+def owing_by_student(students: list[str]) -> dict[str, float]:
+	"""What each student owes, in one query (the clearance list of a whole university)"""
+	if not students:
+		return {}
+	rows = frappe.db.sql(
+		"""select student, sum(outstanding_amount) from `tabSales Invoice`
+		where docstatus = 1 and outstanding_amount > 0 and student in %(students)s group by student""",
+		{"students": tuple(students)},
+	)
+	return {student: flt(total, 2) for student, total in rows}
+
+
 def active_holds(student: str) -> list[dict]:
 	return frappe.get_all(
 		"Student Hold",

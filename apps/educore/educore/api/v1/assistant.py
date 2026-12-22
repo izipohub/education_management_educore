@@ -33,3 +33,11 @@ def draft(on_screen: str, wanted: str | None = None) -> dict:
 		return {"draft": assistant.draft(on_screen, wanted)}
 	except assistant.AssistantError as e:
 		frappe.throw(str(e))
+
+
+@frappe.whitelist(methods=["GET"])
+def about() -> dict:
+	"""What the chat tells the person: whether their own record is used, and who runs the AI service"""
+	_serves("ask")
+	s = assistant.settings()
+	return {"own_record": bool(s.get("include_own_record")), "processor": s.get("processor_name") or None}

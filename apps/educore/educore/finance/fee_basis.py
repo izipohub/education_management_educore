@@ -14,8 +14,11 @@ educore.api.v1.course_changes); on fees per year, a course change changes nothin
 """
 
 import frappe
+
 from frappe import _
 from frappe.utils import add_days, flt, fmt_money, getdate, nowdate
+
+from educore.finance import taxes
 
 PER_YEAR, PER_CREDIT, PER_MODULE = "Per year", "Per credit", "Per module"
 BASES = (PER_YEAR, PER_CREDIT, PER_MODULE)
@@ -169,6 +172,7 @@ def _extra_invoice(invoice, structure, registration, courses: list[str], referen
 		}
 	)
 	_append_tuition(extra, structure, registration.student, registration.program, courses)
+	taxes.apply(extra)
 	extra.insert(ignore_permissions=True)
 	extra.submit()
 	return extra.name

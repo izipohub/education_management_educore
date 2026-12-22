@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-08 15:00:00.000000",
- "modified": "2026-12-08 15:00:00.000000",
+ "modified": "2026-12-21 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -50,6 +50,19 @@
    "fieldtype": "Check",
    "label": "Answers Applicants and Students",
    "default": "1"
+  },
+  {
+   "fieldname": "include_own_record",
+   "fieldtype": "Check",
+   "label": "Answers may use the person's own record",
+   "default": "0",
+   "description": "Off: only published information (programmes, fees, dates) is sent to the AI service. On: the asker's own application or studies, fees and holds go into the question too. That is personal data leaving the university: record the service below in the data protection register."
+  },
+  {
+   "fieldname": "processor_name",
+   "fieldtype": "Data",
+   "label": "Who runs the AI service",
+   "description": "For the data protection register and the notice in the chat, e.g. the university's own server, or the company that hosts the model"
   },
   {
    "fieldname": "for_staff",

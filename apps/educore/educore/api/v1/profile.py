@@ -2,6 +2,7 @@
 password. Contact and bank details stay where they are kept: My HR for staff, the student record for students."""
 
 import os
+from urllib.parse import quote
 
 import frappe
 from frappe import _
@@ -58,11 +59,12 @@ def set_photo() -> dict:
 			"attached_to_doctype": "User",
 			"attached_to_name": user,
 			"attached_to_field": "user_image",
-			"is_private": 0,
+			# private: a photo is personal data; signed-in people see it through photo() below
+			"is_private": 1,
 			"content": content,
 		}
 	).insert(ignore_permissions=True)
-	frappe.db.set_value("User", user, "user_image", file.file_url)
+	frappe.db.set_value("User", user, "user_image", f"/api/method/educore.api.v1.profile.photo?user={quote(user)}&v={file.name}")
 	frappe.clear_document_cache("User", user)
 	return me()
 
@@ -100,3 +102,22 @@ def change_password(old_password: str, new_password: str, sign_out_elsewhere: in
 	if int(sign_out_elsewhere or 0):
 		clear_sessions(user, keep_current=True)
 	return {"changed": True, "name": get_fullname(user)}
+
+
+@frappe.whitelist(methods=["GET"])
+def photo(user: str, v: str | None = None):
+	"""A staff member's photo, for signed-in people only (the file itself is private)"""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Sign in"), frappe.PermissionError)
+	name = frappe.db.get_value(
+		"File",
+		{"attached_to_doctype": "User", "attached_to_name": user, "attached_to_field": "user_image", "is_private": 1},
+		"name",
+		order_by="creation desc",
+	)
+	if not name:
+		frappe.throw(_("No photo"), frappe.DoesNotExistError)
+	file = frappe.get_doc("File", name)
+	frappe.local.response.filename = file.file_name
+	frappe.local.response.filecontent = file.get_content()
+	frappe.local.response.type = "binary"

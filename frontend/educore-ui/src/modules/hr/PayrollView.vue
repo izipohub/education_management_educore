@@ -336,6 +336,9 @@ async function confirmTables() {
             <Message v-if="run.without_salary.length" severity="warn" :closable="false">
               No salary set, so not paid: {{ run.without_salary.map((s) => s.employee_name).join(", ") }}
             </Message>
+            <Message v-if="run.left_off?.length" severity="warn" :closable="false">
+              Left off this payroll because of their status: {{ run.left_off.map((s) => `${s.employee_name} (${s.status.toLowerCase()})`).join(", ") }}
+            </Message>
             <Message v-if="run.no_bank.length" severity="warn" :closable="false">
               No bank account on record: {{ run.no_bank.join(", ") }}
             </Message>

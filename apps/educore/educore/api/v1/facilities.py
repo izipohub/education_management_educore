@@ -188,7 +188,19 @@ def booking_overview() -> dict:
 	recent = add_days(now_datetime(), -30)
 	mine = frappe.get_all("Facility Booking", filters={"booked_by": user, "ends_on": (">=", recent)}, fields=BOOKING_FIELDS, order_by="starts_on desc", limit=100)
 	decides = approvals.can(bookings.APPROVAL, user)
-	waiting = frappe.get_all("Facility Booking", filters={"status": bookings.WAITING}, fields=BOOKING_FIELDS, order_by="starts_on asc", limit=200) if decides else []
+	# only the approver's own campuses are read (not the first 200 of every campus, then filtered)
+	own = None if user == "Administrator" else bookings.campuses_of(user)
+	waiting = (
+		frappe.get_all(
+			"Facility Booking",
+			filters={"status": bookings.WAITING, "booked_by": ("!=", user), **({"campus": ("in", sorted(own))} if own else {})},
+			fields=BOOKING_FIELDS,
+			order_by="starts_on asc",
+			limit=200,
+		)
+		if decides
+		else []
+	)
 	managed = _managed(user)
 	campus_rows = (
 		frappe.get_all(

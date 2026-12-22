@@ -140,7 +140,13 @@ def _system_prompt(user: str) -> str:
 	from educore.admissions.notify import university
 
 	# the person's own record first: if the whole is too long, the published lists are what gets cut
-	context = json.dumps({"university": university(), "about_the_person_asking": _own_record(user), "published": _published()}, default=str)
+	# the person's own record only where the university allows it (Assistant Settings include_own_record): it is
+	# personal data sent to the AI service
+	known = {"university": university()}
+	if settings().get("include_own_record"):
+		known["about_the_person_asking"] = _own_record(user)
+	known["published"] = _published()
+	context = json.dumps(known, default=str)
 	return (
 		f"You are the help assistant of {university()} in EduCore, its student system. You answer applicants and "
 		"students briefly and kindly, in the language they write in. Use only the information below. If the answer is "

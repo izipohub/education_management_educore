@@ -207,6 +207,55 @@ class TestInstitution(IntegrationTestCase):
 		self.assertEqual(len(data["versions"]), 2)
 		self.assertEqual(next(v for v in data["versions"] if v["version"] == "3.0")["resolution_reference"], "SEN/2026/11")
 
+	def test_students_accept_a_policy_once_per_version_and_the_keepers_see_who_has_not(self):
+		frappe.set_user("Administrator")
+		assessment = frappe.get_doc("Institutional Policy", {"code": "ACA-001"})
+		assessment.acknowledged_by = "Students"
+		assessment.save(ignore_permissions=True)
+		frappe.set_user(STUDENT)
+		self.assertIn(assessment.name, [r["policy"] for r in policies.to_accept()["rows"]])
+		after = policies.accept(assessment.name)["rows"]
+		self.assertNotIn(assessment.name, [r["policy"] for r in after])
+		policies.accept(assessment.name)  # twice is once
+		self.assertEqual(frappe.db.count("Policy Acknowledgement", {"policy": assessment.name, "user": STUDENT}), 1)
+		# staff are not asked
+		frappe.set_user(LECTURER)
+		self.assertNotIn(assessment.name, [r["policy"] for r in policies.to_accept()["rows"]])
+		self.assertRaises(frappe.ValidationError, policies.accept, assessment.name)
+		frappe.set_user(REGISTRAR)
+		seen = policies.policy(assessment.name)["acceptance"]
+		self.assertEqual(seen["version"], "2.0")
+		self.assertGreaterEqual(seen["accepted"], 1)
+		self.assertNotIn(STUDENT, [w["user"] for w in seen["waiting_names"]])
+
+	def test_an_approved_document_is_replaced_only_as_an_editorial_correction(self):
+		frappe.set_user(REGISTRAR)
+		assessment = frappe.get_doc("Institutional Policy", {"code": "ACA-001"})
+		row = next(v for v in assessment.versions if v.version == "2.0")
+		before = row.document
+		from io import BytesIO
+		from unittest.mock import patch
+
+		from pypdf import PdfWriter
+
+		writer, pdf = PdfWriter(), BytesIO()
+		writer.add_blank_page(width=72, height=72)
+		writer.write(pdf)
+		with patch("educore.api.v1.policies._upload", return_value=(pdf.getvalue(), "fix.pdf")):
+			self.assertRaises(frappe.ValidationError, policies.save_version, assessment.name, "2.0", str(row.effective_from), row=row.name)
+			data = policies.save_version(assessment.name, "2.0", str(row.effective_from), row=row.name, editorial="1")
+		corrected = next(v for v in data["versions"] if v["name"] == row.name)
+		self.assertIn(before, corrected["corrections"])
+
+	def test_a_version_still_to_come_is_not_shown_as_in_force(self):
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("Institutional Policy", {"code": "ACA-001"})
+		doc.versions = [v for v in doc.versions if v.version == "3.0"]
+		doc.save(ignore_permissions=True)
+		frappe.set_user(LECTURER)
+		data = policies.policy(doc.name)
+		self.assertTrue(data["not_yet_in_force"])
+
 	def test_reviews_falling_due_show_on_the_keepers_home(self):
 		states = {p.title: pol.review_state(p.next_review) for p in pol.due_for_review()}
 		self.assertEqual(states.get("Admission Policy"), pol.OVERDUE)

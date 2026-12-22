@@ -19,8 +19,11 @@ account. EduCore adds:
 from contextlib import contextmanager
 
 import frappe
+
 from frappe import _
 from frappe.utils import add_days, flt, getdate
+
+from educore.finance import taxes
 
 #: category, income account, description
 FEE_CATEGORIES = (
@@ -299,6 +302,7 @@ def _invoice_enrollment(enrollment, enrolled_by: str) -> str | None:
 				),
 			},
 		)
+	taxes.apply(invoice)
 	invoice.insert(ignore_permissions=True)
 	# the year's instalments, when the Bursar has set them (educore.finance.instalments)
 	from educore.finance import instalments
@@ -381,6 +385,7 @@ def credit_note(invoice, shares: list[tuple], what: str, **fields) -> str:
 				"income_account": item.income_account,
 			},
 		)
+	taxes.apply(note, against=invoice)
 	note.insert(ignore_permissions=True)
 	note.submit()
 	return note.name

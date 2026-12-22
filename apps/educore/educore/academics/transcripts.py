@@ -14,8 +14,11 @@ emailed when it is issued or declined (educore.academics.notify).
 """
 
 import frappe
+
 from frappe import _
 from frappe.utils import cint, flt, nowdate, validate_email_address
+
+from educore.finance import taxes
 
 COLLECT, EMAIL, POST = "Collect at the campus", "Email", "Post"
 DELIVERIES = (COLLECT, EMAIL, POST)
@@ -110,6 +113,7 @@ def _invoice(doc) -> str:
 				"income_account": frappe.db.get_value("Fee Category Default", {"parent": FEE_ITEM, "company": company}, "income_account"),
 			},
 		)
+		taxes.apply(invoice)
 		invoice.insert(ignore_permissions=True)
 		invoice.submit()
 		return invoice.name
