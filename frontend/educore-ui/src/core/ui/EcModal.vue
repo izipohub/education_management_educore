@@ -3,7 +3,8 @@ import Dialog from "primevue/dialog";
 
 /**
  * A small modal for one decision that needs a reason or a choice. Records and editing belong in the docked side
- * window (SplitView / SidePanel); a modal only asks, then closes. Focus is kept inside while open; Escape closes.
+ * window (SplitView / SidePanel); a modal only asks, then closes. Focus is kept inside while open; Escape or the
+ * close button closes it, a click outside does not (a reason being typed would be lost).
  */
 withDefaults(defineProps<{ title: string; description?: string; size?: "sm" | "md" | "lg"; closable?: boolean }>(), {
   description: undefined,
@@ -19,7 +20,7 @@ const open = defineModel<boolean>("open", { required: true });
     modal
     :header="title"
     :draggable="false"
-    :dismissable-mask="closable"
+    :dismissable-mask="false"
     :closable="closable"
     :close-on-escape="closable"
     :style="{ width: `min(${size === 'sm' ? 28 : size === 'md' ? 36 : 46}rem, calc(100vw - 32px))` }"

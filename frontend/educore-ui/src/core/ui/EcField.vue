@@ -1,14 +1,29 @@
 <script setup lang="ts">
-/** A form field: label above, the control, then a hint or the error (never both) */
-defineProps<{ label: string; for?: string; hint?: string; error?: string; labelId?: string }>();
+import { nextTick, onMounted, watch } from "vue";
+
+/** A form field: label above, the control, then a hint or the error (never both). The hint or the error is tied to
+ * the control (aria-describedby), so a screen reader reads it when the field takes focus. */
+const props = defineProps<{ label: string; for?: string; hint?: string; error?: string; labelId?: string }>();
+const noteId = () => (props.for ? `${props.for}-note` : undefined);
+function describe() {
+  if (!props.for || typeof document === "undefined") return;
+  const control = document.getElementById(props.for);
+  if (!control) return;
+  if (props.error || props.hint) control.setAttribute("aria-describedby", noteId()!);
+  else if (control.getAttribute("aria-describedby") === noteId()) control.removeAttribute("aria-describedby");
+  if (props.error) control.setAttribute("aria-invalid", "true");
+  else control.removeAttribute("aria-invalid");
+}
+onMounted(describe);
+watch(() => [props.hint, props.error, props.for], () => void nextTick(describe));
 </script>
 
 <template>
   <div class="ec-field" :class="{ invalid: error }">
     <label :id="labelId" :for="$props.for" class="label">{{ label }}</label>
     <slot />
-    <small v-if="error" class="error" role="alert">{{ error }}</small>
-    <small v-else-if="hint" class="hint">{{ hint }}</small>
+    <small v-if="error" :id="noteId()" class="error" role="alert">{{ error }}</small>
+    <small v-else-if="hint" :id="noteId()" class="hint">{{ hint }}</small>
   </div>
 </template>
 

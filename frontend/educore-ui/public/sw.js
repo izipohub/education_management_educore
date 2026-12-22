@@ -5,8 +5,9 @@
  * - Never cached: the API, uploaded and private files, the realtime socket. A person's records are never kept on
  *   the device, which may be shared.
  */
-const SHELL = "educore-shell-v1";
-const STATIC = "educore-static-v1";
+// "__BUILD__" is replaced by each build (vite.config.ts): a new release's worker removes the old release's caches
+const SHELL = "educore-shell-__BUILD__";
+const STATIC = "educore-static-__BUILD__";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL).then((cache) => cache.add("/")));
@@ -33,8 +34,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(SHELL).then((cache) => cache.put("/", copy));
+          // only a real page becomes the offline shell, never a proxy's error page during a deploy
+          if (response.ok && (response.headers.get("content-type") || "").includes("text/html")) {
+            const copy = response.clone();
+            caches.open(SHELL).then((cache) => cache.put("/", copy));
+          }
           return response;
         })
         .catch(() => caches.match("/")),
