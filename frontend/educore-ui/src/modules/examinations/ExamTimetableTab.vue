@@ -190,7 +190,16 @@ const publish = () => act(() => publishSession(current.value!.name, campus.value
           </thead>
           <tbody v-for="d in days" :key="d.date">
             <tr class="day-row"><th colspan="5">{{ weekday(d.date) }} {{ formatDate(d.date) }}</th></tr>
-            <tr v-for="p in d.papers" :key="p.name" :class="{ clickable: page.can_edit }" @click="page.can_edit && edit(p)">
+            <tr
+              v-for="p in d.papers"
+              :key="p.name"
+              :class="{ clickable: page.can_edit }"
+              :tabindex="page.can_edit ? 0 : undefined"
+              :aria-label="page.can_edit ? `Change the paper ${p.course_name}` : undefined"
+              @click="page.can_edit && edit(p)"
+              @keydown.enter.prevent="page.can_edit && edit(p)"
+              @keydown.space.prevent="page.can_edit && edit(p)"
+            >
               <td class="ec-nowrap">{{ p.start_time }}–{{ p.end_time }}</td>
               <td>
                 {{ p.course_name }}

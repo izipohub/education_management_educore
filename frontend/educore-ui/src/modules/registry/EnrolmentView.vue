@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLatest } from "@/core/latest";
 import { Search } from "@lucide/vue";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
@@ -38,11 +39,13 @@ const asOffer = (item: Record<string, unknown>) => item as unknown as Offer;
 const asEnrolled = (item: Record<string, unknown>) => item as unknown as Enrolled;
 
 let adoptingYear = false;
+const latest = useLatest();
 async function load() {
+  const turn = latest();
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await listEnrolments({ academic_year: academicYear.value, search: search.value.trim() || undefined });
+    page.value = await turn.only(listEnrolments({ academic_year: academicYear.value, search: search.value.trim() || undefined }));
     if (!academicYear.value && page.value.academic_year) {
       adoptingYear = true;
       academicYear.value = page.value.academic_year;

@@ -261,12 +261,16 @@ const NAV: NavItem[] = [
   { label: "Access audit", icon: ShieldAlert, to: "/access-audit", roles: AUDIT_ROLES, section: "Institution" },
 ];
 
-const nav = computed(() =>
-  NAV.filter(
+const nav = computed(() => {
+  const seen = new Set<string>();
+  // a staff member who also studies would see Calendar, Policies and Maintenance twice: the first entry stays
+  return NAV.filter(
     (item) =>
-      !item.roles || session.hasRole(...item.roles) || session.holds(...(item.approvals ?? [])) || Boolean(item.flag && session.me?.[item.flag]),
-  ),
-);
+      (!item.roles || session.hasRole(...item.roles) || session.holds(...(item.approvals ?? [])) || Boolean(item.flag && session.me?.[item.flag])) &&
+      !seen.has(item.to) &&
+      Boolean(seen.add(item.to)),
+  );
+});
 /** headings only when the menu holds more than one section */
 const headed = computed(() => new Set(nav.value.map((i) => i.section).filter(Boolean)).size > 1);
 const startsSection = (i: number) => headed.value && nav.value[i]!.section && nav.value[i]!.section !== nav.value[i - 1]?.section;

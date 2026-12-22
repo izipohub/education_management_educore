@@ -85,6 +85,19 @@ def _text_on(colour: str) -> str:
 	return "#FFFFFF" if 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.064 else DARK_TEXT
 
 
+def contrast_on_white(colour: str) -> float:
+	"""The colour's contrast with white (WCAG), 1 to 21: links and focus rings in the primary colour need 4.5"""
+	hex_ = colour.lstrip("#")
+	if len(hex_) == 3:
+		hex_ = "".join(c * 2 for c in hex_)
+	channels = []
+	for i in (0, 2, 4):
+		c = int(hex_[i : i + 2], 16) / 255
+		channels.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+	luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+	return 1.05 / (luminance + 0.05)
+
+
 def _parse_facts(text: str) -> list[list[str]]:
 	facts = []
 	for line in (text or "").splitlines():

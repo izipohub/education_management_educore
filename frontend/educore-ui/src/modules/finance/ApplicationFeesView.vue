@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLatest } from "@/core/latest";
 import { Search } from "@lucide/vue";
 import IconField from "primevue/iconfield";
 import InputIcon from "primevue/inputicon";
@@ -23,15 +24,17 @@ const page = ref<FeesPage | null>(null);
 const loading = ref(false);
 const loadError = ref("");
 
+const latest = useLatest();
 async function load() {
+  const turn = latest();
   loading.value = true;
   loadError.value = "";
   try {
-    page.value = await listFees(status.value, search.value.trim() || undefined);
+    page.value = await turn.only(listFees(status.value, search.value.trim() || undefined));
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : String(e);
   } finally {
-    loading.value = false;
+    if (turn.current) loading.value = false;
   }
 }
 onMounted(load);

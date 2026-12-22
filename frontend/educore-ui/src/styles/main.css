@@ -46,7 +46,7 @@
   --ec-border: #e6e2d8;
   --ec-border-soft: #efece5;
   --ec-text: #1f2430;
-  --ec-muted: #6b6f7a;
+  --ec-muted: #63676f; /* 5:1 on the page background, above WCAG AA for small text */
   --ec-subtle: #a3a6ad;
 
   /* 30: second (brand dark and primary) */
