@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-07 09:00:00.000000",
+ "modified": "2026-12-21 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -58,6 +58,13 @@
    "label": "Recorded By",
    "options": "User",
    "read_only": 1
+  },
+  {
+   "fieldname": "corrections",
+   "fieldtype": "Small Text",
+   "label": "Corrections",
+   "read_only": 1,
+   "description": "Editorial corrections to the approved document: when, by whom, and the earlier file (kept)"
   }
  ],
  "istable": 1,

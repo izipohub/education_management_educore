@@ -5,7 +5,7 @@ import os
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, nowdate
 
 from educore.institution import policies as pol
 
@@ -13,7 +13,7 @@ CATEGORIES = (
 	"Academic", "Student affairs", "Admissions", "Assessment and examinations", "Finance", "Human resources", "Governance",
 	"Quality assurance", "Information and technology", "Other",
 )
-FIELDS = ("title", "code", "category", "owner_office", "approving_committee", "for_students", "next_review", "summary")
+FIELDS = ("title", "code", "category", "owner_office", "approving_committee", "for_students", "acknowledged_by", "next_review", "summary")
 
 
 def _require_keep():
@@ -38,6 +38,7 @@ def _version(v) -> dict:
 		"resolution_reference": frappe.db.get_value("Committee Resolution", v.resolution, "reference") if v.resolution else None,
 		"has_document": bool(v.document),
 		"changes": v.changes,
+		"corrections": v.get("corrections"),
 	}
 
 
@@ -57,6 +58,9 @@ def _row(doc) -> dict:
 		"next_review": str(doc.next_review) if doc.next_review else None,
 		"review": pol.review_state(doc.next_review, doc.status),
 		"has_document": bool(now and now.document),
+		# the only version is still to come: shown as "takes effect on", not as in force
+		"not_yet_in_force": bool(now) and pol.in_force(doc) is None,
+		"acknowledged_by": doc.get("acknowledged_by") or pol.NOBODY,
 	}
 
 
@@ -89,6 +93,8 @@ def policy(name: str) -> dict:
 		"current": pol.current(doc).name if pol.current(doc) else None,
 		"categories": list(CATEGORIES),
 		"can_edit": pol.can_keep(),
+		# who has accepted the version in force (where the policy asks for it): for those who keep the register
+		"acceptance": pol.acceptance(doc) if pol.can_keep() else None,
 	}
 
 
@@ -142,8 +148,10 @@ def _store(policy_name: str, upload: tuple[bytes, str]) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def save_version(policy_name: str, version: str, effective_from: str, approved_on: str | None = None, resolution: str | None = None,
-				 changes: str | None = None, row: str | None = None) -> dict:
-	"""A version approved (multipart, with the document as "file"), or one corrected"""
+				 changes: str | None = None, row: str | None = None, editorial: str | None = None) -> dict:
+	"""A version approved (multipart, with the document as "file"), or one corrected. An approved version's document
+	is replaced only as an editorial correction (a typo, a broken link), with the earlier file kept and noted; a
+	changed text is a new version, approved again"""
 	_require_keep()
 	doc = frappe.get_doc("Institutional Policy", policy_name)
 	values = {
@@ -163,6 +171,11 @@ def save_version(policy_name: str, version: str, effective_from: str, approved_o
 	else:
 		target = doc.append("versions", {**values, "recorded_by": frappe.session.user})
 	upload = _upload()
+	if upload and row and target.document:
+		if not frappe.parse_json(editorial or "0"):
+			frappe.throw(_("A changed document is a new version. To replace the file of an approved version, mark it an editorial correction."))
+		note = _("{0}, {1}: document replaced as an editorial correction; earlier file {2}").format(nowdate(), frappe.session.user, target.document)
+		target.corrections = "\n".join(filter(None, [target.get("corrections"), note]))
 	if upload:
 		target.document = _store(doc.name, upload)
 	elif not row:
@@ -213,3 +226,15 @@ def save_settings(notice_months: int | str) -> dict:
 		frappe.throw(_("Give between 0 and 24 months"))
 	frappe.db.set_single_value("Institution Settings", "policy_review_notice_months", months)
 	return get_settings()
+
+
+@frappe.whitelist(methods=["GET"])
+def to_accept() -> dict:
+	"""The policies the signed-in person is asked to accept (shown when they sign in)"""
+	return {"rows": pol.to_accept()}
+
+
+@frappe.whitelist(methods=["POST"])
+def accept(policy_name: str) -> dict:
+	pol.accept(policy_name)
+	return {"rows": pol.to_accept()}

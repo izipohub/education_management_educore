@@ -49,7 +49,7 @@ def mine() -> dict:
 		),
 		"requests": [
 			sr.serialise(frappe.get_doc("Service Request", n), for_student=True)
-			for n in frappe.get_all("Service Request", filters={"student": student}, pluck="name", order_by="creation desc")
+			for n in frappe.get_all("Service Request", filters={"student": student}, pluck="name", order_by="creation desc", limit=100)
 		],
 	}
 
