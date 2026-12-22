@@ -187,6 +187,8 @@ export interface Sheet {
   assessment_types?: { type_name: string; online: 0 | 1; max_share: number }[];
   /** Moodle connected, and the class's course made in it */
   moodle?: { connected: boolean; in_moodle: boolean };
+  /** a connected system (KodeBook...) sends marks, for assessments linked to its activities */
+  external_marks?: boolean;
 }
 
 export type PlanStatus = "Proposed" | "Approved";
@@ -202,6 +204,8 @@ export interface Assessment {
   moodle_cmid?: number | null;
   moodle_activity?: string | null;
   moodle_url?: string | null;
+  /** its activity in KodeBook or another connected system */
+  external_activity?: string | null;
 }
 
 export interface MoodleActivity {
@@ -384,6 +388,9 @@ export const returnPlan = (group: string, note: string) => post<Sheet>(`${API}.r
 export const moodleActivities = (group: string) => get<MoodleActivity[]>(`${API}.moodle_activities`, { group });
 export const moodleScores = (group: string, assessmentKey: string) =>
   get<{ scores: Record<string, number>; not_graded: number }>(`${API}.moodle_scores`, { group, assessment_key: assessmentKey });
+
+export const externalScores = (group: string, assessmentKey: string) =>
+  get<{ scores: Record<string, number>; not_graded: number }>(`${API}.external_scores`, { group, assessment_key: assessmentKey });
 
 /** a module's own CA weight, admission CA and sub-minimum, set by the faculty (the rest follow the university's) */
 export interface CourseScheme {

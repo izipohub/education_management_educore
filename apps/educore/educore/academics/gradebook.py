@@ -103,6 +103,8 @@ def save(doc, assessments: list[dict], scores: dict[str, dict]):
 			"out_of": flt(a["out_of"]),
 			"weight": flt(a["weight"]),
 			"due_date": a.get("due_date") or None,
+			# its activity in KodeBook or another connected system, whose marks are brought in (educore.learning.events)
+			"external_activity": (a.get("external_activity") or "").strip()[:140] or None,
 		}
 		cmid = frappe.utils.cint(a.get("moodle_cmid")) or None
 		if cmid:
@@ -179,7 +181,7 @@ def out(doc) -> dict:
 	faculty = assessment_types.faculty_of_course(doc.course) if doc else None
 	return {
 		"assessments": [
-			{f: a.get(f) for f in ("assessment_key", "title", "kind", "out_of", "weight", *MOODLE_FIELDS)} | {"due_date": str(a.due_date) if a.due_date else None}
+			{f: a.get(f) for f in ("assessment_key", "title", "kind", "out_of", "weight", "external_activity", *MOODLE_FIELDS)} | {"due_date": str(a.due_date) if a.due_date else None}
 			for a in doc.get("assessments") or []
 		],
 		"scores": scores_of(doc),
@@ -197,6 +199,8 @@ def out(doc) -> dict:
 			if not t.disabled or t.type_name in {a.kind for a in doc.get("assessments") or []}
 		],
 		"moodle": moodle_grades.status(doc.student_group),
+		# a connected system (KodeBook...) sends marks: assessments can be linked to its activities
+		"external_marks": bool(frappe.db.exists("Integration Endpoint", {"enabled": 1, "receives": 1})),
 	}
 
 

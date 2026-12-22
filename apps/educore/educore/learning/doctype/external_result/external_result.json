@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 22:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_id",
+  "endpoint",
+  "student",
+  "course",
+  "activity",
+  "activity_title",
+  "attempt",
+  "score",
+  "maximum_score",
+  "completed_on",
+  "received_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "event_id",
+   "fieldtype": "Data",
+   "label": "Event ID",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "endpoint",
+   "fieldtype": "Link",
+   "label": "From",
+   "options": "Integration Endpoint",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "activity",
+   "fieldtype": "Data",
+   "label": "Activity",
+   "reqd": 1,
+   "search_index": 1,
+   "description": "The assessment's ID in the other system."
+  },
+  {
+   "fieldname": "activity_title",
+   "fieldtype": "Data",
+   "label": "Activity title"
+  },
+  {
+   "fieldname": "attempt",
+   "fieldtype": "Data",
+   "label": "Attempt"
+  },
+  {
+   "fieldname": "score",
+   "fieldtype": "Float",
+   "label": "Score",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "maximum_score",
+   "fieldtype": "Float",
+   "label": "Out of",
+   "reqd": 1
+  },
+  {
+   "fieldname": "completed_on",
+   "fieldtype": "Datetime",
+   "label": "Completed"
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Datetime",
+   "label": "Received",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Learning",
+ "name": "External Result",
+ "owner": "Administrator",
+ "description": "A mark sent by a connected system (KodeBook, a learning platform): evidence for the lecturer to check and save in the gradebook, never a result on its own (AGENT.md 6.4).",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash"
+}

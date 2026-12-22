@@ -15,7 +15,7 @@ import EcField from "@/core/ui/EcField.vue";
 import EcModal from "@/core/ui/EcModal.vue";
 import EcSegmented from "@/core/ui/EcSegmented.vue";
 import StatusTag from "@/core/ui/StatusTag.vue";
-import { type Assessment, type MoodleActivity, type Sheet, caFrom, moodleActivities, moodleScores, mySheet, proposePlan, saveGradebook } from "./api";
+import { type Assessment, type MoodleActivity, type Sheet, caFrom, externalScores, moodleActivities, moodleScores, mySheet, proposePlan, saveGradebook } from "./api";
 
 /**
  * The module's gradebook: the lecturer's assessments (of the faculty's assessment types, each marked out of what they
@@ -205,6 +205,49 @@ async function fromMoodle(a: Assessment) {
     fetching.value = null;
   }
 }
+
+// --- connected systems (KodeBook...) ---
+const linkingExternal = ref<Assessment | null>(null);
+const externalId = ref("");
+function openExternal(a: Assessment) {
+  linkingExternal.value = a;
+  externalId.value = a.external_activity ?? "";
+}
+async function linkExternal() {
+  const target = linkingExternal.value;
+  if (!target) return;
+  saving.value = true;
+  try {
+    const rows = assessments.value.map((a) => (a.assessment_key === target.assessment_key ? { ...a, external_activity: externalId.value.trim() || null } : a));
+    take(await saveGradebook(props.group, rows, sheet.value!.scores));
+    linkingExternal.value = null;
+    toast.add({ severity: "success", summary: externalId.value.trim() ? "Linked" : "Link removed", life: 2000 });
+  } catch (e) {
+    fail(e);
+  } finally {
+    saving.value = false;
+  }
+}
+async function fromExternal(a: Assessment) {
+  fetching.value = a.assessment_key!;
+  try {
+    const got = await externalScores(props.group, a.assessment_key!);
+    for (const [student, score] of Object.entries(got.scores)) {
+      if (scores.value[student]) scores.value[student][a.assessment_key!] = score;
+    }
+    const count = Object.keys(got.scores).length;
+    toast.add({
+      severity: "info",
+      summary: `${count} ${count === 1 ? "score" : "scores"} brought in`,
+      detail: [got.not_graded ? `${got.not_graded} with no mark sent yet` : "", "Check them, then save"].filter(Boolean).join(". "),
+      life: 5000,
+    });
+  } catch (e) {
+    toast.add({ severity: "error", summary: "Not brought in", detail: e instanceof Error ? e.message : String(e), life: 8000 });
+  } finally {
+    fetching.value = null;
+  }
+}
 </script>
 
 <template>
@@ -251,6 +294,15 @@ async function fromMoodle(a: Assessment) {
                     <button v-if="a.moodle_cmid" type="button" class="head-action" :disabled="Boolean(moodleNote)" :title="moodleNote || 'Link another activity'" :aria-label="`Change the Moodle activity of ${a.title}`" @click="openLink(a)">Change</button>
                     <button v-else type="button" class="head-action" :disabled="Boolean(moodleNote)" :title="moodleNote" @click="openLink(a)">Link</button>
                   </template>
+                </span>
+                <span v-if="sheet.external_marks && (editable || a.external_activity)" class="head-moodle">
+                  <template v-if="editable">
+                    <button v-if="scoring && a.external_activity" type="button" class="head-action" :disabled="fetching !== null" :title="`Activity ${a.external_activity}`" @click="fromExternal(a)">
+                      {{ fetching === a.assessment_key ? "Bringing in" : "Bring in marks" }}
+                    </button>
+                    <button type="button" class="head-action" :aria-label="`Link ${a.title} to an activity in a connected system`" @click="openExternal(a)">{{ a.external_activity ? "Change link" : "Link activity" }}</button>
+                  </template>
+                  <span v-else class="head-sub">{{ a.external_activity }}</span>
                 </span>
               </th>
               <th class="num ca-col">CA</th>
@@ -338,6 +390,16 @@ async function fromMoodle(a: Assessment) {
     <template #footer>
       <EcButton label="Cancel" variant="ghost" @click="linking = null" />
       <EcButton label="Link" variant="primary" :loading="saving" :disabled="!chosen" @click="link" />
+    </template>
+  </EcModal>
+
+  <EcModal :open="linkingExternal !== null" title="Link to an activity" :description="linkingExternal ? `${linkingExternal.title}: the activity in KodeBook or another connected system whose marks are brought in` : ''" @update:open="(v: boolean) => !v && (linkingExternal = null)">
+    <EcField label="Activity ID" note="As the other system shows it, for example LAB-001; leave empty to remove the link" for="external-activity">
+      <InputText id="external-activity" v-model="externalId" fluid />
+    </EcField>
+    <template #footer>
+      <EcButton label="Cancel" variant="ghost" @click="linkingExternal = null" />
+      <EcButton label="Save" variant="primary" :loading="saving" @click="linkExternal" />
     </template>
   </EcModal>
 </template>

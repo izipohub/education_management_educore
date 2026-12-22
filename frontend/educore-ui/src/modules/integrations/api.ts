@@ -89,3 +89,53 @@ export interface AssistantSettings {
 export const getAssistant = () => get<AssistantSettings>(`${API}.assistant_settings`);
 export const saveAssistant = (data: Partial<AssistantSettings> & { api_key?: string; clear_key?: 1 }) => post<AssistantSettings>(`${API}.save_assistant`, { data });
 export const testAssistant = () => post<{ ok: boolean; answer?: string; error?: string }>(`${API}.test_assistant`, {});
+
+/** systems connected by signed events: KodeBook, a learning platform, a finance system (educore.learning.events) */
+export interface ConnectedSystem {
+  name: string;
+  endpoint_name: string;
+  enabled: 0 | 1;
+  kind: string;
+  url: string | null;
+  /** one event per line; empty sends every event */
+  events: string | null;
+  /** marks it sends wait in the lecturer's gradebook */
+  receives: 0 | 1;
+  has_secret: boolean;
+  has_access: boolean;
+  last_sent_on: string | null;
+  last_error: string | null;
+  waiting: number;
+  failed: number;
+}
+export interface Systems {
+  systems: ConnectedSystem[];
+  events: { event: string; label: string }[];
+  receive_method: string;
+}
+/** shown once, when made */
+export interface Shown {
+  secret?: string | null;
+  api_key?: string;
+  api_secret?: string;
+}
+export interface Delivery {
+  name: string;
+  endpoint: string;
+  event: string;
+  event_id: string;
+  status: "Pending" | "Sent" | "Failed";
+  attempts: number;
+  occurred_at: string;
+  sent_on: string | null;
+  next_try_on: string | null;
+  response_code: number | null;
+  last_error: string | null;
+}
+export const getSystems = () => get<Systems>(`${API}.systems`);
+export const saveSystem = (data: Partial<ConnectedSystem>) => post<ConnectedSystem & Shown>(`${API}.save_system`, { data });
+export const newSecret = (name: string) => post<ConnectedSystem & Shown>(`${API}.new_secret`, { name });
+export const issueAccess = (name: string) => post<ConnectedSystem & Shown>(`${API}.issue_access`, { name });
+export const testSystem = (name: string) => post<{ ok: boolean; response_code: number | null; error: string | null }>(`${API}.test_system`, { name });
+export const getDeliveries = (name?: string, status?: string) => get<Delivery[]>(`${API}.deliveries`, { name, status });
+export const sendAgain = (name: string) => post<{ ok: boolean; status: string; last_error: string | null }>(`${API}.send_again`, { name });
