@@ -3,7 +3,10 @@ posted to their campus, and paid like any fee (by EFT with the student number); 
 it was for falls away (a fee already paid is Finance's to refund)."""
 
 import frappe
+
 from frappe.utils import flt, nowdate
+
+from educore.finance import taxes
 
 
 def invoice(student: str, campus: str | None, item: str, description: str, amount: float, remarks: str) -> str:
@@ -43,6 +46,7 @@ def invoice(student: str, campus: str | None, item: str, description: str, amoun
 				"income_account": frappe.db.get_value("Fee Category Default", {"parent": item, "company": company}, "income_account"),
 			},
 		)
+		taxes.apply(doc)
 		doc.insert(ignore_permissions=True)
 		doc.submit()
 	# money the student paid ahead pays the charge

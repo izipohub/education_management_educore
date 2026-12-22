@@ -23,8 +23,11 @@ bursary was approved with the award.
 import re
 
 import frappe
+
 from frappe import _
 from frappe.utils import add_days, flt, getdate, nowdate
+
+from educore.finance import taxes
 
 SPONSOR_DEBTORS = "Sponsor Debtors"
 CUSTOMER_GROUP = "Sponsor"
@@ -266,6 +269,7 @@ def _apply(name: str, quiet: bool = False) -> str | None:
 				"income_account": item.income_account,
 			},
 		)
+	taxes.apply(bill)
 	bill.insert(ignore_permissions=True)
 	bill.submit()
 

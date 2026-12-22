@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-19 16:00:00.000000",
+ "modified": "2026-12-21 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -200,6 +200,13 @@
    "description": "Off: a salary change starts on the 1st of a month. On: the month is paid at each salary for the working days it was in force."
   },
   {
+   "fieldname": "suspended_staff_unpaid",
+   "fieldtype": "Check",
+   "label": "Suspended staff are not paid",
+   "default": "0",
+   "description": "Off (the usual case, suspension on full pay pending a hearing): suspended staff are on the payroll. On: they are left off. Either way, every member of staff left off a payroll is listed on it."
+  },
+  {
    "fieldname": "payroll_corrects_paid_months",
    "fieldtype": "Check",
    "label": "Correct months already paid",
@@ -345,6 +352,13 @@
    "fieldtype": "Check",
    "label": "A new sponsorship needs the Sponsorships approval before the student's fees move to the sponsor (never by the person who recorded it)",
    "default": "1"
+  },
+  {
+   "fieldname": "fee_sales_taxes",
+   "fieldtype": "Link",
+   "options": "Sales Taxes and Charges Template",
+   "label": "Tax on fees and charges",
+   "description": "Empty: invoices carry no tax. A template here (for example VAT) is added to every student, sponsor and service invoice; each fee category's item can carry its own Item Tax Template, such as exempt tuition and taxed residence. Credit notes copy the tax of the invoice they reduce."
   },
   {
    "fieldname": "academic_integrity_section",
@@ -620,6 +634,7 @@
   "weekend_days",
   "stuck_approval_days",
   "salary_changes_any_day",
+  "suspended_staff_unpaid",
   "payroll_corrects_paid_months",
   "payroll_off_cycle_runs",
   "salary_changes_need_approval",
@@ -642,6 +657,7 @@
   "sponsor_payments_by_remittance",
   "financial_year_start",
   "sponsorships_need_approval",
+  "fee_sales_taxes",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",

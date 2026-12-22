@@ -24,6 +24,7 @@ from frappe.utils import cint, flt, get_datetime, get_fullname, now_datetime
 
 from educore.access import approvals
 from educore.facilities import rooms
+from educore.finance import taxes
 
 APPROVAL = "facility_booking"
 ROOM, VEHICLE, EQUIPMENT = "Room", "Vehicle", "Equipment"
@@ -238,6 +239,7 @@ def _invoice(doc, hours: float) -> str:
 	user = frappe.session.user
 	frappe.set_user("Administrator")
 	try:
+		taxes.apply(invoice)
 		invoice.insert(ignore_permissions=True)
 	finally:
 		frappe.set_user(user)

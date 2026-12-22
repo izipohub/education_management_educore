@@ -43,8 +43,10 @@ def students() -> dict:
 		holds[h] = holds.get(h, 0) + 1
 	limit = flt(frappe.db.get_single_value("Registration Settings", "clearance_max_owing"))
 	rows = []
-	for s in _students():
-		owed = clearance.owing(s.name)
+	students = _students()
+	owed_by = clearance.owing_by_student([s.name for s in students])
+	for s in students:
+		owed = owed_by.get(s.name, 0.0)
 		rows.append({**s, "owing": owed, "holds": holds.get(s.name, 0), "cleared": owed <= limit and not holds.get(s.name)})
 	return {"rows": rows, "max_owing": limit}
 

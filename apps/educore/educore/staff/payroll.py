@@ -418,14 +418,35 @@ def _unpaid_days(employee: str, working: list) -> float:
 	return days
 
 
+def paid_statuses() -> tuple:
+	"""Suspended staff are paid unless the university says otherwise (suspension on full pay pending a hearing)"""
+	from educore.institution import rules
+
+	return ("Active",) if rules.on("suspended_staff_unpaid") else ("Active", "Suspended")
+
+
 def staff_for(period) -> list[dict]:
 	start, end = get_first_day(period), get_last_day(period)
 	return frappe.db.sql(
 		"""select name, employee_name, designation, department, branch, bank_name, bank_ac_no, date_of_joining,
 		relieving_date from tabEmployee where date_of_joining <= %(end)s
-		and (status = 'Active' or (relieving_date is not null and relieving_date >= %(start)s))
+		and (status in %(paid)s or (relieving_date is not null and relieving_date >= %(start)s))
 		order by employee_name""",
-		{"start": start, "end": end},
+		{"start": start, "end": end, "paid": paid_statuses()},
+		as_dict=True,
+	)
+
+
+def left_off(period) -> list[dict]:
+	"""Staff on the books this month whom the payroll leaves out because of their status (Suspended or Inactive),
+	so nobody drops off the payroll without anyone seeing it"""
+	start, end = get_first_day(period), get_last_day(period)
+	return frappe.db.sql(
+		"""select name as employee, employee_name, designation, status from tabEmployee
+		where date_of_joining <= %(end)s and status not in %(paid)s and status != 'Left'
+		and (relieving_date is null or relieving_date >= %(start)s)
+		order by employee_name""",
+		{"start": start, "end": end, "paid": paid_statuses()},
 		as_dict=True,
 	)
 
