@@ -66,6 +66,10 @@ scheduler_events = {
 		"educore.staff.access.close_leavers",
 		# and their Moodle accounts are suspended (educore.learning.moodle)
 		"educore.learning.moodle.suspend_leavers",
+		# events received by connected systems more than 90 days ago (educore.learning.events)
+		"educore.learning.events.clear_old",
+		# KodeBook's released grades fetched again, in case a webhook was missed (educore.learning.kodebook)
+		"educore.learning.kodebook.fetch_all",
 		"educore.facilities.residences.lift_paid_damage_holds",
 		"educore.finance.corrections.review_arrangements",
 		# a class's CA closed before its examination, or its lecturers reminded (Examination Settings)
@@ -82,6 +86,8 @@ scheduler_events = {
 		"*/10 * * * *": ["educore.finance.online_payments.check_open"],
 		# each morning, on the university's working days: what waits for each member of staff (educore.notifications)
 		"30 6 * * *": ["educore.notifications.morning_summary"],
+		# events to connected systems whose next try has come (educore.learning.events)
+		"*/2 * * * *": ["educore.learning.events.retry_due"],
 	},
 }
 
@@ -123,11 +129,23 @@ doc_events = {
 		"on_update": "educore.admissions.notify.on_applicant_update",
 	},
 	# a student whose studies end (cancelled, completed) has the card withdrawn (educore.academics.cards)
-	"Student": {"validate": "educore.academics.students.validate_student", "on_update": "educore.academics.cards.on_student_update"},
+	"Student": {
+		"validate": "educore.academics.students.validate_student",
+		"on_update": ["educore.academics.cards.on_student_update", "educore.learning.events.on_student_update"],
+		# connected systems hear of new students and leavers (educore.learning.events)
+		"after_insert": "educore.learning.events.on_student_insert",
+	},
 	"Program Enrollment": {
 		"validate": "educore.academics.students.validate_enrollment",
-		"on_submit": "educore.academics.students.on_enrollment_submit",
+		"on_submit": ["educore.academics.students.on_enrollment_submit", "educore.learning.events.on_enrolment_submit"],
+		"on_cancel": "educore.learning.events.on_enrolment_cancel",
 	},
+	"Course Enrollment": {
+		"after_insert": "educore.learning.events.on_course_enrolment_insert",
+		"on_trash": "educore.learning.events.on_course_enrolment_trash",
+	},
+	# published results to connected systems (educore.learning.events)
+	"Mark Sheet": {"on_update": "educore.learning.events.on_mark_sheet_update"},
 	# Student fees per offering, invoiced on enrolment to the campus cost center
 	"Fee Structure": {
 		"validate": "educore.finance.student_fees.validate_fee_structure",

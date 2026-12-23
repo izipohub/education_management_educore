@@ -380,6 +380,21 @@ def moodle_scores(group: str, assessment_key: str) -> dict:
 	return moodle_grades.grades(group, a.moodle_cmid, a.out_of)
 
 
+@frappe.whitelist(methods=["GET"])
+def external_scores(group: str, assessment_key: str) -> dict:
+	"""The marks a connected system (KodeBook...) sent for the assessment's activity, scaled to it, for the lecturer to
+	check and save (educore.learning.events)"""
+	from educore.learning import events
+
+	doc = _lecturer_draft(group)
+	if doc.plan_status != gradebook.APPROVED:
+		frappe.throw(_("Scores are entered once the Head of Department approves the assessment plan"))
+	a = next((a for a in doc.assessments if a.assessment_key == assessment_key), None)
+	if not a or not a.get("external_activity"):
+		frappe.throw(_("The assessment is not linked to an activity in a connected system"))
+	return events.scores_for(group, a.external_activity, a.out_of)
+
+
 @frappe.whitelist(methods=["POST"])
 def submit(group: str) -> dict:
 	if not _teaches(group):

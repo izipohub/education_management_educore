@@ -5,7 +5,7 @@
  */
 
 export type Severity = "success" | "info" | "warn" | "danger" | "secondary" | "contrast";
-export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "refund" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "research" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail" | "payroll" | "adjustment" | "salaryChange" | "attendance" | "purchase" | "booking" | "fault" | "payment" | "amendment" | "recognition";
+export type StatusKind = "application" | "offer" | "eligibility" | "registration" | "document" | "fee" | "standing" | "period" | "class" | "marks" | "result" | "completion" | "change" | "request" | "lecturer" | "sponsorship" | "waiver" | "refund" | "transcript" | "exam" | "workload" | "plan" | "service" | "discipline" | "research" | "curriculum" | "accreditation" | "calendar" | "meeting" | "policy" | "leave" | "detail" | "payroll" | "adjustment" | "salaryChange" | "attendance" | "purchase" | "booking" | "fault" | "payment" | "amendment" | "recognition" | "delivery";
 
 type Entry = [label: string, severity: Severity];
 
@@ -256,6 +256,11 @@ const TAGS: Record<StatusKind, Record<string, Entry>> = {
     Excused: ["Excused", "success"],
     "Not excused": ["Not excused", "danger"],
     "Unpaid leave": ["Unpaid leave", "danger"],
+  },
+  delivery: {
+    Pending: ["Trying again", "warn"],
+    Sent: ["Received", "success"],
+    Failed: ["Not received", "danger"],
   },
   payroll: {
     Draft: ["Draft", "secondary"],

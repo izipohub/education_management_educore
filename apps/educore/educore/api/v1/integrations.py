@@ -1,6 +1,8 @@
 """Integrations, for ICT: connecting Moodle (educore.learning.moodle) and, with single sign-on, letting people sign in to
 Moodle with EduCore (educore.learning.moodle_sso). The token is written, never read back."""
 
+import urllib.parse
+
 import frappe
 from frappe import _
 
@@ -275,3 +277,195 @@ def test_assistant() -> dict:
 	except assistant.AssistantError as e:
 		return {"ok": False, "error": str(e)}
 	return {"ok": True, "answer": answer[:200]}
+
+
+# --- connected systems (educore.learning.events) --------------------------------------------------------
+
+SYSTEM_FIELDS = ("endpoint_name", "enabled", "kind", "url", "events", "receives")
+
+
+def _system(name: str) -> dict:
+	d = frappe.get_doc("Integration Endpoint", name)
+	counts = {
+		s: frappe.db.count("Integration Event", {"endpoint": name, "status": s}) for s in ("Pending", "Failed")
+	}
+	return {
+		**{f: d.get(f) for f in SYSTEM_FIELDS},
+		"name": d.name,
+		"has_secret": bool(d.get_password("secret", raise_exception=False)),
+		"has_access": bool(d.api_user and frappe.db.get_value("User", d.api_user, "api_key")),
+		"last_sent_on": str(d.last_sent_on) if d.last_sent_on else None,
+		"last_error": d.last_error,
+		"waiting": counts["Pending"],
+		"failed": counts["Failed"],
+		"kodebook_url": d.get("kodebook_url"),
+		"has_kodebook_key": bool(d.get_password("kodebook_key", raise_exception=False)),
+		"has_webhook_secret": bool(d.get_password("webhook_secret", raise_exception=False)),
+		# where KodeBook's results.released webhook is pointed
+		"webhook_url": frappe.utils.get_url(f"/api/method/educore.api.v1.events.kodebook?system={urllib.parse.quote(d.name)}") if d.kind == "KodeBook" else None,
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def systems() -> dict:
+	"""The connected systems, and the events EduCore can send them"""
+	_require()
+	from educore.learning import events
+
+	return {
+		"systems": [_system(n) for n in frappe.get_all("Integration Endpoint", pluck="name", order_by="endpoint_name asc")],
+		"events": [{"event": k, "label": v} for k, v in events.EVENTS.items()],
+		"receive_method": "/api/method/educore.api.v1.events.receive",
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_system(data: dict | str) -> dict:
+	"""A connected system added or changed; a new one gets its signing secret, shown once"""
+	_require()
+	from educore.learning import events
+
+	data = frappe.parse_json(data) or {}
+	url = (data.get("url") or "").strip()
+	if url and not url.startswith("https://"):
+		frappe.throw(_("Events are sent to an https address"))
+	listed = [e.strip() for e in (data.get("events") or "").splitlines() if e.strip()]
+	unknown = [e for e in listed if e not in events.EVENTS]
+	if unknown:
+		frappe.throw(_("Unknown events: {0}").format(", ".join(unknown)))
+	values = {
+		"endpoint_name": (data.get("endpoint_name") or "").strip(),
+		"enabled": 1 if data.get("enabled") else 0,
+		"kind": data.get("kind") or "Other",
+		"url": url or None,
+		"events": "\n".join(listed) or None,
+		"receives": 1 if data.get("receives") else 0,
+	}
+	kb_url = (data.get("kodebook_url") or "").strip()
+	if kb_url and not kb_url.startswith("https://"):
+		frappe.throw(_("KodeBook's address starts with https://"))
+	if values["kind"] == "KodeBook":
+		values["kodebook_url"] = kb_url or None
+	# written, never read back
+	for field in ("kodebook_key", "webhook_secret"):
+		if data.get(field):
+			values[field] = data[field].strip()
+	secret = None
+	if data.get("name"):
+		doc = frappe.get_doc("Integration Endpoint", data["name"])
+		values.pop("endpoint_name")
+		doc.update(values)
+		doc.save(ignore_permissions=True)
+	else:
+		if not values["endpoint_name"]:
+			frappe.throw(_("Name the system"))
+		secret = frappe.generate_hash(length=40)
+		doc = frappe.get_doc({"doctype": "Integration Endpoint", **values, "secret": secret}).insert(ignore_permissions=True)
+	return {**_system(doc.name), "secret": secret}
+
+
+@frappe.whitelist(methods=["POST"])
+def new_secret(name: str) -> dict:
+	"""A new signing secret for the system, shown once; the old one stops working"""
+	_require()
+	doc = frappe.get_doc("Integration Endpoint", name)
+	secret = frappe.generate_hash(length=40)
+	doc.secret = secret
+	doc.save(ignore_permissions=True)
+	return {**_system(name), "secret": secret}
+
+
+@frappe.whitelist(methods=["POST"])
+def issue_access(name: str) -> dict:
+	"""The account and API key the system signs in to EduCore with, shown once; issued again, the old key stops working.
+	The account has no roles: it can only send events (educore.api.v1.events)."""
+	_require()
+	doc = frappe.get_doc("Integration Endpoint", name)
+	if not doc.api_user or not frappe.db.exists("User", doc.api_user):
+		email = f"integration-{frappe.generate_hash(length=10)}@integrations.invalid"
+		user = frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": doc.endpoint_name[:100], "user_type": "Website User", "send_welcome_email": 0, "enabled": 1}
+		)
+		user.flags.no_welcome_mail = True
+		user.insert(ignore_permissions=True)
+		doc.db_set("api_user", user.name)
+	user = frappe.get_doc("User", doc.api_user)
+	key, secret = frappe.generate_hash(length=15), frappe.generate_hash(length=15)
+	user.api_key, user.api_secret = key, secret
+	user.save(ignore_permissions=True)
+	return {**_system(name), "api_key": key, "api_secret": secret}
+
+
+@frappe.whitelist(methods=["POST"])
+def test_system(name: str) -> dict:
+	"""A test event sent to the system now: whether it answered"""
+	_require()
+	import json
+
+	from frappe.utils import now_datetime
+
+	from educore.learning import events
+
+	event_id = frappe.generate_hash(length=20)
+	payload = json.dumps(
+		{"event": "endpoint.test", "version": events.VERSION, "event_id": event_id, "occurred_at": now_datetime().astimezone().isoformat(), "data": {}},
+		separators=(",", ":"),
+	)
+	ev = frappe.get_doc(
+		{
+			"doctype": "Integration Event",
+			"event_id": event_id,
+			"endpoint": name,
+			"event": "endpoint.test",
+			"occurred_at": now_datetime(),
+			"payload": payload,
+			"status": "Pending",
+			# a test is tried once, never again by itself
+			"attempts": len(events.RETRY_MINUTES),
+		}
+	).insert(ignore_permissions=True)
+	ok = events.deliver(ev.name)
+	ev.reload()
+	return {"ok": ok, "response_code": ev.response_code, "error": ev.last_error}
+
+
+@frappe.whitelist(methods=["GET"])
+def deliveries(name: str | None = None, status: str | None = None) -> list[dict]:
+	"""The latest events sent, newest first"""
+	_require()
+	filters = {}
+	if name:
+		filters["endpoint"] = name
+	if status:
+		filters["status"] = status
+	return frappe.get_all(
+		"Integration Event",
+		filters=filters,
+		fields=["name", "endpoint", "event", "event_id", "status", "attempts", "occurred_at", "sent_on", "next_try_on", "response_code", "last_error"],
+		order_by="creation desc",
+		limit=100,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def send_again(name: str) -> dict:
+	"""A failed event tried again from the start"""
+	_require()
+	from educore.learning import events
+
+	ok = events.send_again(name)
+	return {"ok": ok, **frappe.db.get_value("Integration Event", name, ["status", "response_code", "last_error"], as_dict=True)}
+
+
+@frappe.whitelist(methods=["POST"])
+def fetch_kodebook(name: str) -> dict:
+	"""KodeBook's released grades fetched now"""
+	_require()
+	from educore.learning import kodebook
+
+	try:
+		return kodebook.fetch(name)
+	except frappe.ValidationError:
+		raise
+	except Exception as e:
+		frappe.throw(_("KodeBook could not be reached: {0}").format(str(e)[:300]))

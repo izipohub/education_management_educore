@@ -1,0 +1,140 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 22:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "endpoint_name",
+  "enabled",
+  "kind",
+  "url",
+  "secret",
+  "events",
+  "api_user",
+  "receives",
+  "last_sent_on",
+  "last_error",
+  "kodebook_section",
+  "kodebook_url",
+  "kodebook_key",
+  "webhook_secret"
+ ],
+ "fields": [
+  {
+   "fieldname": "endpoint_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "On",
+   "default": "1"
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "KodeBook\nLearning platform\nFinance system\nIdentity system\nOther",
+   "default": "Other"
+  },
+  {
+   "fieldname": "url",
+   "fieldtype": "Data",
+   "label": "Events are sent to",
+   "options": "URL",
+   "description": "The address in the other system that receives EduCore's events (https)."
+  },
+  {
+   "fieldname": "secret",
+   "fieldtype": "Password",
+   "label": "Signing secret",
+   "description": "Signs every event both ways (HMAC-SHA256); shown to ICT once when made."
+  },
+  {
+   "fieldname": "events",
+   "fieldtype": "Small Text",
+   "label": "Events sent",
+   "description": "One event per line; empty sends every event."
+  },
+  {
+   "fieldname": "api_user",
+   "fieldtype": "Link",
+   "label": "Signs in as",
+   "options": "User",
+   "read_only": 1,
+   "description": "The account the other system uses to send events and marks to EduCore."
+  },
+  {
+   "fieldname": "receives",
+   "fieldtype": "Check",
+   "label": "Sends marks to EduCore",
+   "default": "0",
+   "description": "Marks it sends wait in the lecturer's gradebook to be checked and saved."
+  },
+  {
+   "fieldname": "last_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Last sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Last error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "kodebook_section",
+   "fieldtype": "Section Break",
+   "label": "KodeBook",
+   "depends_on": "eval:doc.kind=='KodeBook'"
+  },
+  {
+   "fieldname": "kodebook_url",
+   "fieldtype": "Data",
+   "label": "KodeBook address",
+   "options": "URL",
+   "description": "KodeBook's own address, e.g. https://kodebook.example.edu"
+  },
+  {
+   "fieldname": "kodebook_key",
+   "fieldtype": "Password",
+   "label": "KodeBook API key",
+   "description": "From KodeBook's Admin, Integrations, with the grades:read scope."
+  },
+  {
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "KodeBook webhook secret",
+   "description": "The signing secret KodeBook showed when its results.released webhook was made."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 22:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Learning",
+ "name": "Integration Endpoint",
+ "owner": "Administrator",
+ "description": "A system connected to EduCore by signed events: KodeBook, a learning platform, a finance system (AGENT.md 6.5).",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:endpoint_name",
+ "title_field": "endpoint_name",
+ "track_changes": 1
+}

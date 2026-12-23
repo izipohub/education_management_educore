@@ -19,6 +19,7 @@ GUEST_METHODS = {
 	"educore.api.v1.policies.policy",
 	"educore.api.v1.policies.document",
 	"educore.api.v1.pwa.manifest",  # the app's install manifest
+	"educore.api.v1.events.kodebook",  # KodeBook's webhook: POST, refused unless signed with the connection's secret; only starts a fetch
 }
 
 

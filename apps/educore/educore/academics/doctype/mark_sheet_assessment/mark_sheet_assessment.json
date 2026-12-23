@@ -1,6 +1,6 @@
 {
  "creation": "2026-11-27 12:00:00.000000",
- "modified": "2026-11-26 16:00:00.000000",
+ "modified": "2026-12-22 22:30:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -64,6 +64,12 @@
    "fieldtype": "Data",
    "label": "Moodle Link",
    "options": "URL"
+  },
+  {
+   "fieldname": "external_activity",
+   "fieldtype": "Data",
+   "label": "Activity in a connected system",
+   "description": "Its ID in KodeBook or another connected system: the marks it sends are brought in to check and save."
   }
  ],
  "field_order": [
@@ -75,7 +81,8 @@
   "due_date",
   "moodle_cmid",
   "moodle_activity",
-  "moodle_url"
+  "moodle_url",
+  "external_activity"
  ],
  "permissions": [],
  "actions": [],
