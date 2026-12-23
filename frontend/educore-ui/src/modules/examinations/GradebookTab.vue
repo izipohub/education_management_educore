@@ -393,7 +393,7 @@ async function fromExternal(a: Assessment) {
     </template>
   </EcModal>
 
-  <EcModal :open="linkingExternal !== null" title="Link to an activity" :description="linkingExternal ? `${linkingExternal.title}: the activity in KodeBook or another connected system whose marks are brought in` : ''" @update:open="(v: boolean) => !v && (linkingExternal = null)">
+  <EcModal :open="linkingExternal !== null" title="Link to an activity" :description="linkingExternal ? `${linkingExternal.title}: the activity in a connected system whose marks are brought in` : ''" @update:open="(v: boolean) => !v && (linkingExternal = null)">
     <EcField label="Activity ID" note="As the other system shows it, for example LAB-001; leave empty to remove the link" for="external-activity">
       <InputText id="external-activity" v-model="externalId" fluid />
     </EcField>

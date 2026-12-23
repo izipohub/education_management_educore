@@ -34,7 +34,7 @@ import {
  * marks signs in with its own API key, and its marks wait in the lecturer's gradebook to be checked and saved.
  * Secrets and keys are shown once, when made.
  */
-const KINDS = ["KodeBook", "Learning platform", "Finance system", "Identity system", "Other"];
+const KINDS = ["Learning platform", "Finance system", "Identity system", "KodeBook", "Other"];
 const toast = useToast();
 const data = ref<Systems | null>(null);
 const error = ref("");
@@ -187,7 +187,7 @@ async function copy(text: string | null | undefined) {
     <EcSkeleton v-else-if="!data" shape="lines" :rows="4" label="Loading" />
     <template v-else>
       <p class="ec-muted lead">
-        KodeBook, a learning platform or a finance system hears what happens in EduCore as signed events: students
+        A learning platform, a finance system or a coding lab such as KodeBook hears what happens in EduCore as signed events: students
         admitted, enrolled and leaving, and results published. Marks a system sends come in as evidence for the
         lecturer to check in the gradebook.
       </p>
@@ -256,7 +256,7 @@ async function copy(text: string | null | undefined) {
   <EcModal :open="editing !== undefined" :title="editing ? editing.endpoint_name : 'Connect a system'" size="md" @update:open="(v: boolean) => !v && (editing = undefined)">
     <div class="form">
       <EcField v-if="!editing" label="Name" for="cs-name">
-        <InputText id="cs-name" v-model="draft.endpoint_name" placeholder="KodeBook" fluid />
+        <InputText id="cs-name" v-model="draft.endpoint_name" placeholder="e.g. Finance system" fluid />
       </EcField>
       <EcField label="Kind" for="cs-kind">
         <Select v-model="draft.kind" input-id="cs-kind" :options="KINDS" fluid />
