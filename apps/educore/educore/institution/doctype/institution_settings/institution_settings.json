@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-21 19:00:00.000000",
+ "modified": "2026-12-23 08:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -605,6 +605,24 @@
    "label": "Keep positions and permissions as EduCore ships them on every upgrade",
    "default": "0",
    "description": "Off: a position or permission the university changed is kept as it is on an upgrade. On: every upgrade sets them back to EduCore's."
+  },
+  {
+   "fieldname": "sign_in_section",
+   "fieldtype": "Section Break",
+   "label": "Sign-in"
+  },
+  {
+   "fieldname": "sign_in_domains",
+   "fieldtype": "Small Text",
+   "label": "Accounts the university's sign-in admits",
+   "description": "Email domains, one per line (e.g. students.example.edu). Empty: any existing EduCore account."
+  },
+  {
+   "fieldname": "password_sign_in_off",
+   "fieldtype": "Check",
+   "label": "Passwords switched off",
+   "default": "0",
+   "description": "Everyone signs in through the university's provider; System Managers keep their password, for when the provider is down."
   }
  ],
  "track_changes": 1,
@@ -741,6 +759,9 @@
   "training_regulator",
   "certificate_signatories",
   "positions_section",
-  "positions_follow_educore"
+  "positions_follow_educore",
+  "sign_in_section",
+  "sign_in_domains",
+  "password_sign_in_off"
  ]
 }

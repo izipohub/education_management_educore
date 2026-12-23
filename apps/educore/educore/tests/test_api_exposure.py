@@ -19,6 +19,8 @@ GUEST_METHODS = {
 	"educore.api.v1.policies.policy",
 	"educore.api.v1.policies.document",
 	"educore.api.v1.pwa.manifest",  # the app's install manifest
+	"educore.api.v1.sign_in.options",  # the login page's sign-in choices: provider names only
+	"educore.api.v1.sign_in.start",  # redirects to a switched-on provider, back only to a path in EduCore
 	"educore.api.v1.events.kodebook",  # KodeBook's webhook: POST, refused unless signed with the connection's secret; only starts a fetch
 }
 

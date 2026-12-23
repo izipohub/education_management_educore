@@ -17,6 +17,7 @@ import PaymentsPanel from "./PaymentsPanel.vue";
 import TextsPanel from "./TextsPanel.vue";
 import AssistantPanel from "./AssistantPanel.vue";
 import ConnectedSystemsPanel from "./ConnectedSystemsPanel.vue";
+import SignInPanel from "./SignInPanel.vue";
 import { type Integrations, getIntegrations, saveIntegrations, syncMoodleNow, testMoodle } from "./api";
 
 /** Integrations, for ICT: Moodle (classes, students and lecturers kept in it), paying online through DPO, texts through Twilio and the AI assistant through Ollama */
@@ -211,6 +212,7 @@ async function syncNow() {
       <PaymentsPanel />
       <TextsPanel />
       <AssistantPanel />
+      <SignInPanel />
       <ConnectedSystemsPanel />
     </template>
   </section>

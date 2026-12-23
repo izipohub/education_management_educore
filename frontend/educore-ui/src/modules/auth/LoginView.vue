@@ -3,9 +3,9 @@ import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Message from "primevue/message";
 import Password from "primevue/password";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ApiError } from "@/core/api/client";
+import { ApiError, get } from "@/core/api/client";
 import { useSession } from "@/core/auth/session";
 import { signInFor } from "@/core/auth/signInFor";
 import { useBranding } from "@/core/branding";
@@ -28,6 +28,25 @@ function loginError(e: unknown): string {
   return e.message;
 }
 const busy = ref(false);
+
+/** the university's own sign-in (educore.access.sign_in): its providers, and whether passwords are still taken */
+const providers = ref<{ provider: string; label: string; url: string }[]>([]);
+const passwords = ref(true);
+const showPassword = ref(false);
+onMounted(async () => {
+  if (route.query.sign_in === "refused") error.value = "That account cannot sign in here. Use your university account.";
+  try {
+    const o = await get<{ providers: { provider: string; label: string; url: string }[]; passwords: boolean }>("educore.api.v1.sign_in.options");
+    providers.value = o.providers;
+    passwords.value = o.passwords;
+  } catch {
+    // the password form stays
+  }
+});
+function providerUrl(url: string) {
+  const redirect = typeof route.query.redirect === "string" && route.query.redirect.startsWith("/") ? route.query.redirect : "/";
+  return `${url}&redirect=${encodeURIComponent(redirect)}`;
+}
 
 /** The university's colours, as CSS variables for this page */
 const brandStyle = computed(() => ({
@@ -81,7 +100,13 @@ async function signIn() {
       <h2 id="sign-in-title">Sign in</h2>
       <p class="subtitle">{{ branding.institution_name }}</p>
 
-      <form novalidate @submit.prevent="signIn">
+      <div v-if="providers.length" class="providers">
+        <a v-for="p in providers" :key="p.provider" :href="providerUrl(p.url)" class="provider">Continue with {{ p.label }}</a>
+        <p v-if="passwords" class="or"><span>or with your email and password</span></p>
+        <button v-else-if="!showPassword" type="button" class="password-link" @click="showPassword = true">ICT staff: sign in with a password</button>
+      </div>
+
+      <form v-if="passwords || showPassword || !providers.length" novalidate @submit.prevent="signIn">
         <label for="email">Email</label>
         <InputText id="email" v-model="email" type="email" autocomplete="username" required fluid :disabled="busy" />
 
@@ -106,6 +131,45 @@ async function signIn() {
 </template>
 
 <style scoped>
+.providers {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.provider {
+  display: block;
+  padding: 0.7rem 1rem;
+  border: 1px solid color-mix(in srgb, white 25%, transparent);
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.provider:hover,
+.provider:focus-visible {
+  background: color-mix(in srgb, white 8%, transparent);
+}
+
+.or {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  text-align: center;
+  opacity: 0.75;
+}
+
+.password-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 0.8rem;
+  opacity: 0.75;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .login {
   min-height: 100vh;
   display: grid;
