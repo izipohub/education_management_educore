@@ -146,3 +146,28 @@ export const testSystem = (name: string) => post<{ ok: boolean; response_code: n
 export const getDeliveries = (name?: string, status?: string) => get<Delivery[]>(`${API}.deliveries`, { name, status });
 export const sendAgain = (name: string) => post<{ ok: boolean; status: string; last_error: string | null }>(`${API}.send_again`, { name });
 export const fetchKodebook = (name: string) => post<{ new: number; changed: number; skipped: number }>(`${API}.fetch_kodebook`, { name });
+
+/** signing in with the university's own accounts (educore.access.sign_in) */
+export interface SignInProvider {
+  provider: "microsoft" | "google" | "keycloak";
+  label: string;
+  enabled: boolean;
+  client_id: string | null;
+  has_secret: boolean;
+  /** Microsoft: the directory (tenant) ID or domain; empty allows any Microsoft work or school account */
+  tenant: string | null;
+  /** Keycloak: the realm's address */
+  base_url: string | null;
+  /** registered with the provider as the redirect address */
+  redirect_uri: string;
+}
+export interface SignInSettings {
+  providers: SignInProvider[];
+  domains: string;
+  password_sign_in_off: 0 | 1;
+}
+const SIGN_IN = "educore.api.v1.sign_in";
+export const getSignIn = () => get<SignInSettings>(`${SIGN_IN}.settings`);
+export const saveSignInProvider = (provider: string, data: { enabled: 0 | 1; client_id?: string; client_secret?: string; tenant?: string; base_url?: string }) =>
+  post<SignInProvider>(`${SIGN_IN}.save_provider`, { provider, data });
+export const saveSignInRules = (domains: string, password_sign_in_off: 0 | 1) => post<SignInSettings>(`${SIGN_IN}.save_rules`, { domains, password_sign_in_off });

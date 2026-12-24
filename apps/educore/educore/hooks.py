@@ -92,7 +92,14 @@ scheduler_events = {
 }
 
 # Only back-office positions (Desk Access) and System Managers open the Desk; others go to the Vue app
-before_request = ["educore.access.desk.redirect_from_desk", "educore.access.view_as.block_changes"]
+before_request = [
+	"educore.access.desk.redirect_from_desk",
+	"educore.access.view_as.block_changes",
+	# with passwords switched off, only the university's sign-in (educore.access.sign_in)
+	"educore.access.sign_in.block_passwords",
+]
+# the university's sign-in admits only accounts in its email domains (educore.access.sign_in)
+on_social_login = ["educore.access.sign_in.on_social_login"]
 get_website_user_home_page = "educore.access.desk.website_user_home_page"
 
 # class attendance without a holiday list, and a friendlier holiday message (educore.academics.attendance)
