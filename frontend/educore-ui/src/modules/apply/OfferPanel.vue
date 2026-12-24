@@ -149,12 +149,12 @@ p {
 
 .sub {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .conditions {
   padding: 0.6rem 0.75rem;
-  background: #fffbeb;
+  background: var(--ec-loud-soft);
   border-radius: 0.5rem;
   font-size: 0.9rem;
 }
@@ -172,7 +172,7 @@ p {
   display: grid;
   gap: 0.75rem;
   padding: 1.25rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ec-border);
   border-radius: 0.5rem;
   font-size: 0.95rem;
   line-height: 1.5;

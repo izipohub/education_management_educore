@@ -146,7 +146,7 @@ const issueNote = (r: TranscriptRequest) =>
 }
 
 .blocker {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
   font-size: 0.8rem;
 }
 

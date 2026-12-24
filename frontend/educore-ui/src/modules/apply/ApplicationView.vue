@@ -691,7 +691,7 @@ h2 {
 .sub {
   margin: 0;
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .note {
@@ -724,7 +724,7 @@ h2 {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .pathway {
@@ -732,7 +732,7 @@ h2 {
   align-items: flex-start;
   gap: 0.6rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ec-border);
   border-radius: 0.5rem;
   cursor: pointer;
 }
@@ -749,7 +749,7 @@ h2 {
 
 .pathway.chosen {
   border-color: var(--color-brand-navy);
-  background: #f8fafc;
+  background: var(--ec-surface-muted);
 }
 
 .layout {
@@ -770,7 +770,7 @@ h2 {
 }
 
 .ready {
-  color: #15803d;
+  color: var(--ec-success);
   font-weight: 600;
 }
 
@@ -841,7 +841,7 @@ label {
 
 .document {
   padding: 0.9rem 0;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ec-surface-muted);
 }
 
 .doc-head,
@@ -867,7 +867,7 @@ label {
 
 .rejected {
   margin: 0.25rem 0;
-  color: #b91c1c;
+  color: var(--ec-danger);
   font-size: 0.9rem;
 }
 

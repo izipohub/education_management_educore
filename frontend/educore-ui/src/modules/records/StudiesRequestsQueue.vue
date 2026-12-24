@@ -185,7 +185,7 @@ const approveNote = (r: StudiesRequest) =>
 }
 
 .flag {
-  color: var(--ec-warn, #b45309);
+  color: var(--ec-warn);
   font-size: 0.875rem;
 }
 

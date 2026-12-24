@@ -88,7 +88,7 @@ const retry = () => window.location.reload();
 }
 .error {
   margin: 0;
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
   font-size: 0.9rem;
 }
 </style>

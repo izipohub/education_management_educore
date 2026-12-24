@@ -334,7 +334,7 @@ async function copy(text: string | null | undefined) {
   font-size: 0.8125rem;
 }
 .error {
-  color: var(--p-red-600, #b91c1c);
+  color: var(--p-red-600, var(--ec-danger));
 }
 .sub {
   margin: 1rem 0 0.5rem;

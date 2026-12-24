@@ -164,7 +164,7 @@ header {
 
 .turn.assistant {
   justify-self: start;
-  background: var(--ec-surface-muted, #f3f4f6);
+  background: var(--ec-surface-muted);
 }
 
 .thinking {
@@ -173,7 +173,7 @@ header {
 
 .error {
   margin: 0;
-  color: var(--ec-danger, #b91c1c);
+  color: var(--ec-danger);
   font-size: 0.8125rem;
 }
 

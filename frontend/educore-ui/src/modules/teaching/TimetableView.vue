@@ -334,7 +334,7 @@ async function keepRoom() {
 }
 
 .hours.none {
-  color: var(--ec-warn, #b45309);
+  color: var(--ec-warn);
 }
 
 .none {

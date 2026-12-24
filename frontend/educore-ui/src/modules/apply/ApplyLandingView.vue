@@ -103,8 +103,8 @@ const programmes = computed(() => {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem clamp(16px, 4vw, 2.5rem);
-  background: #fff;
-  border-bottom: 1px solid #e5e7eb;
+  background: var(--ec-surface);
+  border-bottom: 1px solid var(--ec-border);
 }
 
 .logo {
@@ -131,8 +131,8 @@ h1 {
 .programme {
   margin-bottom: 1rem;
   padding: 1.25rem;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--ec-surface);
+  border: 1px solid var(--ec-border);
   border-radius: 0.75rem;
 }
 
@@ -178,7 +178,7 @@ h1 {
 .sub {
   margin: 0;
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .places {
@@ -189,6 +189,6 @@ h1 {
 .requirements {
   margin: 0.5rem 0 0;
   font-size: 0.85rem;
-  color: #374151;
+  color: var(--ec-text);
 }
 </style>

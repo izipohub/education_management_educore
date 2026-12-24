@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { BookOpen, IdCard, LogOut, UserRound } from "@lucide/vue";
+import { BookOpen, IdCard, LogOut, Monitor, Moon, Sun, UserRound } from "@lucide/vue";
 import Avatar from "primevue/avatar";
 import Popover from "primevue/popover";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useSession } from "@/core/auth/session";
+import { type Theme, setTheme, theme } from "@/core/theme";
 
 /** The avatar in the top bar: who is signed in, their profile, their own records, and signing out */
 const emit = defineEmits<{ signOut: [] }>();
@@ -22,6 +23,11 @@ async function go(to: string) {
   panel.value?.hide();
   await router.push(to);
 }
+const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "Device", icon: Monitor },
+];
 function signOut() {
   panel.value?.hide();
   emit("signOut");
@@ -45,6 +51,14 @@ function signOut() {
       <button v-for="l in links" :key="l.to" type="button" role="menuitem" class="item" @click="go(l.to)">
         <component :is="l.icon" :size="16" aria-hidden="true" />{{ l.label }}
       </button>
+      <div class="theme" role="group" aria-label="Screens">
+        <span class="sub">Screens</span>
+        <div class="choices">
+          <button v-for="t in THEMES" :key="t.value" type="button" :aria-pressed="theme === t.value" :title="t.label" @click="setTheme(t.value)">
+            <component :is="t.icon" :size="14" aria-hidden="true" />{{ t.label }}
+          </button>
+        </div>
+      </div>
       <button type="button" role="menuitem" class="item out" @click="signOut">
         <LogOut :size="16" aria-hidden="true" />Sign out of EduCore
       </button>
@@ -112,6 +126,41 @@ function signOut() {
 .item:hover,
 .item:focus-visible {
   background: var(--ec-surface-muted);
+}
+
+.theme {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem;
+}
+
+.choices {
+  display: inline-flex;
+  padding: 0.15rem;
+  border: 1px solid var(--ec-border);
+  border-radius: 0.45rem;
+  background: var(--ec-surface-muted);
+}
+
+.choices button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: none;
+  color: var(--ec-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.choices button[aria-pressed="true"] {
+  background: var(--ec-surface);
+  color: var(--ec-text);
+  box-shadow: var(--ec-shadow);
 }
 
 .out {

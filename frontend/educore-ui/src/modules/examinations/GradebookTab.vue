@@ -543,7 +543,7 @@ async function fromExternal(a: Assessment) {
 }
 
 .remove:hover {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .plan-foot {
@@ -559,7 +559,7 @@ async function fromExternal(a: Assessment) {
 }
 
 .total.off {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .none {

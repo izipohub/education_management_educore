@@ -212,7 +212,7 @@ const withdraw = (r: AccessRequest) => run(() => withdrawAccess(r.name), "Reques
 }
 
 .sub.warn {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .act {

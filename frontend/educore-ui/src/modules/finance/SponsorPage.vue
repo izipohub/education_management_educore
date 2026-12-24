@@ -583,7 +583,7 @@ async function withdraw() {
   gap: 0.75rem;
 }
 .remit-warn {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 .remit-table :deep(.p-inputnumber input) {
   width: 8rem;
@@ -655,7 +655,7 @@ async function withdraw() {
   border-color: color-mix(in srgb, var(--ec-accent) 40%, var(--ec-border));
 }
 .ask-end {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
   font-size: 0.8125rem;
 }
 .login-act {

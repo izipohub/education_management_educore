@@ -266,7 +266,7 @@ async function reopen(c: Closure) {
 }
 
 .sub.warn {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .off {

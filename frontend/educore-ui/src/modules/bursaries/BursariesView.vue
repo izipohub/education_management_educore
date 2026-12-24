@@ -328,7 +328,7 @@ const progressLabel = (a: { progress: BursaryApplication["progress"] }) =>
   display: grid;
   gap: 0.15rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--ec-border, #e5e7eb);
+  border: 1px solid var(--ec-border);
   border-radius: 0.5rem;
   background: transparent;
   font: inherit;

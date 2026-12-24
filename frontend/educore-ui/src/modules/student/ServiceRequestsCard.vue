@@ -124,7 +124,7 @@ h2 {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .history {
@@ -160,7 +160,7 @@ h2 {
 
 .sub {
   margin: 0;
-  color: #6b7280;
+  color: var(--ec-muted);
   font-size: 0.85rem;
 }
 

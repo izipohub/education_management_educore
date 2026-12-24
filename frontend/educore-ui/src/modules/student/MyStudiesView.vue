@@ -351,7 +351,7 @@ const feeStatus = computed(() => {
   margin: 0;
   font-size: 0.85rem;
   font-weight: 400;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .cards {
@@ -372,7 +372,7 @@ const feeStatus = computed(() => {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .ahead-list {
@@ -390,7 +390,7 @@ const feeStatus = computed(() => {
 }
 
 .when {
-  color: #6b7280;
+  color: var(--ec-muted);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
@@ -418,7 +418,7 @@ const feeStatus = computed(() => {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .big {
@@ -436,7 +436,7 @@ const feeStatus = computed(() => {
 
 .facts dt {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .facts dd {
@@ -453,8 +453,8 @@ const feeStatus = computed(() => {
 
 .table {
   width: 100%;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--ec-surface);
+  border: 1px solid var(--ec-border);
   border-radius: 0.75rem;
   overflow: hidden;
 }
@@ -476,13 +476,13 @@ const feeStatus = computed(() => {
 }
 
 .paid {
-  color: #15803d;
+  color: var(--ec-success);
 }
 
 .empty {
   margin: 1rem 0;
   text-align: center;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 @media (max-width: 767px) {

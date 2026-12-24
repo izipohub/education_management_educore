@@ -5,12 +5,15 @@ import { createApp } from "vue";
 import App from "@/app/App.vue";
 import { router } from "@/app/router";
 import { listenForInstall, registerServiceWorker } from "@/core/pwa/install";
+import { startTheme } from "@/core/theme";
 import { EduCorePreset } from "@/styles/preset";
 import "@/styles/main.css";
 
 // installing as an app on a computer or phone (the browser's offer comes early: caught before the app mounts)
 listenForInstall();
 registerServiceWorker();
+// light or dark, before the first paint
+startTheme();
 
 createApp(App)
   .use(createPinia())

@@ -216,7 +216,7 @@ h2 {
   margin: 0;
   font-size: 0.85rem;
   font-weight: 400;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .row-card {
@@ -224,8 +224,8 @@ h2 {
   gap: 0.6rem;
   justify-items: start;
   padding: 0.9rem;
-  background: #f9fafb;
-  border: 1px solid #f3f4f6;
+  background: var(--ec-surface-muted);
+  border: 1px solid var(--ec-surface-muted);
   border-radius: 0.5rem;
 }
 
@@ -235,7 +235,7 @@ h2 {
   align-items: center;
   gap: 0.25rem 0.5rem;
   padding: 0.35rem 0.6rem;
-  border: 1px solid #f3f4f6;
+  border: 1px solid var(--ec-surface-muted);
   border-radius: 0.5rem;
   font-size: 0.9rem;
 }

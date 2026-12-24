@@ -437,7 +437,7 @@ const ratingOptions = RATINGS.map((r) => ({ value: r, label: r }));
 }
 
 .late {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .outcome {
