@@ -243,18 +243,18 @@ h2 {
   margin: 0;
   font-size: 0.85rem;
   font-weight: 400;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 
 .blockers ul {
   margin: 0 0 0.5rem;
   padding-left: 1.1rem;
-  color: #b45309;
+  color: var(--ec-warn);
 }
 
 .late {
-  color: #b45309;
+  color: var(--ec-warn);
 }
 
 .courses-head {
@@ -264,7 +264,7 @@ h2 {
 }
 
 .over {
-  color: #b91c1c;
+  color: var(--ec-danger);
   font-weight: 600;
 }
 
@@ -273,7 +273,7 @@ h2 {
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--ec-surface-muted);
 }
 
 .name {

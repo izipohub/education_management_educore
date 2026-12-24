@@ -318,7 +318,7 @@ const NUMBERS: { key: keyof ResearchRules; label: string; hint?: string }[] = [
 }
 
 .late {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .form {

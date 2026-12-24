@@ -850,10 +850,10 @@ const actions = computed<MenuItem[]>(() => {
 
 .alerts {
   padding: 0.85rem 1rem;
-  border: 1px solid color-mix(in srgb, #b7791f 35%, var(--ec-border));
-  border-left: 3px solid #b7791f;
+  border: 1px solid color-mix(in srgb, var(--ec-warn) 35%, var(--ec-border));
+  border-left: 3px solid var(--ec-warn);
   border-radius: var(--ec-radius-sm);
-  background: color-mix(in srgb, #b7791f 7%, var(--ec-surface));
+  background: color-mix(in srgb, var(--ec-warn) 7%, var(--ec-surface));
   font-size: 0.875rem;
 }
 .alerts ul {
@@ -869,7 +869,7 @@ const actions = computed<MenuItem[]>(() => {
   margin-top: 0.25rem;
 }
 .fail {
-  color: #a12a1f;
+  color: var(--ec-danger);
   font-weight: 600;
 }
 .photo {
@@ -985,6 +985,6 @@ const actions = computed<MenuItem[]>(() => {
   font-size: 0.75rem;
 }
 .reissue {
-  color: #8a5a00;
+  color: var(--ec-warn);
 }
 </style>

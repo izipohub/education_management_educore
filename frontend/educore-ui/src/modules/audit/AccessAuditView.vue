@@ -137,8 +137,8 @@ const columns: Column[] = [
   margin-left: 0.35rem;
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: #fdecea;
-  color: #a12a1f;
+  background: color-mix(in srgb, var(--ec-danger) 12%, var(--ec-surface));
+  color: var(--ec-danger);
   font-size: 0.6875rem;
   font-weight: 600;
 }

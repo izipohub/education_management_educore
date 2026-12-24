@@ -100,6 +100,7 @@ const columns = computed<Column[]>(() => {
     <Message v-if="loadError" severity="error" :closable="false">{{ loadError }}</Message>
 
     <DataTable
+      selectable
       :columns="columns"
       :rows="rows"
       row-key="name"

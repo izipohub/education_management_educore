@@ -120,6 +120,6 @@ onBeforeUnmount(stop);
 }
 .error {
   margin: 0;
-  color: var(--ec-danger, #a12a1f);
+  color: var(--ec-danger);
 }
 </style>

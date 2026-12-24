@@ -420,7 +420,7 @@ async function keepCampus() {
 }
 
 .sub.warn {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 
 .off {

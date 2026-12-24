@@ -321,7 +321,7 @@ function state(p: PaperToRegister) {
   font-size: 0.8125rem;
 }
 .late {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
 }
 .act {
   text-align: right;

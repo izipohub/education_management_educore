@@ -332,7 +332,7 @@ const methodLabel = (m: Method) => ({ Cash: "Cash", Card: "Card", Cheque: "Chequ
   text-decoration: line-through;
 }
 .out {
-  color: var(--ec-danger, #b91c1c);
+  color: var(--ec-danger);
 }
 .act {
   text-align: right;

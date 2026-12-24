@@ -207,7 +207,7 @@ async function save() {
 }
 
 .low {
-  color: var(--ec-danger, #b42318);
+  color: var(--ec-danger);
   font-weight: 600;
 }
 

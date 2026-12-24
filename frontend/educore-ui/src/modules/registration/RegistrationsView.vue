@@ -81,6 +81,7 @@ const columns: Column[] = [
     <CourseChangesQueue v-if="status === 'changes'" @counts="(c) => (changesToDecide = c.Submitted)" />
 
     <DataTable
+      selectable
       v-else
       :columns="columns"
       :rows="rows"

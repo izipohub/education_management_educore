@@ -50,7 +50,7 @@ const start = () => payApplicationFee(props.fee.reference);
 .sub {
   margin: 0;
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .bank {
@@ -59,13 +59,13 @@ const start = () => payApplicationFee(props.fee.reference);
   gap: 0.4rem 1rem;
   margin: 0;
   padding: 0.75rem;
-  background: #f9fafb;
+  background: var(--ec-surface-muted);
   border-radius: 0.5rem;
 }
 
 .bank dt {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 .bank dd {

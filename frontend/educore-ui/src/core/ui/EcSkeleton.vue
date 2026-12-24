@@ -59,7 +59,7 @@ withDefaults(defineProps<{ shape?: "list" | "pane" | "tiles" | "card" | "lines";
   display: block;
   height: 0.75rem;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ebe8e1 0%, #f4f2ed 40%, #ebe8e1 80%);
+  background: linear-gradient(90deg, var(--ec-border) 0%, #f4f2ed 40%, var(--ec-border) 80%);
   background-size: 300% 100%;
   animation: shimmer 1.6s ease-in-out infinite;
 }

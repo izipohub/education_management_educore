@@ -111,10 +111,10 @@ function lanes(day: string) {
   gap: 0.1rem;
   overflow: hidden;
   padding: 0.3rem 0.4rem;
-  border: 1px solid color-mix(in srgb, var(--ec-primary, #1e3a8a) 30%, transparent);
-  border-left: 3px solid var(--ec-primary, #1e3a8a);
+  border: 1px solid color-mix(in srgb, var(--ec-primary, var(--ec-accent)) 30%, transparent);
+  border-left: 3px solid var(--ec-primary, var(--ec-accent));
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ec-primary, #1e3a8a) 8%, white);
+  background: color-mix(in srgb, var(--ec-primary, var(--ec-accent)) 8%, white);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -126,17 +126,17 @@ button.slot {
 
 button.slot:hover,
 button.slot:focus-visible {
-  background: color-mix(in srgb, var(--ec-primary, #1e3a8a) 14%, white);
+  background: color-mix(in srgb, var(--ec-primary, var(--ec-accent)) 14%, white);
 }
 
 .k-practical {
-  border-left-color: #b45309;
-  background: #fffbeb;
+  border-left-color: var(--ec-warn);
+  background: var(--ec-loud-soft);
 }
 
 .k-tutorial {
   border-left-color: #047857;
-  background: #ecfdf5;
+  background: color-mix(in srgb, var(--ec-success) 12%, var(--ec-surface));
 }
 
 .code {

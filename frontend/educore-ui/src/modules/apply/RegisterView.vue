@@ -156,8 +156,8 @@ async function createAccount() {
 .card {
   width: min(32rem, 100%);
   padding: 2rem;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--ec-surface);
+  border: 1px solid var(--ec-border);
   border-radius: 1rem;
 }
 
@@ -173,7 +173,7 @@ h1 {
 .sub {
   margin: 0;
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--ec-muted);
 }
 
 form {
@@ -207,7 +207,7 @@ label {
 }
 
 .error-text {
-  color: #b91c1c;
+  color: var(--ec-danger);
 }
 
 .submit {

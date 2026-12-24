@@ -83,6 +83,29 @@
   --ec-topbar-height: 3.75rem;
 }
 
+:root.app-dark {
+  color-scheme: dark;
+
+  /* the same roles, for dark screens: calm dark surfaces, light text; the brand's colours stay for structure and
+     action, lightened where they carry text */
+  --ec-bg: #0f141c;
+  --ec-surface: #161c26;
+  --ec-surface-muted: #1b2230;
+  --ec-border: #2a3342;
+  --ec-border-soft: #222a37;
+  --ec-text: #e6e9ef;
+  --ec-muted: #a2aab8;
+  --ec-subtle: #6f7888;
+  --ec-ink: color-mix(in srgb, var(--brand-primary, #1e3a8a) 35%, white);
+  --ec-accent: color-mix(in srgb, var(--brand-primary, #1e3a8a) 55%, white);
+  --ec-accent-soft: color-mix(in srgb, var(--brand-primary, #1e3a8a) 28%, #161c26);
+  --ec-loud-soft: color-mix(in srgb, var(--ec-loud) 22%, #161c26);
+  --ec-warn: #f0a656;
+  --ec-danger: #f08080;
+  --ec-success: #5fcf8a;
+  --ec-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
 html,
 body {
   margin: 0;

@@ -73,11 +73,11 @@ h2 {
 
 .key {
   padding-left: 0.6rem;
-  border-left: 3px solid var(--ec-primary, #1e3a8a);
+  border-left: 3px solid var(--ec-primary, var(--ec-accent));
 }
 
 .key.practical {
-  border-left-color: #b45309;
+  border-left-color: var(--ec-warn);
 }
 
 .key.tutorial {
