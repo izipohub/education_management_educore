@@ -469,3 +469,43 @@ def fetch_kodebook(name: str) -> dict:
 		raise
 	except Exception as e:
 		frappe.throw(_("KodeBook could not be reached: {0}").format(str(e)[:300]))
+
+
+# --- OneRoster (educore.learning.oneroster) --------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["GET"])
+def oneroster() -> dict:
+	"""The years that can be exported, and the connected systems marks can come in from"""
+	_require()
+	return {
+		"years": frappe.get_all("Academic Year", order_by="year_start_date desc", pluck="name", limit=10),
+		"systems": frappe.get_all("Integration Endpoint", filters={"enabled": 1}, pluck="name", order_by="endpoint_name asc"),
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+def oneroster_export(academic_year: str):
+	"""The year's roster and published results as a OneRoster 1.1 bulk CSV zip"""
+	_require()
+	from educore.learning import oneroster
+
+	content = oneroster.zip_of(oneroster.roster(academic_year))
+	frappe.local.response.filename = f"OneRoster {academic_year.replace('/', '-')}.zip"
+	frappe.local.response.filecontent = content
+	frappe.local.response.type = "binary"
+
+
+@frappe.whitelist(methods=["POST"])
+def oneroster_import(system: str) -> dict:
+	"""A learning platform's OneRoster export: its results kept as marks from that system, for lecturers to bring in"""
+	_require()
+	from educore.learning import oneroster
+
+	upload = frappe.request.files.get("file") if frappe.request else None
+	if not upload:
+		frappe.throw(_("Choose the OneRoster .zip"))
+	content = upload.stream.read(oneroster.MAX_ZIP + 1)
+	if len(content) > oneroster.MAX_ZIP:
+		frappe.throw(_("The file is larger than 20 MB"))
+	return oneroster.take_results(system, content)
