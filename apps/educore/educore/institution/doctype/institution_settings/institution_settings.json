@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-07 09:00:00.000000",
- "modified": "2026-12-23 08:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -623,6 +623,37 @@
    "label": "Passwords switched off",
    "default": "0",
    "description": "Everyone signs in through the university's provider; System Managers keep their password, for when the provider is down."
+  },
+  {
+   "fieldname": "fee_reminders_section",
+   "fieldtype": "Section Break",
+   "label": "Fee reminders"
+  },
+  {
+   "fieldname": "fee_reminders_off",
+   "fieldtype": "Check",
+   "label": "No fee reminders",
+   "default": "0",
+   "description": "Students are not emailed before an instalment falls due or while fees are overdue."
+  },
+  {
+   "fieldname": "fee_reminder_days_before",
+   "fieldtype": "Int",
+   "label": "Days before an instalment falls due",
+   "default": "7",
+   "description": "The reminder that an instalment is coming; 0 sends none."
+  },
+  {
+   "fieldname": "fee_reminder_every_days",
+   "fieldtype": "Int",
+   "label": "Days between overdue reminders",
+   "default": "14"
+  },
+  {
+   "fieldname": "fee_reminder_most",
+   "fieldtype": "Int",
+   "label": "Overdue reminders per instalment, at most",
+   "default": "3"
   }
  ],
  "track_changes": 1,
@@ -721,6 +752,11 @@
   "online_payment_lowest",
   "online_payment_highest",
   "fee_sales_taxes",
+  "fee_reminders_section",
+  "fee_reminders_off",
+  "fee_reminder_days_before",
+  "fee_reminder_every_days",
+  "fee_reminder_most",
   "academic_integrity_section",
   "register_due_days",
   "register_marks_absent",
