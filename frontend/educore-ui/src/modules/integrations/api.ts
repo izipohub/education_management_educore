@@ -1,4 +1,4 @@
-import { get, post } from "@/core/api/client";
+import { get, http, post, toApiError } from "@/core/api/client";
 
 export interface MoodleSettings {
   moodle_enabled: 0 | 1;
@@ -171,3 +171,18 @@ export const getSignIn = () => get<SignInSettings>(`${SIGN_IN}.settings`);
 export const saveSignInProvider = (provider: string, data: { enabled: 0 | 1; client_id?: string; client_secret?: string; tenant?: string; base_url?: string }) =>
   post<SignInProvider>(`${SIGN_IN}.save_provider`, { provider, data });
 export const saveSignInRules = (domains: string, password_sign_in_off: 0 | 1) => post<SignInSettings>(`${SIGN_IN}.save_rules`, { domains, password_sign_in_off });
+
+/** OneRoster 1.1 CSV out and results in (educore.learning.oneroster) */
+export const getOneRoster = () => get<{ years: string[]; systems: string[] }>(`${API}.oneroster`);
+export const oneRosterExportUrl = (year: string) => `/api/method/${API}.oneroster_export?academic_year=${encodeURIComponent(year)}`;
+export async function importOneRoster(system: string, file: File) {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  form.append("system", system);
+  try {
+    const response = await http.post<{ message: { new: number; changed: number; skipped: number } }>(`/api/method/${API}.oneroster_import`, form);
+    return response.data.message;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
