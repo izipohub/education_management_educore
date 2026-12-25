@@ -66,6 +66,16 @@ export interface FeeSettings {
     /** a last day attending older than this many days before the request is checked by the Registry; 0 for none */
     check_days: number;
   };
+  /** fee reminders emailed to students (educore.finance.reminders) */
+  reminders: {
+    off: boolean;
+    /** days before an instalment falls due; 0 sends no reminder ahead */
+    days_before: number;
+    /** days between overdue reminders */
+    every_days: number;
+    /** overdue reminders per instalment, at most */
+    most: number;
+  };
   /** each year's instalments: due date and share of the fees */
   instalment_plans: Record<string, { due_date: string; share: number }[]>;
   /** the years with fees */
@@ -84,6 +94,7 @@ export const saveFeeSettings = (
   data: Partial<Pick<FeeSettings, "application" | "registration" | "late_fees" | "regional_countries" | "instalment_plans">> & {
     fee_free_routes?: string[];
     refunds?: Pick<FeeSettings["refunds"], "before_start" | "lines" | "rules" | "date_basis" | "check_days">;
+    reminders?: FeeSettings["reminders"];
   },
 ) =>
   post<FeeSettings>("educore.api.v1.fee_settings.save", { data });

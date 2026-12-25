@@ -78,11 +78,34 @@ def settings() -> dict:
 		},
 		# what a student gets back when they withdraw (educore.finance.refunds)
 		"refunds": _refunds(registration),
+		# who is reminded about fees, and when (educore.finance.reminders)
+		"reminders": _reminders(),
 		"academic_years": sorted(
 			{y for y in frappe.get_all("Fee Structure", filters={"docstatus": 1}, pluck="academic_year", distinct=True) if y}, reverse=True
 		),
 		"can_edit": can_edit(),
 	}
+
+
+def _reminders() -> dict:
+	from educore.finance import reminders
+
+	return reminders.settings()
+
+
+def _save_reminders(data: dict):
+	doc = frappe.get_single("Institution Settings")
+	if "off" in data:
+		doc.fee_reminders_off = 1 if data["off"] else 0
+	for key, field in (("days_before", "fee_reminder_days_before"), ("every_days", "fee_reminder_every_days"), ("most", "fee_reminder_most")):
+		if key in data:
+			value = cint(data[key])
+			if value < 0:
+				frappe.throw(_("Fee reminder days and counts cannot be negative"))
+			doc.set(field, value)
+	if "every_days" in data and cint(data["every_days"]) < 1:
+		frappe.throw(_("Overdue reminders need at least a day between them"))
+	doc.save(ignore_permissions=True)
 
 
 def _refunds(registration) -> dict:
@@ -227,6 +250,9 @@ def save(data: dict | str) -> dict:
 
 	if data.get("refunds"):
 		_save_refunds(data["refunds"])
+
+	if data.get("reminders"):
+		_save_reminders(data["reminders"])
 
 	for row in data.get("late_fees") or []:
 		period = frappe.get_doc("Registration Period", row.get("name"))

@@ -80,6 +80,8 @@ scheduler_events = {
 		"educore.academics.discipline.act_after_appeal_time",
 		# money paid ahead set against invoices still owing (educore.finance.advances)
 		"educore.finance.advances.daily",
+		# fee reminders: before an instalment falls due and while fees are overdue (educore.finance.reminders)
+		"educore.finance.reminders.daily",
 	],
 	"cron": {
 		# payments started on DPO's page and not yet known (educore.finance.online_payments)

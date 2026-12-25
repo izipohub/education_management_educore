@@ -45,7 +45,7 @@ onMounted(async () => {
 const editable = computed(() => Boolean(saved.value?.can_edit));
 const changed = computed(() => {
   if (!saved.value || !form.value) return false;
-  const pick = (d: FeeSettings) => JSON.stringify([d.application, d.registration, d.late_fees, d.regional_countries, d.instalment_plans, d.refunds]);
+  const pick = (d: FeeSettings) => JSON.stringify([d.application, d.registration, d.late_fees, d.regional_countries, d.instalment_plans, d.refunds, d.reminders]);
   return pick(saved.value) !== pick(form.value) || JSON.stringify([...feeFree.value].sort()) !== JSON.stringify(freeOf(saved.value).sort());
 });
 const bank = computed(() => form.value?.bank_accounts.find((b) => b.name === form.value?.application.fee_bank_account));
@@ -72,6 +72,7 @@ async function save() {
           date_basis: form.value.refunds.date_basis,
           check_days: form.value.refunds.check_days,
         },
+        reminders: form.value.reminders,
       }),
     );
     toast.add({ severity: "success", summary: "Fee settings saved", life: 2500 });
@@ -254,6 +255,28 @@ const transcriptNeedsClearance = computed({
           <EcButton v-if="editable" label="Remove" size="sm" variant="ghost" @click="form.refunds.rules.splice(index, 1)" />
         </div>
         <EcButton v-if="editable" label="Add a step" size="sm" variant="ghost" @click="addRefundStep" />
+      </EcPanel>
+
+      <EcPanel title="Fee reminders" note="Emailed to students each morning, and kept on their fee record">
+        <SettingRow label="Remind students about fees" for="reminders-on">
+          <ToggleSwitch
+            :model-value="!form.reminders.off"
+            input-id="reminders-on"
+            :disabled="!editable"
+            @update:model-value="(on: boolean) => (form!.reminders.off = !on)"
+          />
+        </SettingRow>
+        <template v-if="!form.reminders.off">
+          <SettingRow label="Before an instalment falls due" help="0 sends no reminder ahead" for="reminders-before">
+            <InputNumber v-model="form.reminders.days_before" input-id="reminders-before" :min="0" :max="60" suffix=" days" :disabled="!editable" fluid />
+          </SettingRow>
+          <SettingRow label="Between overdue reminders" for="reminders-every">
+            <InputNumber v-model="form.reminders.every_days" input-id="reminders-every" :min="1" :max="90" suffix=" days" :disabled="!editable" fluid />
+          </SettingRow>
+          <SettingRow label="Overdue reminders per instalment" help="0 sends none once fees are overdue" for="reminders-most">
+            <InputNumber v-model="form.reminders.most" input-id="reminders-most" :min="0" :max="12" :disabled="!editable" fluid />
+          </SettingRow>
+        </template>
       </EcPanel>
 
       <EcPanel title="Late registration fee" note="Per academic year; the dates are the Registrar's">

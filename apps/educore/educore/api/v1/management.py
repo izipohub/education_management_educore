@@ -14,7 +14,7 @@ year against the same date last year.
 
 import frappe
 from frappe import _
-from frappe.utils import add_years, cint, flt, getdate, nowdate
+from frappe.utils import add_years, cint, flt, formatdate, getdate, nowdate
 
 from educore.finance import financial_year
 
@@ -435,6 +435,101 @@ def _ageing(campuses: list[str]) -> dict:
 	return buckets
 
 
+#: invoices with no student: the sponsors'; a student's invoice not for a year's fees: charges (residence, transcripts)
+SPONSORS, OTHER = "Sponsors", "Other charges"
+
+
+def _by_programme(campuses: list[str], start: str, end: str, as_of: str) -> list[dict]:
+	"""Invoiced, collected and owed in the year, by the programme each invoice is for"""
+	args = {"campuses": campuses or [""], "start": start, "end": end, "as_of": as_of}
+	has = "case when coalesce(si.student, '') = '' then 0 else 1 end"
+	join = "left join `tabProgram Enrollment` pe on pe.name = si.educore_program_enrollment"
+	out: dict[str, dict] = {}
+
+	def add(rows, key):
+		for program, student, value in rows:
+			row = out.setdefault(program or (OTHER if student else SPONSORS), {"invoiced": 0.0, "collected": 0.0, "owed": 0.0})
+			row[key] += flt(value)
+
+	add(
+		frappe.db.sql(
+			f"""select pe.program, {has}, sum(si.grand_total) from `tabSales Invoice` si {join}
+			where si.docstatus = 1 and si.campus in %(campuses)s and si.posting_date between %(start)s and %(end)s
+			group by pe.program, {has}""",
+			args,
+		),
+		"invoiced",
+	)
+	add(
+		frappe.db.sql(
+			f"""select pe.program, {has}, sum(gl.credit - gl.debit)
+			from `tabGL Entry` gl join `tabSales Invoice` si on si.name = gl.against_voucher {join}
+			where gl.against_voucher_type = 'Sales Invoice' and gl.voucher_type != 'Sales Invoice' and gl.is_cancelled = 0
+			and gl.party_type = 'Customer' and si.campus in %(campuses)s and gl.posting_date between %(start)s and %(end)s
+			group by pe.program, {has}""",
+			args,
+		),
+		"collected",
+	)
+	add(
+		frappe.db.sql(
+			f"""select pe.program, {has}, sum(ple.amount)
+			from `tabPayment Ledger Entry` ple join `tabSales Invoice` si on si.name = ple.against_voucher_no {join}
+			where ple.against_voucher_type = 'Sales Invoice' and ple.delinked = 0 and ple.party_type = 'Customer'
+			and si.docstatus = 1 and si.campus in %(campuses)s and ple.posting_date <= %(as_of)s
+			group by pe.program, {has}""",
+			args,
+		),
+		"owed",
+	)
+	rows = []
+	for name, r in out.items():
+		if not any(abs(v) >= 0.005 for v in r.values()):
+			continue
+		rate = round(100 * r["collected"] / r["invoiced"], 1) if r["invoiced"] > 0 else None
+		rows.append({"programme": name, **{k: round(v, 2) for k, v in r.items()}, "rate": rate})
+	# the programmes by what they invoiced, sponsors and other charges after them
+	rows.sort(key=lambda r: (r["programme"] in (SPONSORS, OTHER), -r["invoiced"], r["programme"]))
+	for r in rows:
+		if r["programme"] in (SPONSORS, OTHER):
+			r["programme"] = _(r["programme"])
+	return rows
+
+
+#: who sees the students owing most by name: the fees office, not every dashboard reader
+OWING_ROLES = ("Bursar", "Finance Officer")
+#: how many students the list of those owing most shows
+OWING_MOST = 25
+
+
+def _owing_most(campuses: list[str]) -> list[dict]:
+	"""The students who owe most now, with what is overdue and the last reminder (educore.finance.reminders)"""
+	from educore.finance import instalments
+
+	top = frappe.db.sql(
+		"""select si.student, sum(si.outstanding_amount) as owed from `tabSales Invoice` si
+		where si.docstatus = 1 and si.campus in %(campuses)s and si.student is not null and si.student != ''
+		group by si.student having sum(si.outstanding_amount) > 0 order by owed desc limit %(limit)s""",
+		{"campuses": campuses or [""], "limit": OWING_MOST},
+		as_dict=True,
+	)
+	rows = []
+	for t in top:
+		name = frappe.db.get_value("Student", t.student, "student_name")
+		program = frappe.db.get_value("Program Enrollment", {"student": t.student, "docstatus": 1}, "program", order_by="enrollment_date desc")
+		last = frappe.db.get_value("Fee Reminder", {"student": t.student}, "sent_on", order_by="sent_on desc")
+		rows.append(
+			{
+				"student": f"{name} ({t.student})" if name else t.student,
+				"programme": program or "",
+				"owed": round(flt(t.owed), 2),
+				"overdue": round(flt(instalments.due(t.student)["overdue"]), 2),
+				"reminded": formatdate(last) if last else "",
+			}
+		)
+	return rows
+
+
 @frappe.whitelist(methods=["GET"])
 def fees(year: str | int | None = None) -> dict:
 	_require("fees")
@@ -488,8 +583,33 @@ def fees(year: str | int | None = None) -> dict:
 				{"key": "last", "label": financial_year.label(year - 1), "kind": "money"},
 			],
 			"rows": rows,
-		}
+		},
+		{
+			"title": _("By programme"),
+			"columns": [
+				{"key": "programme", "label": _("Programme")},
+				{"key": "invoiced", "label": _("Invoiced"), "kind": "money"},
+				{"key": "collected", "label": _("Collected"), "kind": "money"},
+				{"key": "rate", "label": _("Collected of invoiced"), "kind": "percent"},
+				{"key": "owed", "label": _("Owed"), "kind": "money"},
+			],
+			"rows": _by_programme(campuses, start, as_of, as_of),
+		},
 	]
+	if current and _roles() & set(OWING_ROLES):
+		tables.append(
+			{
+				"title": _("Students owing most"),
+				"columns": [
+					{"key": "student", "label": _("Student")},
+					{"key": "programme", "label": _("Programme")},
+					{"key": "owed", "label": _("Owed"), "kind": "money"},
+					{"key": "overdue", "label": _("Overdue"), "kind": "money"},
+					{"key": "reminded", "label": _("Last reminded")},
+				],
+				"rows": _owing_most(campuses),
+			}
+		)
 	return _page("fees", year, years, campuses, as_of, last_as_of, measures, tables, labels)
 
 
