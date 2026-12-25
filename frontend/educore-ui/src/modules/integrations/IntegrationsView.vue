@@ -18,6 +18,7 @@ import TextsPanel from "./TextsPanel.vue";
 import AssistantPanel from "./AssistantPanel.vue";
 import ConnectedSystemsPanel from "./ConnectedSystemsPanel.vue";
 import SignInPanel from "./SignInPanel.vue";
+import HealthPanel from "./HealthPanel.vue";
 import OneRosterPanel from "./OneRosterPanel.vue";
 import { type Integrations, getIntegrations, saveIntegrations, syncMoodleNow, testMoodle } from "./api";
 
@@ -139,6 +140,7 @@ async function syncNow() {
     <div v-else-if="!data" class="card"><EcSkeleton shape="lines" :rows="6" label="Loading" /></div>
 
     <template v-else-if="data">
+      <HealthPanel />
       <EcPanel title="Moodle" :note="data?.moodle.moodle_enabled ? 'Connected' : 'Not connected'">
         <SettingRow label="Keep classes in Moodle" help="Courses made, users created or found, enrolments kept in step, every hour" for="moodle-on">
           <ToggleSwitch v-model="form.moodle_enabled" input-id="moodle-on" />

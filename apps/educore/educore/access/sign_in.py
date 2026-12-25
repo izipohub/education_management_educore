@@ -155,6 +155,9 @@ def save(kind: str, data: dict) -> dict:
 	doc.sign_ups = "Deny"
 	doc.enable_social_login = enable
 	doc.save(ignore_permissions=True)
+	from educore.access import audit
+
+	audit.note("Social Login Key", doc.name, _("Sign-in with {0} {1}").format(PROVIDERS[kind][2], _("switched on") if enable else _("switched off")))
 	return next(s for s in settings() if s["provider"] == kind)
 
 

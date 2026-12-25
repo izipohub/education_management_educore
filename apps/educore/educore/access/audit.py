@@ -11,6 +11,12 @@ Read from what Frappe already keeps, so nothing can be left out by the person ma
   Access, educore.access.record_access);
 - marks: every mark changed on a mark sheet after the lecturer submitted it, by whom, from what to what (the Version
   kept on each Mark Sheet). Moderation changes marks on purpose; the auditor checks the rest.
+- connections and sign-in: every connected system added or changed, every API key and signing secret issued, and
+  every change to the university's sign-in (the Version on Integration Endpoint, and the notes written when keys,
+  secrets and sign-in are changed: educore.api.v1.integrations, educore.access.sign_in).
+
+The whole audit can be downloaded as CSV (export_csv), ending with the SHA-256 of its rows so a copy handed on can be
+checked against a fresh download.
 
 A change someone made to their own login is flagged: ICT can give itself roles, so the auditor looks there first.
 Changes by the built-in Administrator account are the system's own set-up.
@@ -27,6 +33,9 @@ from frappe.utils import add_days, get_datetime, getdate, nowdate
 AUDIT_ROLES = ("Auditor",)
 
 ROLES, SCOPE, APPROVALS, VIEW_AS, RECORDS, MARKS = "Roles", "Scope", "Approvals", "View as", "Student records", "Marks"
+CONNECTIONS = "Connections and sign-in"
+#: the notes written when access to EduCore from outside changes (keys, secrets, sign-in)
+CONNECTION_DOCTYPES = ("Integration Endpoint", "Social Login Key", "Institution Settings")
 #: each source is read up to this many rows; past it the auditor narrows the dates
 LIMIT = 2000
 #: the scope a User Permission gives (educore.access.scope)
@@ -248,16 +257,75 @@ def _mark_changes(since: str) -> list[dict]:
 	return events
 
 
+def _connection_changes(since: str) -> list[dict]:
+	events = []
+	for v in _versions("Integration Endpoint", since):
+		try:
+			data = json.loads(v.data or "{}")
+		except ValueError:
+			continue
+		changed = [c[0] for c in data.get("changed") or []]
+		if changed:
+			events.append(_event(v.creation, CONNECTIONS, v.owner, None, _("Connected system changed"), _("{0}: {1}").format(v.docname, ", ".join(changed))))
+	for c in _cut(
+		frappe.get_all(
+			"Comment",
+			filters={"reference_doctype": ("in", CONNECTION_DOCTYPES), "comment_type": "Info", "creation": (">=", since)},
+			fields=["reference_doctype", "reference_name", "owner", "creation", "content"],
+			order_by="creation desc",
+			limit=LIMIT,
+		)
+	):
+		events.append(_event(c.creation, CONNECTIONS, c.owner, None, frappe.utils.strip_html(c.content or "")[:140], c.reference_name))
+	return events
+
+
+def note(doctype: str, name: str, what: str):
+	"""A change to access from outside (a key, a secret, sign-in), written where the audit reads it"""
+	frappe.get_doc(
+		{"doctype": "Comment", "comment_type": "Info", "reference_doctype": doctype, "reference_name": name, "content": what}
+	).insert(ignore_permissions=True)
+
+
+def export_csv(since: str | None = None) -> tuple[str, bytes]:
+	"""The audit since the date as CSV, its last row the SHA-256 of the rows above it"""
+	import csv
+	import hashlib
+	import io
+
+	from educore.api.v1.export import safe_text
+
+	got = events(since)
+	out = io.StringIO()
+	w = csv.writer(out, lineterminator="\r\n")
+	w.writerow([_("When"), _("Kind"), _("By"), _("By (name)"), _("Whom"), _("Whom (name)"), _("What"), _("Detail"), _("Own access")])
+	for r in got["rows"]:
+		w.writerow([safe_text(str(x)) if x is not None else "" for x in (r["at"], r["kind"], r["by"], r["by_name"], r["whom"], r["whom_name"], r["what"], r["detail"], _("Yes") if r["own"] else "")])
+	body = out.getvalue()
+	digest = hashlib.sha256(body.encode()).hexdigest()
+	tail = io.StringIO()
+	csv.writer(tail, lineterminator="\r\n").writerow([_("SHA-256 of the rows above"), digest, _("From {0}").format(got["since"]), _("Made {0} by {1}").format(frappe.utils.now(), frappe.session.user)])
+	return f"Access audit from {got['since']}.csv", ("\ufeff" + body + tail.getvalue()).encode()
+
+
 def events(since: str | None = None) -> dict:
 	"""Every change of access since the date given (90 days back by default), newest first"""
 	since = str(getdate(since)) if since else add_days(nowdate(), -90)
 	frappe.local.educore_audit_cut = False
-	rows = _role_changes(since) + _scope_changes(since) + _approval_changes(since) + _view_as(since) + _record_openings(since) + _mark_changes(since)
+	rows = (
+		_role_changes(since)
+		+ _scope_changes(since)
+		+ _approval_changes(since)
+		+ _view_as(since)
+		+ _record_openings(since)
+		+ _mark_changes(since)
+		+ _connection_changes(since)
+	)
 	rows.sort(key=lambda e: get_datetime(e["at"]), reverse=True)
 	return {
 		"since": since,
 		"rows": rows,
-		"kinds": [ROLES, SCOPE, APPROVALS, VIEW_AS, RECORDS, MARKS],
+		"kinds": [ROLES, SCOPE, APPROVALS, VIEW_AS, RECORDS, MARKS, CONNECTIONS],
 		"own": sum(1 for r in rows if r["own"]),
 		# a source read to its limit: some changes are not shown; a later date shows them all
 		"cut": bool(getattr(frappe.local, "educore_audit_cut", False)),
