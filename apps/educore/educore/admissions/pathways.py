@@ -176,7 +176,7 @@ def ensure_defaults():
 		)
 		frappe.db.sql(
 			"""update `tabStudent Applicant` set educore_pathway = 'School leaver'
-			where ifnull(educore_pathway, '') in ('', 'International')"""
+			where coalesce(educore_pathway, '') in ('', 'International')"""
 		)
 
 

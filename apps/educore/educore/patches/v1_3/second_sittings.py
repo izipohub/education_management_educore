@@ -9,7 +9,7 @@ def execute():
 	rows = frappe.db.sql(
 		"""select e.name, e.special_granted, e.supp_exam_mark, e.first_result, ms.supp_status
 		from `tabMark Sheet Entry` e join `tabMark Sheet` ms on ms.name = e.parent
-		where e.parenttype = 'Mark Sheet' and (e.special_granted = 1 or ifnull(e.first_result, '') != '')""",
+		where e.parenttype = 'Mark Sheet' and (e.special_granted = 1 or coalesce(e.first_result, '') != '')""",
 		as_dict=True,
 	)
 	for r in rows:

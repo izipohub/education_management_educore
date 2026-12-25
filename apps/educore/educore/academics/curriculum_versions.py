@@ -521,7 +521,7 @@ def ensure_versions():
 		frappe.db.sql(
 			"""update `tabCurriculum Version Course` r join `tabCourse` c on c.name = r.course
 			set r.credits = c.educore_credits, r.nqf_level = c.educore_nqf_level
-			where ifnull(r.credits, 0) = 0 and ifnull(r.nqf_level, 0) = 0"""
+			where coalesce(r.credits, 0) = 0 and coalesce(r.nqf_level, 0) = 0"""
 		)
 		for name in frappe.get_all("Curriculum Version", pluck="name"):
 			frappe.clear_document_cache("Curriculum Version", name)

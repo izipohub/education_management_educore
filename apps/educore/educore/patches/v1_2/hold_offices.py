@@ -4,4 +4,4 @@ import frappe
 
 
 def execute():
-	frappe.db.sql("update `tabStudent Hold` set office = 'Finance' where ifnull(office, '') = ''")
+	frappe.db.sql("update `tabStudent Hold` set office = 'Finance' where coalesce(office, '') = ''")
