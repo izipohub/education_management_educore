@@ -49,7 +49,7 @@ SETTINGS = "Staff Payroll Settings"
 #: PAYE for the 2026/27 tax year (unchanged since 2024/25): annual taxable income over, rate on the excess
 BRACKETS = [(0, 0), (100_000, 18), (150_000, 25), (350_000, 28), (550_000, 30), (850_000, 32), (1_550_000, 37)]
 #: Social Security Commission ceilings on monthly basic wage (gazetted steps)
-CEILINGS = [("2025-03-01", 11_000), ("2026-09-01", 12_500), ("2027-03-01", 14_000)]
+CEILINGS = [("2025-03-01", 11_000), ("2026-09-01", 12_500), ("2027-03-01", 14_000), ("2028-03-01", 15_000), ("2029-03-01", 16_000)]
 STATUTORY = ("tax_year", "ssc_rate", "pension_employee_rate", "pension_employer_rate", "pension_tax_cap")
 ALLOWANCES = ("housing_allowance", "transport_allowance", "other_allowance")
 

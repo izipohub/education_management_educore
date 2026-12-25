@@ -28,7 +28,7 @@ def due() -> list[str]:
 		join `tabExamination Session` s on s.name = p.session
 		join `tabMark Sheet` m on m.student_group = p.student_group
 		where s.kind = 'Main' and p.exam_date between %(today)s and %(until)s
-		and m.status = 'Draft' and ifnull(m.ca_closed, 0) = 0""",
+		and m.status = 'Draft' and coalesce(m.ca_closed, 0) = 0""",
 		{"today": today(), "until": add_days(today(), days)},
 		pluck=True,
 	)

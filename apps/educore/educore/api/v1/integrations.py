@@ -361,6 +361,9 @@ def save_system(data: dict | str) -> dict:
 			frappe.throw(_("Name the system"))
 		secret = frappe.generate_hash(length=40)
 		doc = frappe.get_doc({"doctype": "Integration Endpoint", **values, "secret": secret}).insert(ignore_permissions=True)
+		from educore.access import audit
+
+		audit.note("Integration Endpoint", doc.name, _("Connected system added"))
 	return {**_system(doc.name), "secret": secret}
 
 
@@ -372,6 +375,9 @@ def new_secret(name: str) -> dict:
 	secret = frappe.generate_hash(length=40)
 	doc.secret = secret
 	doc.save(ignore_permissions=True)
+	from educore.access import audit
+
+	audit.note("Integration Endpoint", name, _("New signing secret"))
 	return {**_system(name), "secret": secret}
 
 
@@ -393,6 +399,9 @@ def issue_access(name: str) -> dict:
 	key, secret = frappe.generate_hash(length=15), frappe.generate_hash(length=15)
 	user.api_key, user.api_secret = key, secret
 	user.save(ignore_permissions=True)
+	from educore.access import audit
+
+	audit.note("Integration Endpoint", name, _("API key issued"))
 	return {**_system(name), "api_key": key, "api_secret": secret}
 
 

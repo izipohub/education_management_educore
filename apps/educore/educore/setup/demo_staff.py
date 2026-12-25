@@ -65,11 +65,15 @@ QUALIFICATIONS = {
 def _staff() -> list[tuple[str, list[str], str, str]]:
 	"""(login, positions, first name, last name) of every enabled staff demo user"""
 	rows = frappe.db.sql(
-		"""select u.name, group_concat(p.role_profile), u.first_name, u.last_name from tabUser u
-		join `tabUser Role Profile` p on p.parent = u.name where u.enabled = 1 and u.name like %s group by u.name""",
+		"""select u.name, p.role_profile, u.first_name, u.last_name from tabUser u
+		join `tabUser Role Profile` p on p.parent = u.name where u.enabled = 1 and u.name like %s order by u.name, p.idx""",
 		f"%{D}",
 	)
-	return [(r[0], r[1].split(","), r[2], r[3] or "") for r in rows if not set(r[1].split(",")) & set(OUTSIDE)]
+	# one row per position, gathered per login (portable: no group_concat)
+	people: dict[str, list] = {}
+	for name, profile, first, last in rows:
+		people.setdefault(name, [[], first, last or ""])[0].append(profile)
+	return [(name, profiles, first, last) for name, (profiles, first, last) in people.items() if not set(profiles) & set(OUTSIDE)]
 
 
 def _department(name: str) -> str | None:

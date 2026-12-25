@@ -55,4 +55,11 @@ def save_rules(domains: str | None = None, password_sign_in_off: int | str = 0) 
 	if off and not sign_in.enabled():
 		frappe.throw(_("Switch on a sign-in provider before switching passwords off"))
 	frappe.db.set_single_value("Institution Settings", {"sign_in_domains": "\n".join(listed) or None, "password_sign_in_off": off})
+	from educore.access import audit
+
+	audit.note(
+		"Institution Settings",
+		"Institution Settings",
+		_("Sign-in rules: passwords {0}; domains {1}").format(_("off") if off else _("on"), ", ".join(listed) or _("any")),
+	)
 	return settings()

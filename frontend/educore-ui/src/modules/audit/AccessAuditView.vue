@@ -11,7 +11,7 @@ import { addDaysIso, formatDate, todayIso } from "@/core/format";
 import DataTable, { type Column } from "@/core/ui/DataTable.vue";
 import EcTabs from "@/core/ui/EcTabs.vue";
 import PageHeader from "@/core/ui/PageHeader.vue";
-import { type AuditEvent, getAccessAudit } from "./api";
+import { type AuditEvent, accessAuditCsvUrl, getAccessAudit } from "./api";
 
 /** The access audit: roles and positions given and taken away, the approval matrix, ICT's View as sessions, and
  * marks changed after a lecturer submitted them. A change someone made to their own login comes first. Read only. */
@@ -90,6 +90,7 @@ const columns: Column[] = [
         </IconField>
         <Select v-model="days" :options="PERIODS" option-label="label" option-value="days" size="small" aria-label="Period" class="filter" />
         <label class="setup"><Checkbox v-model="showSetup" binary input-id="show-setup" /> <span>System set-up</span></label>
+        <a class="csv" :href="accessAuditCsvUrl(addDaysIso(todayIso(), -days))" title="The whole period as CSV, ending with a SHA-256 to check a copy against">Download CSV</a>
       </template>
       <template #cell-at="{ row: r }">
         <span class="ec-nowrap">{{ formatDate(row(r).at.slice(0, 10)) }}</span>
@@ -105,6 +106,12 @@ const columns: Column[] = [
 </template>
 
 <style scoped>
+.csv {
+  font-size: 0.8125rem;
+  color: var(--ec-accent);
+  white-space: nowrap;
+}
+
 .list-page {
   display: grid;
   gap: 1rem;
